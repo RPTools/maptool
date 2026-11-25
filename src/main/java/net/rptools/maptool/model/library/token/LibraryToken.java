@@ -137,7 +137,10 @@ public class LibraryToken implements Library {
         Objects.requireNonNullElse(token.getProperty(LIB_SHORT_DESCRIPTION_PROPERTY_NAME), "")
             .toString();
     authors =
-        Arrays.stream(getProperty(LIB_AUTHORS_PROPERTY_NAME, "").split(","))
+        Arrays.stream(
+                Objects.requireNonNullElse(token.getProperty(LIB_AUTHORS_PROPERTY_NAME), "")
+                    .toString()
+                    .split(","))
             .map(String::trim)
             .toList();
     allowsUriAccess = token.getAllowURIAccess();
@@ -223,8 +226,8 @@ public class LibraryToken implements Library {
   }
 
   @Override
-  public CompletableFuture<String[]> getAuthors() {
-    return CompletableFuture.completedFuture(authors.toArray(new String[0]));
+  public CompletableFuture<List<String>> getAuthors() {
+    return CompletableFuture.completedFuture(authors);
   }
 
   @Override
@@ -267,13 +270,13 @@ public class LibraryToken implements Library {
             version.isEmpty() ? notSet : version,
             website.isEmpty() ? notSet : website,
             gitUrl.isEmpty() ? notSet : gitUrl,
-            authors.size() == 0 ? new String[] {notSet} : authors.toArray(new String[0]),
+            authors.isEmpty() ? List.of(notSet) : authors,
             license.isEmpty() ? notSet : license,
             description.isEmpty() ? notSet : description,
             shortDescription.isEmpty() ? notSet : shortDescription,
             allowsUriAccess,
-            null,
-            null));
+            "",
+            ""));
   }
 
   @Override
@@ -417,18 +420,6 @@ public class LibraryToken implements Library {
     } else {
       return prop.toString();
     }
-  }
-
-  /**
-   * Returns the property value for the specified name, Will return null if the property does not
-   * exist. This method must be run on the swing thread.
-   *
-   * @param name the name of the property.
-   * @param defaultValue the default value to return if the property is null.
-   * @return the property value for the specified name.
-   */
-  String getProperty(String name, String defaultValue) {
-    return Objects.requireNonNullElse(getProperty(name), defaultValue);
   }
 
   /** Enumeration for location types. */

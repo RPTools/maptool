@@ -130,7 +130,7 @@ class AddOnLibraryImporterTest {
     assertEquals("2.3.4", info.version());
     assertEquals("https://example.com", info.website());
     assertEquals("https://example.com/git", info.gitUrl());
-    assertEquals(List.of("Alice", "Bob"), List.of(info.authors()));
+    assertEquals(List.of("Alice", "Bob"), info.authors());
     assertEquals("MIT", info.license());
     assertEquals("A long description", info.description());
     assertEquals("Short", info.shortDescription());

@@ -269,13 +269,13 @@ public class AddOnLibrary implements Library {
             version,
             website,
             gitUrl,
-            authors,
+            List.of(authors),
             license,
             description,
             shortDescription,
             allowsUriAccess,
-            readMeFile.isEmpty() ? null : readMeFile,
-            licenseFile.isEmpty() ? null : licenseFile);
+            readMeFile,
+            licenseFile);
 
     for (var s : slashCommandsDto.getSlashCommandsList()) {
       slashCommands.put(
@@ -558,8 +558,8 @@ public class AddOnLibrary implements Library {
   }
 
   @Override
-  public CompletableFuture<String[]> getAuthors() {
-    return CompletableFuture.completedFuture(authors);
+  public CompletableFuture<List<String>> getAuthors() {
+    return CompletableFuture.completedFuture(List.of(authors));
   }
 
   @Override
