@@ -23,7 +23,6 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 import javax.swing.SwingUtilities;
 import net.rptools.clientserver.simple.MessageHandler;
@@ -435,26 +434,16 @@ public class ClientMessageHandler implements MessageHandler {
     String removeDType = msg.getType();
     String removeDNamespace = msg.getNamespace();
     String removeDName = msg.getName();
-    try {
-      new DataStoreManager()
-          .getDefaultDataStoreForRemoteUpdate()
-          .removeProperty(removeDType, removeDNamespace, removeDName)
-          .get();
-    } catch (InterruptedException | ExecutionException e) {
-      log.error(
-          I18N.getText("data.error.removingData", removeDType, removeDNamespace, removeDName), e);
-    }
+    new DataStoreManager()
+        .getDefaultDataStore()
+        .getNamespace(removeDType, removeDNamespace)
+        .ifPresent(ns -> ns.removeProperty(removeDName));
   }
 
   private void handle(RemoveDataNamespaceMsg msg) {
-    try {
-      new DataStoreManager()
-          .getDefaultDataStoreForRemoteUpdate()
-          .clearNamespace(msg.getType(), msg.getNamespace())
-          .get();
-    } catch (InterruptedException | ExecutionException e) {
-      log.error(I18N.getText("data.error.clearingNamespace", msg.getType(), msg.getNamespace()), e);
-    }
+    new DataStoreManager()
+        .getDefaultDataStoreForRemoteUpdate()
+        .removeNamespace(msg.getType(), msg.getNamespace());
   }
 
   private void handle(RemoveDataStoreMsg msg) {
@@ -462,30 +451,19 @@ public class ClientMessageHandler implements MessageHandler {
   }
 
   private void handle(UpdateDataMsg msg) {
-    try {
-      var dataStore = new DataStoreManager().getDefaultDataStoreForRemoteUpdate();
-      new GameDataImporter(dataStore).importData(msg.getType(), msg.getNamespace(), msg.getValue());
-    } catch (ExecutionException | InterruptedException e) {
-      MapTool.showError("data.error.receivingUpdate", e);
-    }
+    var dataStore = new DataStoreManager().getDefaultDataStoreForRemoteUpdate();
+    var namespace = dataStore.ensureNamespace(msg.getType(), msg.getNamespace());
+    new GameDataImporter(dataStore).importData(namespace, msg.getValue());
   }
 
   private void handle(UpdateDataNamespaceMsg msg) {
-    try {
-      var dataStore = new DataStoreManager().getDefaultDataStoreForRemoteUpdate();
-      new GameDataImporter(dataStore).importData(msg.getData());
-    } catch (ExecutionException | InterruptedException e) {
-      MapTool.showError("data.error.receivingUpdate", e);
-    }
+    var dataStore = new DataStoreManager().getDefaultDataStoreForRemoteUpdate();
+    new GameDataImporter(dataStore).importData(msg.getData());
   }
 
   private void handle(UpdateDataStoreMsg msg) {
-    try {
-      var dataStore = new DataStoreManager().getDefaultDataStoreForRemoteUpdate();
-      new GameDataImporter(dataStore).importData(msg.getStore());
-    } catch (ExecutionException | InterruptedException e) {
-      MapTool.showError("data.error.receivingUpdate", e);
-    }
+    var dataStore = new DataStoreManager().getDefaultDataStoreForRemoteUpdate();
+    new GameDataImporter(dataStore).importData(msg.getStore());
   }
 
   private void handle(RemoveAllAddOnLibrariesMsg msg) {
