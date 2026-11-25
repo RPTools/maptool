@@ -419,7 +419,6 @@ public class LibraryManager {
   public void removeAddOnLibrary(String namespace) {
     var library = addOnLibraryManager.getLibrary(namespace);
     if (library != null) {
-      library.getLibraryData().setNeedsToBeInitialized(true).join();
       deregisterAddOnLibrary(namespace);
     }
   }
