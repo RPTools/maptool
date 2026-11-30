@@ -672,48 +672,45 @@ public class ZoneRenderer extends JComponent implements DropTargetListener {
           timer.setThreshold(1, TimeUnit.MICROSECONDS);
           timer.setReportingUnit(TimeUnit.MICROSECONDS);
 
-          if (!viewModel.isUsingGdxRenderer()) {
-            timer.start("paintComponent");
-            Graphics2D g2d = (Graphics2D) g;
+          timer.start("paintComponent");
+          Graphics2D g2d = (Graphics2D) g;
 
-            timer.start("paintComponent:allocateBuffer");
-            tempBufferPool.setWidth(getSize().width);
-            tempBufferPool.setHeight(getSize().height);
-            tempBufferPool.setConfiguration(g2d.getDeviceConfiguration());
-            timer.stop("paintComponent:allocateBuffer");
+          timer.start("paintComponent:allocateBuffer");
+          tempBufferPool.setWidth(getSize().width);
+          tempBufferPool.setHeight(getSize().height);
+          tempBufferPool.setConfiguration(g2d.getDeviceConfiguration());
+          timer.stop("paintComponent:allocateBuffer");
 
-            try (final var bufferHandle = tempBufferPool.acquire()) {
-              final var buffer = bufferHandle.get();
+          try (final var bufferHandle = tempBufferPool.acquire()) {
+            final var buffer = bufferHandle.get();
 
-              final var bufferG2d = buffer.createGraphics();
-              // Keep the clip to avoid rendering more than we have to.
-              bufferG2d.setClip(g2d.getClip());
+            final var bufferG2d = buffer.createGraphics();
+            // Keep the clip to avoid rendering more than we have to.
+            bufferG2d.setClip(g2d.getClip());
 
-              renderZone(bufferG2d, null);
+            renderZone(bufferG2d, null);
 
-              int noteVPos = 20;
-              bufferG2d.setFont(AppStyle.labelFont);
-              if (MapTool.getFrame().areFullScreenToolsShown()) {
-                noteVPos += 40;
-              }
-              if (!AppPreferences.mapVisibilityWarning.get()
-                  && (!zone.isVisible() && getPlayerView().isGMView())) {
-                GraphicsUtil.drawBoxedString(
-                    bufferG2d, I18N.getText("zone.map_not_visible"), getSize().width / 2, noteVPos);
-                noteVPos += 20;
-              }
-              if (AppState.isShowAsPlayer()) {
-                GraphicsUtil.drawBoxedString(
-                    bufferG2d, I18N.getText("zone.player_view"), getSize().width / 2, noteVPos);
-              }
-
-              timer.start("paintComponent:renderBuffer");
-              bufferG2d.dispose();
-              g2d.drawImage(buffer, null, 0, 0);
-              timer.stop("paintComponent:renderBuffer");
+            int noteVPos = 20;
+            bufferG2d.setFont(AppStyle.labelFont);
+            if (MapTool.getFrame().areFullScreenToolsShown()) {
+              noteVPos += 40;
             }
-          }
+            if (!AppPreferences.mapVisibilityWarning.get()
+                && (!zone.isVisible() && getPlayerView().isGMView())) {
+              GraphicsUtil.drawBoxedString(
+                  bufferG2d, I18N.getText("zone.map_not_visible"), getSize().width / 2, noteVPos);
+              noteVPos += 20;
+            }
+            if (AppState.isShowAsPlayer()) {
+              GraphicsUtil.drawBoxedString(
+                  bufferG2d, I18N.getText("zone.player_view"), getSize().width / 2, noteVPos);
+            }
 
+            timer.start("paintComponent:renderBuffer");
+            bufferG2d.dispose();
+            g2d.drawImage(buffer, null, 0, 0);
+            timer.stop("paintComponent:renderBuffer");
+          }
           timer.stop("paintComponent");
         });
   }
@@ -1821,7 +1818,12 @@ public class ZoneRenderer extends JComponent implements DropTargetListener {
             || !overlay.showPlayer(token, MapTool.getPlayer())) {
           continue;
         }
+        //        if(AppPreferences.selectMarqueeAlignToImage.get()) {
+        //          overlay.paintOverlay(locG,
+        // token,viewModel.getZoneScale().toScreenSpace(position.transformedBounds().getBounds2D()).getBounds(), stateValue, this);
+        //        } else {
         overlay.paintOverlay(locG, token, bounds, stateValue, this);
+        //        }
       }
       timer.stop("token-list-9");
 
