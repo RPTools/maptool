@@ -112,7 +112,6 @@ public class ServerMessageHandler implements MessageHandler {
                 EXEC_LINK_MSG,
                 EXEC_FUNCTION_MSG,
                 MESSAGE_MSG,
-                SET_BOARD_MSG,
                 RESTORE_ZONE_VIEW_MSG,
                 SET_LIVE_TYPING_LABEL_MSG,
                 SET_TOKEN_LOCATION_MSG,
@@ -130,6 +129,10 @@ public class ServerMessageHandler implements MessageHandler {
                 REMOVE_DATA_NAMESPACE_MSG,
                 REMOVE_DATA_STORE_MSG ->
             sendToClients(id, msg);
+        case SET_BOARD_MSG -> {
+          handle(msg.getSetBoardMsg());
+          sendToClients(id, msg);
+        }
         case EXPOSE_FOW_MSG -> {
           handle(msg.getExposeFowMsg());
           sendToClients(id, msg);
@@ -911,5 +914,26 @@ public class ServerMessageHandler implements MessageHandler {
       sendToAllClients(Message.newBuilder().setPutTokenMsg(putTokenMsg).build());
     }
     zone.sortZOrder(); // update new ZOrder on server zone
+  }
+
+  /**
+   * Applies a change of a zone's board to the server's own copy of the zone, so that a client that
+   * joins later is sent the board as it is now. {@code ServerCommand.setBoard} sends the board's
+   * asset to the server before this message.
+   *
+   * @param msg the message describing the new board
+   */
+  private void handle(SetBoardMsg msg) {
+    EventQueue.invokeLater(
+        () -> {
+          var zone = server.getCampaign().getZone(GUID.valueOf(msg.getZoneGuid()));
+          if (zone != null) {
+            zone.setBoard(
+                new MD5Key(msg.getAssetId()),
+                Mapper.map(msg.getPoint()),
+                (float) msg.getScaleX(),
+                (float) msg.getScaleY());
+          }
+        });
   }
 }
