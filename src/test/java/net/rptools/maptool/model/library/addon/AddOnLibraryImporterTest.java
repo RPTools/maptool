@@ -211,8 +211,6 @@ class AddOnLibraryImporterTest {
     var library = importZip(entries);
 
     var asset = library.readFile("modules/index.mjs").get().asAsset();
-    // Imported as a string type, so the module's source is readable. Which Type it gets is pinned
-    // in the test below.
     assertTrue(asset.getType().isStringType(), asset.getType().toString());
     assertEquals("export const x = 1;", asset.getDataAsString());
   }
@@ -226,8 +224,8 @@ class AddOnLibraryImporterTest {
 
     var library = importZip(entries);
 
-    // Tika detects these as JavaScript today. A module file that is empty is the case that is not
-    // covered here, see the comment above.
+    // Ensure that Tika detects these as JavaScript and not matlab, sorry to those who were
+    // expecting to run matlap functions in MapTool ;)
     for (var path : List.of("modules/index.mjs", "modules/matlab.mjs")) {
       assertEquals(Type.JAVASCRIPT, library.readFile(path).get().asAsset().getType(), path);
     }

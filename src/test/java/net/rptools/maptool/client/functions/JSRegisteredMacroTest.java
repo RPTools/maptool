@@ -232,8 +232,6 @@ class JSRegisteredMacroTest {
 
   @Test
   void removingANamespaceKeepsItsMacros() {
-    // The macro still holds its context, and keeps working. This is the behavior that is revisited
-    // when contexts are closed and their macros removed.
     var ns = context("ns", true);
     ns.eval("MTScript.registerMacro('m', function (args) { return 1; });");
 

@@ -33,10 +33,6 @@ import org.junit.jupiter.api.Test;
 /**
  * What happens when an add-on library is initialized: its events run, and its JavaScript context is
  * set up.
- *
- * <p>These pin how initialization behaves before module support is added. In particular the events
- * run in a {@link ContextType#Regular} context although the add-on's own context is a {@link
- * ContextType#AddOn} one; the tests that say so are changed when the two are unified.
  */
 class AddOnLibraryInitTest {
   private static final String COUNT_FIRST =

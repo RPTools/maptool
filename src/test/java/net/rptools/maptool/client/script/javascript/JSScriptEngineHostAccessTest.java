@@ -281,9 +281,9 @@ class JSScriptEngineHostAccessTest {
   }
 
   /**
-   * Behavior of GraalJS 21.2 that is documented to change in the 24.x upgrade. Each assertion pins
-   * what 21.2 does today; when the upgrade changes one, review the change on purpose and update the
-   * assertion rather than just making the test pass.
+   * Behavior of GraalJS 21.2 that is expected to change in the 24.x upgrade (from release notes).
+   * Each assertion checks what 21.2 does today. When I upgradeto 24.x this will remind me to
+   * fix/workaround this change in behaviour
    */
   @Nested
   class ExpectedToChangeOnUpgrade {
