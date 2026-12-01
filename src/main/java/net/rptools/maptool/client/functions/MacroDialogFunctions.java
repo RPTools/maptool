@@ -23,6 +23,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.ExecutionException;
@@ -169,7 +170,7 @@ public class MacroDialogFunctions extends AbstractFunction {
       runJsFunction(name, type, func, thisArg, argsArray);
       return "";
     }
-    if (functionName.toLowerCase().startsWith("html.")) {
+    if (functionName.toLowerCase(Locale.ROOT).startsWith("html.")) {
       FunctionUtil.checkNumberParam(functionName, parameters, 1, 3);
       String name = parameters.get(0).toString();
       String opts = parameters.size() > 2 ? parameters.get(2).toString() : "";
@@ -180,7 +181,7 @@ public class MacroDialogFunctions extends AbstractFunction {
         throw new ParserException(e);
       }
 
-      return switch (functionName.toLowerCase()) {
+      return switch (functionName.toLowerCase(Locale.ROOT)) {
         case "html.frame5" -> showURL(name, url, opts, FrameType.FRAME, true);
         case "html.dialog5" -> showURL(name, url, opts, FrameType.DIALOG, true);
         case "html.frame" -> showURL(name, url, opts, FrameType.FRAME, false);

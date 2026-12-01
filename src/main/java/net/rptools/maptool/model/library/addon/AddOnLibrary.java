@@ -24,6 +24,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -403,7 +404,7 @@ public class AddOnLibrary implements Library {
   @Override
   public CompletableFuture<LibraryData> getLibraryData() {
     return CompletableFuture.completedFuture(
-        new AddOnLibraryData(this, this.namespace.toLowerCase()));
+        new AddOnLibraryData(this, this.namespace.toLowerCase(Locale.ROOT)));
   }
 
   @Override

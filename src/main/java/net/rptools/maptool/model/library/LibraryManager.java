@@ -18,6 +18,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -90,7 +91,7 @@ public class LibraryManager {
    * @return {@code true} if the name starts with a reserved prefix.
    */
   public boolean usesReservedPrefix(String name) {
-    String lowerName = name.toLowerCase();
+    String lowerName = name.toLowerCase(Locale.ROOT);
     return RESERVED_PREFIXES.stream().anyMatch(lowerName::startsWith);
   }
 
@@ -101,7 +102,7 @@ public class LibraryManager {
    * @return {@code true} if the name is reserved.
    */
   public boolean usesReservedName(String name) {
-    String lowerName = name.toLowerCase();
+    String lowerName = name.toLowerCase(Locale.ROOT);
     return RESERVED_NAMES.stream().anyMatch(lowerName::equals);
   }
 
@@ -113,7 +114,7 @@ public class LibraryManager {
    *     a reserved prefix.
    */
   public String getReservedPrefix(String name) {
-    String lowerName = name.toLowerCase();
+    String lowerName = name.toLowerCase(Locale.ROOT);
     return RESERVED_PREFIXES.stream().filter(lowerName::startsWith).findFirst().orElse("");
   }
 

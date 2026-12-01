@@ -18,6 +18,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -62,7 +63,7 @@ public class AddOnLibraryManager {
    * @return {@code true} if the namespace is registered.
    */
   public boolean namespaceRegistered(String namespace) {
-    return namespaceLibraryMap.containsKey(namespace.toLowerCase());
+    return namespaceLibraryMap.containsKey(namespace.toLowerCase(Locale.ROOT));
   }
 
   /**
@@ -72,7 +73,7 @@ public class AddOnLibraryManager {
    * @throws IllegalStateException if there is already a add-on library with the same namespace.
    */
   public void registerLibrary(AddOnLibrary library) {
-    String namespace = library.getNamespace().join().toLowerCase();
+    String namespace = library.getNamespace().join().toLowerCase(Locale.ROOT);
 
     var registeredLib = namespaceLibraryMap.computeIfAbsent(namespace, k -> library);
     if (registeredLib != library) {
@@ -91,7 +92,7 @@ public class AddOnLibraryManager {
    * @param namespace the namespace of the library to deregister.
    */
   public void deregisterLibrary(String namespace) {
-    var removed = namespaceLibraryMap.remove(namespace.toLowerCase());
+    var removed = namespaceLibraryMap.remove(namespace.toLowerCase(Locale.ROOT));
     if (removed != null) {
       removed.cleanup();
       new MapToolEventBus()
@@ -117,7 +118,7 @@ public class AddOnLibraryManager {
    * @return the library for the namespace.
    */
   public Library getLibrary(String namespace) {
-    return namespaceLibraryMap.getOrDefault(namespace.toLowerCase(), null);
+    return namespaceLibraryMap.getOrDefault(namespace.toLowerCase(Locale.ROOT), null);
   }
 
   /**

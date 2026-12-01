@@ -18,6 +18,7 @@ import com.google.gson.Gson;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.language.I18N;
 import net.rptools.parser.Parser;
@@ -72,7 +73,7 @@ public class LogFunctions extends AbstractFunction {
       return setLogLevel(functionName, parameters);
     } else if (functionName.equalsIgnoreCase("log.setPattern")) {
       return setPattern(functionName, parameters);
-    } else if (functionName.toLowerCase().startsWith("log.")) {
+    } else if (functionName.toLowerCase(Locale.ROOT).startsWith("log.")) {
       return logMessage(functionName, parameters);
     } else {
       throw new ParserException(
