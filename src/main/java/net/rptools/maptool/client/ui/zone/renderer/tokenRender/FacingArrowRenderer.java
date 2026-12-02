@@ -104,9 +104,9 @@ public class FacingArrowRenderer {
               position.token().getSizeScale() < 0.7
                   || position.token().getFootprint(zone.getGrid()).getScale() < 0.7;
           if (AppPreferences.selectMarqueeAlignToImage.get()
-              && position.token().getShape() != TokenShape.FIGURE) {
+              && (position.token().getShape() != TokenShape.FIGURE)) {
             paintArrowWorld(
-                worldG, token.getFacing(), tokenShape, position.token().getImageBounds(zone));
+                worldG, token.getFacing(), tokenShape, position.transformedBounds().getBounds2D());
           } else {
             paintArrowWorld(worldG, token.getFacing(), tokenShape, position.footprintBounds());
           }
@@ -132,7 +132,7 @@ public class FacingArrowRenderer {
       timer.stop("FacingArrowRenderer-transformArrow");
 
       timer.start("FacingArrowRenderer-fill");
-      if (TokenShape.FIGURE.equals(tokenShape) && angle <= 180) {
+      if (isIsometric && TokenShape.FIGURE.equals(tokenShape) && angle <= 180) {
         tokenG.setColor(figureFillColours.get(angle));
       } else {
         tokenG.setColor(fillColour);
