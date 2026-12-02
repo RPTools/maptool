@@ -49,7 +49,7 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public String getNotes() {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       return token.getNotes();
@@ -59,17 +59,17 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public void setNotes(String notes) {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       token.setNotes(notes);
-      MapTool.serverCommand().updateTokenProperty(token, Token.Update.setNotes, notes);
+      MapTool.serverCommand().setTokenNotes(token, notes);
     }
   }
 
   @HostAccess.Export
   public String getName() {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       return token.getName();
@@ -79,17 +79,17 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public void setName(String name) {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       token.setName(name);
-      MapTool.serverCommand().updateTokenProperty(token, Token.Update.setName, name);
+      MapTool.serverCommand().setTokenNotes(token, name);
     }
   }
 
   @HostAccess.Export
   public boolean hasSight() {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       return token.getHasSight();
@@ -99,7 +99,7 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public void setSight(boolean sight) {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       token.setHasSight(sight);
@@ -108,7 +108,7 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public String toString() {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       return "Token(id=" + token.getId() + ")";
@@ -123,7 +123,7 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public String getRawProperty(String name) {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       Object val = this.token.getProperty(name);
@@ -138,7 +138,7 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public String getProperty(String name) {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (!trusted && !token.isOwner(playerId)) {
       return null;
@@ -161,7 +161,7 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public String getPropertyDefault(String name) {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (!trusted && !token.isOwner(playerId)) {
       return null;
@@ -172,7 +172,7 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public String getEvaluatedProperty(String name) {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       Object val = new MapToolVariableResolver(token).getEvaluatedTokenProperty(name);
@@ -183,7 +183,7 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public String getEvaluatedPropertyDefault(String name) {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (!trusted && !token.isOwner(playerId)) {
       return null;
@@ -194,31 +194,30 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public void setProperty(String name, Object value) {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       this.token.setProperty(name, value.toString());
-      MapTool.serverCommand()
-          .updateTokenProperty(token, Token.Update.setProperty, name, value.toString());
+      MapTool.serverCommand().setTokenProperty(token, name, value.toString());
     }
   }
 
   @HostAccess.Export
   public boolean resetProperty(String name) {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (!trusted && !token.isOwner(playerId)) {
       return false;
     }
 
     this.token.resetProperty(name);
-    MapTool.serverCommand().updateTokenProperty(token, Token.Update.resetProperty, name);
+    MapTool.serverCommand().resetTokenProperty(token, name);
     return true;
   }
 
   @HostAccess.Export
   public int getX() throws ParserException {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       return this.token.getX();
@@ -228,7 +227,7 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public int getY() throws ParserException {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       return this.token.getY();
@@ -238,21 +237,21 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public void setX(int x) {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       this.token.setX(x);
-      MapTool.serverCommand().updateTokenProperty(token, Token.Update.setXY, x, token.getY());
+      MapTool.serverCommand().setTokenXY(token, x, token.getY());
     }
   }
 
   @HostAccess.Export
   public void setY(int y) {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       this.token.setY(y);
-      MapTool.serverCommand().updateTokenProperty(token, Token.Update.setXY, token.getX(), y);
+      MapTool.serverCommand().setTokenXY(token, token.getX(), y);
     }
   }
 
@@ -285,21 +284,21 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public void setState(String stateName, boolean aValue) {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       this.token.setState(stateName, aValue);
-      MapTool.serverCommand().updateTokenProperty(token, Token.Update.setState, stateName, aValue);
+      MapTool.serverCommand().setTokenState(token, stateName, aValue);
     }
   }
 
   @HostAccess.Export
   public void setAllStates(boolean aValue) {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       this.token.setAllStates(aValue);
-      MapTool.serverCommand().updateTokenProperty(token, Token.Update.setAllStates, aValue);
+      MapTool.serverCommand().setAllTokenStates(token, aValue);
     }
   }
 
@@ -317,11 +316,11 @@ public class JSAPIToken implements MapToolJSAPIInterface {
   @HostAccess.Export
   public void setBar(String barName, double aValue) {
     BigDecimal value = BigDecimal.valueOf(aValue);
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       this.token.setState(barName, value);
-      MapTool.serverCommand().updateTokenProperty(token, Token.Update.setState, barName, value);
+      MapTool.serverCommand().setTokenBar(token, barName, value);
     }
   }
 
@@ -333,11 +332,11 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public void setBarVisible(String barName, boolean show) {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       this.token.setState(barName, show);
-      MapTool.serverCommand().updateTokenProperty(token, Token.Update.setState, barName, show);
+      MapTool.serverCommand().setTokenState(token, barName, show);
     }
   }
 
@@ -348,11 +347,11 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public void setPC() {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       this.token.setType(Token.Type.PC);
-      MapTool.serverCommand().updateTokenProperty(token, Token.Update.setPC);
+      MapTool.serverCommand().setTokenType(token, Token.Type.PC);
     }
   }
 
@@ -363,11 +362,11 @@ public class JSAPIToken implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public void setNPC() {
-    boolean trusted = JSScriptEngine.inTrustedContext();
+    boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
     if (trusted || token.isOwner(playerId)) {
       this.token.setType(Token.Type.NPC);
-      MapTool.serverCommand().updateTokenProperty(token, Token.Update.setNPC);
+      MapTool.serverCommand().setTokenType(token, Token.Type.NPC);
     }
   }
 

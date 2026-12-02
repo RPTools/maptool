@@ -29,10 +29,10 @@ icu4j = { group = "com.ibm.icu", name = "icu4j", version = "79.1" }
 # Networking
 # Web RTC
 websocket = { group = "org.java-websocket", name = "Java-WebSocket", version = "1.6.0" }
-webrtc = { group = "dev.onvoid.webrtc", name = "webrtc-java", version = "1.0.1" }
+webrtc = { group = "dev.onvoid.webrtc", name = "webrtc-java", version = "1.0.2" }
 # compression of messages between client and server
 apache-commons-compress = { group = "org.apache.commons", name = "commons-compress", version = "1.28.0" }
-zstd = { group = "com.github.luben", name = "zstd-jni", version = "1.5.7-28" }
+zstd = { group = "com.github.luben", name = "zstd-jni", version = "1.6.0-1" }
 # Protobuf
 protobuf-java = { group = "com.google.protobuf", name = "protobuf-java-util", version.ref = "protoc" }
 protobuf-protoc = { group = "com.google.protobuf", name = "protoc", version.ref = "protoc" }
@@ -164,7 +164,7 @@ junit-engine = { group = "org.junit.jupiter", name = "junit-jupiter-engine", ver
 junit-api = { group = "org.junit.jupiter", name = "junit-jupiter-api", version.ref = "junit" }
 junit-params = { group = "org.junit.jupiter", name = "junit-jupiter-params", version.ref = "junit" }
 # For mocking features during unit tests
-mockito-core = { group = "org.mockito", name = "mockito-core", version = "5.24.0" }
+mockito-core = { group = "org.mockito", name = "mockito-core", version = "5.25.0" }
 
 
 [bundles]
@@ -210,4 +210,4 @@ javafx = { id = "org.openjfx.javafxplugin", version = "0.0.14" }
 jpackage-runtime = { id = "org.beryx.runtime", version = "2.0.1" }
 protobuf = { id = "com.google.protobuf", version = "0.10.1" }
 shadow = { id = "com.gradleup.shadow", version = "9.6.1" }
-spotless = { id = "com.diffplug.spotless", version = "8.11.0" }
+spotless = { id = "com.diffplug.spotless", version = "8.12.0" }
