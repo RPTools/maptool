@@ -80,8 +80,7 @@ public class BuiltInLibraryManager {
    * @throws IllegalStateException if there is already a add-on library with the same namespace.
    */
   public void registerLibrary(BuiltInLibrary library) {
-    String namespace = library.getNamespace().join().toLowerCase(Locale.ROOT);
-
+    String namespace = library.getNamespace().toLowerCase(Locale.ROOT);
     var registeredLib = namespaceLibraryMap.computeIfAbsent(namespace, k -> library);
     if (registeredLib != library) {
       throw new IllegalStateException("Library is already registered");

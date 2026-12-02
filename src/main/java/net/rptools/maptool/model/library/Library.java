@@ -29,13 +29,14 @@ import net.rptools.maptool.model.library.data.LibraryData;
 
 /** Interface for classes that represents a framework library. */
 public interface Library {
-
   /**
    * Returns the version of the library
    *
    * @return the version of the library
    */
-  CompletableFuture<String> getVersion();
+  default String getVersion() {
+    return getLibraryInfo().version();
+  }
 
   /**
    * Checks if the specified location exists.
@@ -77,72 +78,92 @@ public interface Library {
    *
    * @return the Website for the library.
    */
-  CompletableFuture<String> getWebsite();
+  default String getWebsite() {
+    return getLibraryInfo().website();
+  }
 
   /**
    * Returns the GitHub URL for the library.
    *
    * @return the GitHub URL for the library.
    */
-  CompletableFuture<String> getGitUrl();
+  default String getGitUrl() {
+    return getLibraryInfo().gitUrl();
+  }
 
   /**
    * Returns the Authors of the library.
    *
    * @return the Authors of the library.
    */
-  CompletableFuture<List<String>> getAuthors();
+  default List<String> getAuthors() {
+    return getLibraryInfo().authors();
+  }
 
   /**
    * Returns the license of the library.
    *
    * @return the license of the library.
    */
-  CompletableFuture<String> getLicense();
+  default String getLicense() {
+    return getLibraryInfo().license();
+  }
 
   /**
    * Returns the namespace for the library.
    *
    * @return the namespace for the library.
    */
-  CompletableFuture<String> getNamespace();
+  default String getNamespace() {
+    return getLibraryInfo().namespace();
+  }
 
   /**
    * Returns the name of the library.
    *
    * @return the name of the library.
    */
-  CompletableFuture<String> getName();
+  default String getName() {
+    return getLibraryInfo().name();
+  }
 
   /**
    * Returns the description of the library.
    *
    * @return the description of the library.
    */
-  CompletableFuture<String> getDescription();
+  default String getDescription() {
+    return getLibraryInfo().description();
+  }
 
   /**
    * Returns the short description of the library.
    *
    * @return the short description of the library.
    */
-  CompletableFuture<String> getShortDescription();
+  default String getShortDescription() {
+    return getLibraryInfo().shortDescription();
+  }
 
   /**
    * Returns if this library allows lib:// URI access or not.
    *
    * @return {@code true} if URI access is allowed.
    */
-  CompletableFuture<Boolean> allowsUriAccess();
+  default boolean allowsUriAccess() {
+    return getLibraryInfo().allowsUrlAccess();
+  }
 
   /**
-   * Returns a {@link LibraryInfo} record representing this library, in a lot of cases where you
-   * need to deal with several bits of information about the library this is going to be more
-   * convenient than calling several methods that all return completable futures.
+   * Returns a {@link LibraryInfo} record representing this library.
+   *
+   * <p>In a lot of cases where you need to deal with several bits of information about the library,
+   * this is going to be more convenient than calling several methods that all return completable
+   * futures.
    *
    * @return information about the library.
    */
-  CompletableFuture<LibraryInfo> getLibraryInfo();
+  LibraryInfo getLibraryInfo();
 
   /**
    * Returns the information about MapTool Macro Script on this library.

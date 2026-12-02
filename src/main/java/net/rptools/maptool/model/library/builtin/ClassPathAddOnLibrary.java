@@ -51,11 +51,6 @@ public class ClassPathAddOnLibrary implements BuiltInLibrary {
   public static final String BUILTIN_LIB_CLASSPATH_DIR = "net/rptools/maptool/libraries/builtin";
 
   @Override
-  public CompletableFuture<String> getVersion() {
-    return addOnLibrary.getVersion();
-  }
-
-  @Override
   public CompletableFuture<Boolean> locationExists(URL location) throws IOException {
     return addOnLibrary.locationExists(location);
   }
@@ -76,52 +71,7 @@ public class ClassPathAddOnLibrary implements BuiltInLibrary {
   }
 
   @Override
-  public CompletableFuture<String> getWebsite() {
-    return addOnLibrary.getWebsite();
-  }
-
-  @Override
-  public CompletableFuture<String> getGitUrl() {
-    return addOnLibrary.getGitUrl();
-  }
-
-  @Override
-  public CompletableFuture<List<String>> getAuthors() {
-    return addOnLibrary.getAuthors();
-  }
-
-  @Override
-  public CompletableFuture<String> getLicense() {
-    return addOnLibrary.getLicense();
-  }
-
-  @Override
-  public CompletableFuture<String> getNamespace() {
-    return addOnLibrary.getNamespace();
-  }
-
-  @Override
-  public CompletableFuture<String> getName() {
-    return addOnLibrary.getName();
-  }
-
-  @Override
-  public CompletableFuture<String> getDescription() {
-    return addOnLibrary.getDescription();
-  }
-
-  @Override
-  public CompletableFuture<String> getShortDescription() {
-    return addOnLibrary.getShortDescription();
-  }
-
-  @Override
-  public CompletableFuture<Boolean> allowsUriAccess() {
-    return addOnLibrary.allowsUriAccess();
-  }
-
-  @Override
-  public CompletableFuture<LibraryInfo> getLibraryInfo() {
+  public LibraryInfo getLibraryInfo() {
     return addOnLibrary.getLibraryInfo();
   }
 

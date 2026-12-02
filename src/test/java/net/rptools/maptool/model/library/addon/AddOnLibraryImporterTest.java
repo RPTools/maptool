@@ -124,7 +124,7 @@ class AddOnLibraryImporterTest {
   void libraryInfoComesFromLibraryJson() throws Exception {
     var library = importZip(basicEntries());
 
-    var info = library.getLibraryInfo().get();
+    var info = library.getLibraryInfo();
     assertEquals("Importer test", info.name());
     assertEquals(namespace, info.namespace());
     assertEquals("2.3.4", info.version());
@@ -253,7 +253,7 @@ class AddOnLibraryImporterTest {
 
     var library = importZip(entries);
 
-    assertEquals(namespace, library.getLibraryInfo().get().namespace());
+    assertEquals(namespace, library.getLibraryInfo().namespace());
   }
 
   @Test

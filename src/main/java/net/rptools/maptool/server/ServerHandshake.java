@@ -280,8 +280,6 @@ public class ServerHandshake implements Handshake<Player>, MessageHandler {
   private void handle(ClientAuthMsg clientAuthMessage)
       throws NoSuchAlgorithmException,
           InvalidKeySpecException,
-          ExecutionException,
-          InterruptedException,
           NoSuchPaddingException,
           IllegalBlockSizeException,
           BadPaddingException,
@@ -316,7 +314,7 @@ public class ServerHandshake implements Handshake<Player>, MessageHandler {
     sendConnectionSuccessful();
   }
 
-  private void sendConnectionSuccessful() throws ExecutionException, InterruptedException {
+  private void sendConnectionSuccessful() {
     var connectionSuccessfulMsg =
         ConnectionSuccessfulMsg.newBuilder()
             .setRoleDto(player.isGM() ? RoleDto.GM : RoleDto.PLAYER)

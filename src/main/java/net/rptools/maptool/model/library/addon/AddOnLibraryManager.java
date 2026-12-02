@@ -72,7 +72,7 @@ public class AddOnLibraryManager {
    * @throws IllegalStateException if there is already a add-on library with the same namespace.
    */
   public void registerLibrary(AddOnLibrary library) {
-    String namespace = library.getNamespace().join().toLowerCase(Locale.ROOT);
+    String namespace = library.getNamespace().toLowerCase(Locale.ROOT);
 
     var registeredLib = namespaceLibraryMap.computeIfAbsent(namespace, k -> library);
     if (registeredLib != library) {
@@ -82,7 +82,7 @@ public class AddOnLibraryManager {
     library.initialize();
     new MapToolEventBus()
         .getMainEventBus()
-        .post(new AddOnsAddedEvent(Set.of(library.getLibraryInfo().join())));
+        .post(new AddOnsAddedEvent(Set.of(library.getLibraryInfo())));
   }
 
   /**
@@ -96,7 +96,7 @@ public class AddOnLibraryManager {
       removed.cleanup();
       new MapToolEventBus()
           .getMainEventBus()
-          .post(new AddOnsRemovedEvent(Set.of(removed.getLibraryInfo().join())));
+          .post(new AddOnsRemovedEvent(Set.of(removed.getLibraryInfo())));
     }
   }
 
@@ -139,28 +139,25 @@ public class AddOnLibraryManager {
    *
    * @return the {@link AddOnLibraryListDto} containing all the add-on libraries.
    */
-  public CompletableFuture<AddOnLibraryListDto> toDto() {
-    return CompletableFuture.supplyAsync(
-        () -> {
-          var dto = AddOnLibraryListDto.newBuilder();
-          for (var library : namespaceLibraryMap.values()) {
-            var detailDto = AddOnLibraryDto.newBuilder();
-            detailDto.setName(library.getName().join());
-            detailDto.setVersion(library.getVersion().join());
-            detailDto.setWebsite(library.getWebsite().join());
-            detailDto.setGitUrl(library.getGitUrl().join());
-            detailDto.addAllAuthors(library.getAuthors().join());
-            detailDto.setLicense(library.getLicense().join());
-            detailDto.setNamespace(library.getNamespace().join());
-            detailDto.setDescription(library.getDescription().join());
-            detailDto.setShortDescription(library.getShortDescription().join());
-            var campDto = AddOnLibraryEntryDto.newBuilder();
-            campDto.setDetails(detailDto);
-            campDto.setMd5Hash(library.getAssetKey().toString());
-            dto.addLibraries(campDto);
-          }
-          return dto.build();
-        });
+  public AddOnLibraryListDto toDto() {
+    var dto = AddOnLibraryListDto.newBuilder();
+    for (var library : namespaceLibraryMap.values()) {
+      var detailDto = AddOnLibraryDto.newBuilder();
+      detailDto.setName(library.getName());
+      detailDto.setVersion(library.getVersion());
+      detailDto.setWebsite(library.getWebsite());
+      detailDto.setGitUrl(library.getGitUrl());
+      detailDto.addAllAuthors(library.getAuthors());
+      detailDto.setLicense(library.getLicense());
+      detailDto.setNamespace(library.getNamespace());
+      detailDto.setDescription(library.getDescription());
+      detailDto.setShortDescription(library.getShortDescription());
+      var campDto = AddOnLibraryEntryDto.newBuilder();
+      campDto.setDetails(detailDto);
+      campDto.setMd5Hash(library.getAssetKey().toString());
+      dto.addLibraries(campDto);
+    }
+    return dto.build();
   }
 
   /** Remove all the add-on libraries. */
@@ -168,10 +165,9 @@ public class AddOnLibraryManager {
     var libs =
         namespaceLibraryMap.values().stream()
             .map(AddOnLibrary::getLibraryInfo)
-            .map(CompletableFuture::join)
             .collect(Collectors.toSet());
 
-    if (libs.size() > 0) {
+    if (!libs.isEmpty()) {
       new MapToolEventBus().getMainEventBus().post(new AddOnsRemovedEvent(libs));
       for (var library : namespaceLibraryMap.values()) {
         library.cleanup();

@@ -103,7 +103,7 @@ class ServerMessageHandlerAddOnTest {
 
     assertFalse(
         new LibraryManager()
-            .addOnLibrariesToDto().join().getLibrariesList().stream()
+            .addOnLibrariesToDto().getLibrariesList().stream()
                 .anyMatch(e -> e.getDetails().getNamespace().equals(NS_ONE)));
   }
 }
