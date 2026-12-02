@@ -426,6 +426,13 @@ public class AppPreferences {
           "Preference.selectionMarquee.alignToImage.tooltip",
           true);
 
+  public static final Preference<Boolean> selectMarqueeAlignToImageShowLocation =
+      store.defineBoolean(
+          "selectMarqueeAlignToImageShowLocation",
+          "Preference.selectionMarquee.alignToImage.showLocation",
+          "Preference.selectionMarquee.alignToImage.showLocation.tooltip",
+          false);
+
   public static final Preference<File> saveDirectory =
       store.defineFile("saveDir", () -> new File(File.separator));
 

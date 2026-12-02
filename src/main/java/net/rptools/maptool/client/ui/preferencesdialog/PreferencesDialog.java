@@ -109,12 +109,13 @@ public class PreferencesDialog extends AbeillePanel {
   private final JCheckBox hideTokenStackIndicatorCheckBox =
       getCheckBox("hideMousePointerWhileDragging");
 
-  /**
-   * Represents a checkbox indicating whether to align the selection marquee with the token layout
-   * offset.
-   */
+  /** A checkbox indicating whether to align the selection marquee with the token layout offset. */
   private final JCheckBox selectionMarqueeAlignToImage =
       getCheckBox("selectionMarqueeAlignToImage");
+
+  /** A checkbox indicating whether to align the selection marquee with the token layout offset. */
+  private final JCheckBox selectionMarqueeAlignToImageShowLocation =
+      getCheckBox("selectionMarqueeAlignToImageShowLocation");
 
   /** Represents a checkbox for controlling the visibility of new maps. */
   private final JCheckBox newMapsVisibleCheckBox = getCheckBox("newMapsVisible");
@@ -782,10 +783,24 @@ public class PreferencesDialog extends AbeillePanel {
                 ((SpinnerNumberModel) ((JSpinner) e.getSource()).getModel())
                     .getNumber()
                     .doubleValue()));
+
     selectionMarqueeAlignToImage.addChangeListener(
+        e -> {
+          AppPreferences.selectMarqueeAlignToImage.set(selectionMarqueeAlignToImage.isSelected());
+          if (selectionMarqueeAlignToImage.isSelected()) {
+            selectionMarqueeAlignToImageShowLocation.setEnabled(true);
+          } else {
+            AppPreferences.selectMarqueeAlignToImageShowLocation.set(false);
+            selectionMarqueeAlignToImageShowLocation.setSelected(false);
+            selectionMarqueeAlignToImageShowLocation.setEnabled(false);
+          }
+        });
+
+    selectionMarqueeAlignToImageShowLocation.addChangeListener(
         e ->
-            AppPreferences.selectMarqueeAlignToImage.set(
-                selectionMarqueeAlignToImage.isSelected()));
+            AppPreferences.selectMarqueeAlignToImageShowLocation.set(
+                selectionMarqueeAlignToImageShowLocation.isSelected()));
+
     showLabelBorderCheckBox.addActionListener(
         e -> {
           if (showLabelBorderCheckBox.isSelected()) {
@@ -1715,6 +1730,11 @@ public class PreferencesDialog extends AbeillePanel {
    */
   private void setInitialState() {
     selectionMarqueeAlignToImage.setSelected(AppPreferences.selectMarqueeAlignToImage.get());
+    selectionMarqueeAlignToImageShowLocation.setSelected(
+        AppPreferences.selectMarqueeAlignToImageShowLocation.get());
+    selectionMarqueeAlignToImageShowLocation.setEnabled(
+        AppPreferences.selectMarqueeAlignToImage.get());
+
     showDialogOnNewToken.setSelected(AppPreferences.showDialogOnNewToken.get());
     saveReminderCheckBox.setSelected(AppPreferences.saveReminder.get());
     fillSelectionCheckBox.setSelected(AppPreferences.fillSelectionBox.get());
