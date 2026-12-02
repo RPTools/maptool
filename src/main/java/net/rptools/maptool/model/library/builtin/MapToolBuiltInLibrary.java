@@ -36,7 +36,6 @@ import net.rptools.maptool.model.Token;
 import net.rptools.maptool.model.library.LibraryInfo;
 import net.rptools.maptool.model.library.MTScriptMacroInfo;
 import net.rptools.maptool.model.library.builtin.themecss.ThemeCssContext;
-import net.rptools.maptool.model.library.data.LibraryData;
 import net.rptools.maptool.util.HandlebarsUtil;
 
 public class MapToolBuiltInLibrary implements BuiltInLibrary {
@@ -105,7 +104,7 @@ public class MapToolBuiltInLibrary implements BuiltInLibrary {
   }
 
   @Override
-  public CompletableFuture<Boolean> locationExists(URL location) throws IOException {
+  public CompletableFuture<Boolean> locationExists(URL location) {
     var key = location.getPath().replaceFirst("^/", "");
     return CompletableFuture.completedFuture(resourcesMap.containsKey(key));
   }
@@ -152,7 +151,7 @@ public class MapToolBuiltInLibrary implements BuiltInLibrary {
     }
   }
 
-  public InputStream read(ResourceDetails details) throws IOException {
+  private InputStream read(ResourceDetails details) throws IOException {
     if (details.supplier != null) {
       return new ByteArrayInputStream(readAsString(details).getBytes());
     } else {
@@ -245,8 +244,8 @@ public class MapToolBuiltInLibrary implements BuiltInLibrary {
   }
 
   @Override
-  public CompletableFuture<LibraryData> getLibraryData() {
-    return CompletableFuture.completedFuture(new BuiltInLibraryData(this));
+  public BuiltInLibraryData getLibraryData() {
+    return new BuiltInLibraryData(this);
   }
 
   @Override
