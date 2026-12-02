@@ -40,7 +40,6 @@ import net.rptools.maptool.model.MacroButtonProperties;
 import net.rptools.maptool.model.Token;
 import net.rptools.maptool.model.library.Library;
 import net.rptools.maptool.model.library.LibraryInfo;
-import net.rptools.maptool.model.library.LibraryManager;
 import net.rptools.maptool.model.library.LibraryNotValidException;
 import net.rptools.maptool.model.library.LibraryNotValidException.Reason;
 import net.rptools.maptool.model.library.MTScriptMacroInfo;
@@ -51,9 +50,6 @@ public class LibraryToken implements Library {
 
   /** Name of macro to divert calls to unknown macros on a lib macro to. */
   private static final String UNKNOWN_LIB_MACRO = "!!unknown-macro!!";
-
-  /** "Protocol" for library tokens. */
-  private static final String LIBRARY_PROTOCOL = "lib";
 
   /** The name of the property that holds the library version. */
   private static final String LIB_VERSION_PROPERTY_NAME = "libversion";
@@ -107,21 +103,6 @@ public class LibraryToken implements Library {
   private final Set<String> macroNames;
 
   /**
-   * Does LibraryToken handle libraries with this path. This does not check that the library exists
-   * instead performs a less expensive check to see if its a path it would manage.
-   *
-   * @param path the path for the library (can be full path or just part of path).
-   * @return if the library at the path is handled by the LibraryToken class.
-   */
-  static boolean handles(URL path) {
-    if (path.getProtocol().toLowerCase(Locale.ROOT).startsWith(LIBRARY_PROTOCOL)) {
-      return !new LibraryManager().usesReservedPrefix(path.getHost());
-    } else {
-      return false;
-    }
-  }
-
-  /**
    * Returns the namespace for a lib token.
    *
    * @param name the name of the lib token.
@@ -134,7 +115,7 @@ public class LibraryToken implements Library {
   /**
    * Creates a new {@code LibraryToken} for the lib:token id.
    *
-   * @note this must be run on the Swing Thread.
+   * @apiNote this must be run on the Swing Thread.
    * @param token the token for the lib:token.
    */
   LibraryToken(Token token) {
@@ -182,11 +163,6 @@ public class LibraryToken implements Library {
                 return getProperty(loc.location()) != null ? Boolean.TRUE : Boolean.FALSE;
               }
             });
-  }
-
-  @Override
-  public CompletableFuture<Boolean> isAsset(URL location) {
-    return CompletableFuture.completedFuture(Boolean.FALSE);
   }
 
   @Override
@@ -362,11 +338,6 @@ public class LibraryToken implements Library {
   public CompletableFuture<Optional<String>> getLegacyEventHandlerName(String eventName) {
     // For library tokens the legacy event handler name is the same as the event name.
     return CompletableFuture.completedFuture(Optional.of(eventName));
-  }
-
-  @Override
-  public CompletableFuture<Optional<Token>> getAssociatedToken() {
-    return getToken().thenApply(Optional::of);
   }
 
   @Override

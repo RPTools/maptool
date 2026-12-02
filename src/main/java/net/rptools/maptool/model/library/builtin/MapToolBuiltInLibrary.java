@@ -32,7 +32,6 @@ import net.rptools.maptool.client.MapToolMacroContext;
 import net.rptools.maptool.client.macro.MacroManager.MacroDetails;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.Asset;
-import net.rptools.maptool.model.Token;
 import net.rptools.maptool.model.library.LibraryInfo;
 import net.rptools.maptool.model.library.MTScriptMacroInfo;
 import net.rptools.maptool.model.library.builtin.themecss.ThemeCssContext;
@@ -41,11 +40,7 @@ import net.rptools.maptool.util.HandlebarsUtil;
 public class MapToolBuiltInLibrary implements BuiltInLibrary {
 
   private record ResourceDetails(
-      String name, String path, Function<ResourceDetails, String> supplier, boolean cache) {
-    public ResourceDetails(String name, String path) {
-      this(name, path, null, false);
-    }
-  }
+      String name, String path, Function<ResourceDetails, String> supplier, boolean cache) {}
 
   private final Map<String, ResourceDetails> resourcesMap =
       Map.of(
@@ -107,11 +102,6 @@ public class MapToolBuiltInLibrary implements BuiltInLibrary {
   public CompletableFuture<Boolean> locationExists(URL location) {
     var key = location.getPath().replaceFirst("^/", "");
     return CompletableFuture.completedFuture(resourcesMap.containsKey(key));
-  }
-
-  @Override
-  public CompletableFuture<Boolean> isAsset(URL location) {
-    return CompletableFuture.completedFuture(false);
   }
 
   @Override
@@ -250,11 +240,6 @@ public class MapToolBuiltInLibrary implements BuiltInLibrary {
 
   @Override
   public CompletableFuture<Optional<String>> getLegacyEventHandlerName(String eventName) {
-    return CompletableFuture.completedFuture(Optional.empty());
-  }
-
-  @Override
-  public CompletableFuture<Optional<Token>> getAssociatedToken() {
     return CompletableFuture.completedFuture(Optional.empty());
   }
 

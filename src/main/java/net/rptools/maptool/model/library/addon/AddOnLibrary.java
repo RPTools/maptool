@@ -45,7 +45,6 @@ import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.Asset;
 import net.rptools.maptool.model.Asset.Type;
 import net.rptools.maptool.model.AssetManager;
-import net.rptools.maptool.model.Token;
 import net.rptools.maptool.model.gamedata.DataStoreManager;
 import net.rptools.maptool.model.gamedata.data.DataValue;
 import net.rptools.maptool.model.gamedata.data.DataValueFactory;
@@ -420,11 +419,6 @@ public class AddOnLibrary implements Library {
   }
 
   @Override
-  public CompletableFuture<Optional<Token>> getAssociatedToken() {
-    return CompletableFuture.completedFuture(Optional.empty());
-  }
-
-  @Override
   public boolean canMTScriptAccessPrivate(MapToolMacroContext context) {
     if (context == null || context.getSource() == null || context.getSource().getUri() == null) {
       return false;
@@ -506,11 +500,6 @@ public class AddOnLibrary implements Library {
       throw new LibraryNotValidException(
           Reason.MISSING_PERMISSIONS, I18N.getText("library.error.addOn.no.access", name));
     }
-  }
-
-  @Override
-  public CompletableFuture<Boolean> isAsset(URL location) {
-    return CompletableFuture.completedFuture(getURILocation(location) != null);
   }
 
   @Override
