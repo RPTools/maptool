@@ -335,17 +335,17 @@ public class MemoryDataStore implements DataStore {
 
   @Override
   public CompletableFuture<GameDataDto> toDto(String type, String namespace) {
-    return CompletableFuture.supplyAsync(
-        () -> {
-          var builder = GameDataDto.newBuilder();
-          builder.setType(type);
-          builder.setNamespace(namespace);
-          for (var data : getProperties(type, namespace).join()) {
-            var dataDto = gameValueToDto(data);
-            builder.addValues(dataDto);
-          }
-          return builder.build();
-        });
+    return getProperties(type, namespace)
+        .thenApply(
+            data -> {
+              var builder = GameDataDto.newBuilder();
+              builder.setType(type);
+              builder.setNamespace(namespace);
+              for (var dataValue : data) {
+                builder.addValues(gameValueToDto(dataValue));
+              }
+              return builder.build();
+            });
   }
 
   @Override

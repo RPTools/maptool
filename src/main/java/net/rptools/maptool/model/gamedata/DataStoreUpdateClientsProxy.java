@@ -20,8 +20,6 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.ExecutionException;
 import net.rptools.lib.MD5Key;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.language.I18N;
@@ -92,24 +90,44 @@ class DataStoreUpdateClientsProxy implements DataStore {
    * @param namespace the namespace of the property
    * @param data the data value of the property
    */
-  private void notifyClientsOfDataUpdate(String type, String namespace, DataValue data) {
-    try {
-      MapTool.serverCommand().updateData(type, namespace, toDto(data).get());
-    } catch (InterruptedException | ExecutionException e) {
-      log.error(I18N.getText("data.error.sendingUpdate"));
-      throw new CompletionException(e.getCause());
-    }
+  private CompletableFuture<DataValue> notifyClientsOfDataUpdate(
+      String type, String namespace, DataValue data) {
+    return toDto(data)
+        .thenApply(
+            dto -> {
+              MapTool.serverCommand().updateData(type, namespace, dto);
+              return data;
+            })
+        .whenComplete(
+            (value, error) -> {
+              if (error != null) {
+                log.error(I18N.getText("data.error.sendingUpdate"), error);
+              }
+            });
+  }
+
+  /**
+   * Notifies remote clients of a new data namespace.
+   *
+   * @param propertyType the type of the property
+   * @param namespace the namespace of the property
+   */
+  private CompletableFuture<Void> updateNamespaceOnClients(String propertyType, String namespace) {
+    return toDto(propertyType, namespace)
+        .thenAccept(dto -> MapTool.serverCommand().updateDataNamespace(dto))
+        .whenComplete(
+            (value, error) -> {
+              if (error != null) {
+                log.error(I18N.getText("data.error.sendingUpdate"), error);
+              }
+            });
   }
 
   @Override
   public CompletableFuture<DataValue> setProperty(String type, String namespace, DataValue value) {
     return dataStore
         .setProperty(type, namespace, value)
-        .thenApply(
-            v -> {
-              notifyClientsOfDataUpdate(type, namespace, v);
-              return v;
-            });
+        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
   }
 
   @Override
@@ -117,11 +135,7 @@ class DataStoreUpdateClientsProxy implements DataStore {
       String type, String namespace, String name, long value) {
     return dataStore
         .setLongProperty(type, namespace, name, value)
-        .thenApply(
-            v -> {
-              notifyClientsOfDataUpdate(type, namespace, v);
-              return v;
-            });
+        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
   }
 
   @Override
@@ -129,11 +143,7 @@ class DataStoreUpdateClientsProxy implements DataStore {
       String type, String namespace, String name, double value) {
     return dataStore
         .setDoubleProperty(type, namespace, name, value)
-        .thenApply(
-            v -> {
-              notifyClientsOfDataUpdate(type, namespace, v);
-              return v;
-            });
+        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
   }
 
   @Override
@@ -141,11 +151,7 @@ class DataStoreUpdateClientsProxy implements DataStore {
       String type, String namespace, String name, String value) {
     return dataStore
         .setStringProperty(type, namespace, name, value)
-        .thenApply(
-            v -> {
-              notifyClientsOfDataUpdate(type, namespace, v);
-              return v;
-            });
+        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
   }
 
   @Override
@@ -153,11 +159,7 @@ class DataStoreUpdateClientsProxy implements DataStore {
       String type, String namespace, String name, boolean value) {
     return dataStore
         .setBooleanProperty(type, namespace, name, value)
-        .thenApply(
-            v -> {
-              notifyClientsOfDataUpdate(type, namespace, v);
-              return v;
-            });
+        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
   }
 
   @Override
@@ -165,11 +167,7 @@ class DataStoreUpdateClientsProxy implements DataStore {
       String type, String namespace, String name, JsonArray value) {
     return dataStore
         .setJsonArrayProperty(type, namespace, name, value)
-        .thenApply(
-            v -> {
-              notifyClientsOfDataUpdate(type, namespace, v);
-              return v;
-            });
+        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
   }
 
   @Override
@@ -177,11 +175,7 @@ class DataStoreUpdateClientsProxy implements DataStore {
       String type, String namespace, String name, JsonObject value) {
     return dataStore
         .setJsonObjectProperty(type, namespace, name, value)
-        .thenApply(
-            v -> {
-              notifyClientsOfDataUpdate(type, namespace, v);
-              return v;
-            });
+        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
   }
 
   @Override
@@ -189,11 +183,7 @@ class DataStoreUpdateClientsProxy implements DataStore {
       String type, String namespace, String name, Asset value) {
     return dataStore
         .setAssetProperty(type, namespace, name, value)
-        .thenApply(
-            v -> {
-              notifyClientsOfDataUpdate(type, namespace, v);
-              return v;
-            });
+        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
   }
 
   @Override
@@ -206,15 +196,7 @@ class DataStoreUpdateClientsProxy implements DataStore {
   public CompletableFuture<Void> createNamespace(String propertyType, String namespace) {
     return dataStore
         .createNamespace(propertyType, namespace)
-        .thenRun(
-            () -> {
-              try {
-                MapTool.serverCommand().updateDataNamespace(toDto(propertyType, namespace).get());
-              } catch (InterruptedException | ExecutionException e) {
-                log.error(I18N.getText("data.error.sendingUpdate"));
-                throw new CompletionException(e.getCause());
-              }
-            });
+        .thenCompose(ignored -> updateNamespaceOnClients(propertyType, namespace));
   }
 
   @Override
@@ -222,15 +204,7 @@ class DataStoreUpdateClientsProxy implements DataStore {
       String propertyType, String namespace, Collection<DataValue> initialData) {
     return dataStore
         .createNamespaceWithInitialData(propertyType, namespace, initialData)
-        .thenRun(
-            () -> {
-              try {
-                MapTool.serverCommand().updateDataNamespace(toDto(propertyType, namespace).get());
-              } catch (InterruptedException | ExecutionException e) {
-                log.error(I18N.getText("data.error.sendingUpdate"));
-                throw new CompletionException(e.getCause());
-              }
-            });
+        .thenCompose(ignored -> updateNamespaceOnClients(propertyType, namespace));
   }
 
   @Override
@@ -238,15 +212,7 @@ class DataStoreUpdateClientsProxy implements DataStore {
       String propertyType, String namespace, Map<String, DataType> dataTypes) {
     return dataStore
         .createNamespaceWithTypes(propertyType, namespace, dataTypes)
-        .thenRun(
-            () -> {
-              try {
-                MapTool.serverCommand().updateDataNamespace(toDto(propertyType, namespace).get());
-              } catch (InterruptedException | ExecutionException e) {
-                log.error(I18N.getText("data.error.sendingUpdate"));
-                throw new CompletionException(e.getCause());
-              }
-            });
+        .thenCompose(ignored -> updateNamespaceOnClients(propertyType, namespace));
   }
 
   @Override
