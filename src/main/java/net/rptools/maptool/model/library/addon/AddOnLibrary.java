@@ -53,7 +53,6 @@ import net.rptools.maptool.model.library.LibraryInfo;
 import net.rptools.maptool.model.library.LibraryNotValidException;
 import net.rptools.maptool.model.library.LibraryNotValidException.Reason;
 import net.rptools.maptool.model.library.MTScriptMacroInfo;
-import net.rptools.maptool.model.library.data.LibraryData;
 import net.rptools.maptool.model.library.proto.*;
 import net.rptools.maptool.model.library.proto.AddOnLibraryDto;
 import net.rptools.maptool.model.library.proto.AddOnLibraryEventsDto;
@@ -402,9 +401,8 @@ public class AddOnLibrary implements Library {
   }
 
   @Override
-  public CompletableFuture<LibraryData> getLibraryData() {
-    return CompletableFuture.completedFuture(
-        new AddOnLibraryData(this, this.namespace.toLowerCase(Locale.ROOT)));
+  public AddOnLibraryData getLibraryData() {
+    return new AddOnLibraryData(this, this.namespace.toLowerCase(Locale.ROOT));
   }
 
   @Override
@@ -608,7 +606,7 @@ public class AddOnLibrary implements Library {
   /** Run first time initialization of the add-on library. */
   void initialize() {
     registerSheets();
-    getLibraryData().thenAccept(d -> initializeLibrary((AddOnLibraryData) d)).join();
+    initializeLibrary(getLibraryData());
   }
 
   /**

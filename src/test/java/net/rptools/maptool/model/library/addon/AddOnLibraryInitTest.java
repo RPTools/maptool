@@ -104,7 +104,7 @@ class AddOnLibraryInitTest {
   }
 
   private boolean needsInit(AddOnLibrary library) throws Exception {
-    return ((AddOnLibraryData) library.getLibraryData().get()).needsInitialization().get();
+    return library.getLibraryData().needsInitialization().get();
   }
 
   @Test
