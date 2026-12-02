@@ -18,6 +18,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import java.awt.EventQueue;
 import java.util.List;
+import java.util.Locale;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.MapToolLineParser;
 import net.rptools.maptool.client.MapToolVariableResolver;
@@ -60,7 +61,7 @@ public class CallFunction extends AbstractFunction {
   public Object childEvaluate(
       Parser parser, VariableResolver resolver, String functionName, List<Object> parameters)
       throws ParserException {
-    String fnname = functionName.toLowerCase();
+    String fnname = functionName.toLowerCase(Locale.ROOT);
 
     var varResolver = (MapToolVariableResolver) resolver;
     boolean defer = fnname.contains(".deferred");

@@ -105,7 +105,7 @@ public class Token implements Cloneable {
   }
 
   public static boolean isValidLibTokenName(String name) {
-    return name.toLowerCase().startsWith(LIB_TOKEN_PREFIX);
+    return name.toLowerCase(Locale.ROOT).startsWith(LIB_TOKEN_PREFIX);
   }
 
   public enum TokenShape {

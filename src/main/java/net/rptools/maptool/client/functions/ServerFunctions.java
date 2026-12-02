@@ -16,6 +16,7 @@ package net.rptools.maptool.client.functions;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.MapToolClient;
 import net.rptools.maptool.language.I18N;
@@ -45,7 +46,7 @@ public class ServerFunctions extends AbstractFunction {
       Parser parser, VariableResolver resolver, String functionName, List<Object> parameters)
       throws ParserException {
 
-    String fName = functionName.toLowerCase();
+    String fName = functionName.toLowerCase(Locale.ROOT);
     return switch (fName) {
       case "server.isserver" ->
           MapTool.isHostingServer() || MapTool.isPersonalServer()

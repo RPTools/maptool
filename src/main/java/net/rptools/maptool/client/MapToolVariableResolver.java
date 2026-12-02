@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.Locale;
 import javax.annotation.Nonnull;
 import javax.swing.JOptionPane;
 import net.rptools.CaseInsensitiveHashMap;
@@ -436,7 +437,7 @@ public class MapToolVariableResolver implements VariableResolver {
   public void setVariable(String varname, VariableModifiers modifiers, Object value)
       throws ParserException {
 
-    if (CONSTANTS.containsKey(varname.toLowerCase())
+    if (CONSTANTS.containsKey(varname.toLowerCase(Locale.ROOT))
         && variables.containsKey(varname)) { // allow to be set first time
       throw new ParserException(I18N.getText("lineParser.cantAssignToConstant", varname));
     }

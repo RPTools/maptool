@@ -16,6 +16,7 @@ package net.rptools.maptool.client.functions;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.util.FunctionUtil;
@@ -57,7 +58,7 @@ public class DefineMacroFunction extends AbstractFunction {
       }
 
       String macro = parameters.get(1).toString();
-      if (macro.toLowerCase().endsWith("@this")) {
+      if (macro.toLowerCase(Locale.ROOT).endsWith("@this")) {
         macro =
             macro.substring(0, macro.length() - 4)
                 + MapTool.getParser().getMacroSource().getCallableLocation();

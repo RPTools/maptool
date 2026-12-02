@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -91,7 +92,7 @@ public class LibraryTokenManager {
           () -> {
             addTokens(
                 event.tokens().stream()
-                    .filter(t -> t.getName().toLowerCase().startsWith("lib:"))
+                    .filter(t -> t.getName().toLowerCase(Locale.ROOT).startsWith("lib:"))
                     .map(LibraryToken::new)
                     .toList());
           });
@@ -103,7 +104,7 @@ public class LibraryTokenManager {
           () -> {
             removeTokens(
                 event.tokens().stream()
-                    .filter(t -> t.getName().toLowerCase().startsWith("lib:"))
+                    .filter(t -> t.getName().toLowerCase(Locale.ROOT).startsWith("lib:"))
                     .map(t -> LibraryToken.namespaceForName(t.getName()))
                     .toList());
           });
@@ -115,7 +116,7 @@ public class LibraryTokenManager {
           () -> {
             changeTokens(
                 event.tokens().stream()
-                    .filter(t -> t.getName().toLowerCase().startsWith("lib:"))
+                    .filter(t -> t.getName().toLowerCase(Locale.ROOT).startsWith("lib:"))
                     .map(LibraryToken::new)
                     .toList());
           });
@@ -132,7 +133,7 @@ public class LibraryTokenManager {
     libs.forEach(
         l -> {
           String name = l.getName().join();
-          if (name.length() > 4 && name.toLowerCase().startsWith("lib:")) {
+          if (name.length() > 4 && name.toLowerCase(Locale.ROOT).startsWith("lib:")) {
             String namespace = l.getNamespace().join();
             libraryTokens.put(namespace, l);
           }
@@ -160,7 +161,8 @@ public class LibraryTokenManager {
           var tokens = new ArrayList<Token>();
           for (var zone : MapTool.getCampaign().getZones()) {
             tokens.addAll(
-                zone.getTokensFiltered(f -> f.getName().toLowerCase().startsWith("lib:")));
+                zone.getTokensFiltered(
+                    f -> f.getName().toLowerCase(Locale.ROOT).startsWith("lib:")));
           }
           addTokens(tokens.stream().map(LibraryToken::new).toList());
           new MapToolEventBus().getMainEventBus().register(tokenEventListener);
@@ -208,7 +210,8 @@ public class LibraryTokenManager {
               for (var zone : MapTool.getCampaign().getZones()) {
                 tokenList.addAll(
                     zone
-                        .getTokensFiltered(t -> t.getName().toLowerCase().startsWith("lib:"))
+                        .getTokensFiltered(
+                            t -> t.getName().toLowerCase(Locale.ROOT).startsWith("lib:"))
                         .stream()
                         .filter(t -> property == null || t.getProperty(property) != null)
                         .filter(t -> macro == null || t.getMacro(macro, false) != null)
