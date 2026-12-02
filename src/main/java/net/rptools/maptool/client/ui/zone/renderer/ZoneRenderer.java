@@ -37,10 +37,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.imageio.ImageIO;
 import javax.swing.*;
-import net.rptools.lib.CodeTimer;
-import net.rptools.lib.CollectionUtil;
-import net.rptools.lib.MD5Key;
-import net.rptools.lib.StringUtil;
+import net.rptools.lib.*;
 import net.rptools.maptool.client.*;
 import net.rptools.maptool.client.events.RepaintZoneRequested;
 import net.rptools.maptool.client.functions.TokenMoveFunctions;
@@ -1793,54 +1790,61 @@ public class ZoneRenderer extends JComponent implements DropTargetListener {
       timer.stop("token-list-7");
 
       timer.start("token-list-9");
-      // Set up the graphics so that the overlay can just be painted.
-      Rectangle2D tokenBounds =
-          viewModel.getZoneScale().toScreenSpace(position.transformedBounds().getBounds2D());
-      Graphics2D locG =
-          (Graphics2D)
-              tokenG.create(
-                  (int) tokenBounds.getX(),
-                  (int) tokenBounds.getY(),
-                  (int) tokenBounds.getWidth(),
-                  (int) tokenBounds.getHeight());
-      Rectangle bounds =
-          new Rectangle(0, 0, (int) tokenBounds.getWidth(), (int) tokenBounds.getHeight());
+      if (!token.getSetStates().isEmpty()) {
+        // Set up the graphics so that the overlay can just be painted.
+        Rectangle2D tokenBounds = position.footprintBounds().getBounds2D();
+        if (AppPreferences.selectMarqueeAlignToImage.get()
+            || (token.hasFacing() && token.getShape().equals(Token.TokenShape.TOP_DOWN))) {
+          Rectangle2D transformed = position.transformedBounds().getBounds2D();
+          double dx = transformed.getCenterX() - tokenBounds.getCenterX();
+          double dy = transformed.getCenterY() - tokenBounds.getCenterY();
+          tokenBounds.setRect(
+              tokenBounds.getX() + dx,
+              tokenBounds.getY() + dy,
+              tokenBounds.getWidth(),
+              tokenBounds.getHeight());
+        }
+        tokenBounds = viewModel.getZoneScale().toScreenSpace(tokenBounds);
+        Graphics2D locG =
+            (Graphics2D)
+                tokenG.create(
+                    (int) tokenBounds.getX(),
+                    (int) tokenBounds.getY(),
+                    (int) tokenBounds.getWidth(),
+                    (int) tokenBounds.getHeight());
+        Rectangle bounds =
+            new Rectangle(0, 0, (int) tokenBounds.getWidth(), (int) tokenBounds.getHeight());
 
-      // Check each of the set values
-      for (String state : MapTool.getCampaign().getTokenStatesMap().keySet()) {
-        Object stateValue = token.getState(state);
-        AbstractTokenOverlay overlay = MapTool.getCampaign().getTokenStatesMap().get(state);
-        if (stateValue instanceof AbstractTokenOverlay) {
-          overlay = (AbstractTokenOverlay) stateValue;
+        // Check each of the set values
+        for (String state : MapTool.getCampaign().getTokenStatesMap().keySet()) {
+          Object stateValue = token.getState(state);
+          AbstractTokenOverlay overlay = MapTool.getCampaign().getTokenStatesMap().get(state);
+          if (stateValue instanceof AbstractTokenOverlay) {
+            overlay = (AbstractTokenOverlay) stateValue;
+          }
+          if (overlay == null
+              || overlay.isMouseover() && token != tokenUnderMouse
+              || !overlay.showPlayer(token, MapTool.getPlayer())) {
+            continue;
+          }
+          overlay.paintOverlay(locG, token, bounds, stateValue, this);
         }
-        if (overlay == null
-            || overlay.isMouseover() && token != tokenUnderMouse
-            || !overlay.showPlayer(token, MapTool.getPlayer())) {
-          continue;
+        timer.stop("token-list-9");
+
+        timer.start("token-list-10");
+
+        for (String bar : MapTool.getCampaign().getTokenBarsMap().keySet()) {
+          Object barValue = token.getState(bar);
+          BarTokenOverlay overlay = MapTool.getCampaign().getTokenBarsMap().get(bar);
+          if (overlay == null
+              || overlay.isMouseover() && token != tokenUnderMouse
+              || !overlay.showPlayer(token, MapTool.getPlayer())) {
+            continue;
+          }
+          overlay.paintOverlay(locG, token, bounds, barValue, this);
         }
-        //        if(AppPreferences.selectMarqueeAlignToImage.get()) {
-        //          overlay.paintOverlay(locG,
-        // token,viewModel.getZoneScale().toScreenSpace(position.transformedBounds().getBounds2D()).getBounds(), stateValue, this);
-        //        } else {
-        overlay.paintOverlay(locG, token, bounds, stateValue, this);
-        //        }
+        locG.dispose();
       }
-      timer.stop("token-list-9");
-
-      timer.start("token-list-10");
-
-      for (String bar : MapTool.getCampaign().getTokenBarsMap().keySet()) {
-        Object barValue = token.getState(bar);
-        BarTokenOverlay overlay = MapTool.getCampaign().getTokenBarsMap().get(bar);
-        if (overlay == null
-            || overlay.isMouseover() && token != tokenUnderMouse
-            || !overlay.showPlayer(token, MapTool.getPlayer())) {
-          continue;
-        }
-
-        overlay.paintOverlay(locG, token, bounds, barValue, this);
-      }
-      locG.dispose();
       timer.stop("token-list-10");
 
       timer.start("token-list-8");
