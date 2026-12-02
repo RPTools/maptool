@@ -14,8 +14,9 @@
  */
 package net.rptools.maptool.client.ui.zone.renderer;
 
+import com.google.common.eventbus.Subscribe;
 import java.awt.*;
-import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import net.rptools.maptool.client.*;
 import net.rptools.maptool.client.swing.ImageBorder;
 import net.rptools.maptool.client.tool.drawing.ExposeTool;
@@ -23,36 +24,37 @@ import net.rptools.maptool.client.ui.theme.Borders;
 import net.rptools.maptool.client.ui.theme.RessourceManager;
 import net.rptools.maptool.client.ui.zone.ZoneView;
 import net.rptools.maptool.client.ui.zone.ZoneViewModel;
-import net.rptools.maptool.model.Token;
+import net.rptools.maptool.events.MapToolEventBus;
+import net.rptools.maptool.model.*;
+import net.rptools.maptool.model.zones.GridChanged;
 
 public class SelectionRenderer {
   private final RenderHelper renderHelper;
   private final ZoneViewModel viewModel;
   private final ZoneView zoneView;
+  private Grid grid;
+  private Shape gridShape;
+  private boolean alignToImage;
+  private boolean drawlocation;
 
   public SelectionRenderer(RenderHelper renderHelper, ZoneViewModel viewModel, ZoneView zoneView) {
     this.renderHelper = renderHelper.withTimerPrefix("SelectionRenderer");
     this.viewModel = viewModel;
+    this.grid = viewModel.zone.getGrid();
+    this.gridShape = grid.getCellShape();
     this.zoneView = zoneView;
+    this.alignToImage = AppPreferences.selectMarqueeAlignToImage.get();
+    this.drawlocation = AppPreferences.selectMarqueeAlignToImageShowLocation.get();
+    AppPreferences.selectMarqueeAlignToImage.onChange(b -> this.alignToImage = b);
+    AppPreferences.selectMarqueeAlignToImageShowLocation.onChange(b -> this.drawlocation = b);
+    MapToolEventBus.get().register(this);
   }
 
   public void drawSelectBorder(Graphics2D g, ZoneViewModel.TokenPosition position) {
     g = (Graphics2D) g.create();
 
     var token = position.token();
-
     var zoneScale = this.viewModel.getZoneScale();
-    var scale = this.viewModel.getZoneScale().getScale();
-
-    var footprint = position.footprintBounds();
-    Point2D drawOffset =
-        AppPreferences.selectMarqueeAlignToImage.get()
-            ? token.getAnchor()
-            : new Point2D.Double(0d, 0d);
-    ScreenPoint sp =
-        zoneScale.toScreenSpace(
-            new Point2D.Double(
-                footprint.getX() + drawOffset.getX(), footprint.getY() + drawOffset.getY()));
 
     final ImageBorder selectedBorder;
 
@@ -71,16 +73,39 @@ public class SelectionRenderer {
       selectedBorder = AppStyle.selectedBorder;
     }
 
-    g.translate(sp.x, sp.y);
+    Rectangle2D footprint = zoneScale.toScreenSpace(position.footprintBounds());
+    Rectangle2D selectionBounds;
+    if (alignToImage) {
+      selectionBounds = zoneScale.toScreenSpace(token.getImageBounds(viewModel.zone));
+    } else {
+      selectionBounds = footprint;
+    }
+
+    if (drawlocation && (token.getAnchorX() != 0 || token.getAnchorY() != 0)) {
+      FootprintRenderer.paint(g, viewModel, position);
+    }
+
     if (token.hasFacing() && token.getShape() == Token.TokenShape.TOP_DOWN) {
-      // Rotated
-      // facing defaults to down, or -90  degrees
+      // Rotated -- facing defaults to down, or -90  degrees
       g.rotate(
           Math.toRadians(token.getFacingInDegrees()),
-          (footprint.getWidth() / 2. - token.getAnchorX()) * scale,
-          (footprint.getHeight() / 2. - token.getAnchorY()) * scale);
+          footprint.getCenterX(),
+          footprint.getCenterY());
     }
+
     selectedBorder.paintAround(
-        g, 0, 0, (int) (footprint.getWidth() * scale), (int) (footprint.getHeight() * scale));
+        g,
+        (int) selectionBounds.getMinX(),
+        (int) selectionBounds.getMinY(),
+        (int) selectionBounds.getWidth(),
+        (int) selectionBounds.getHeight());
+  }
+
+  @Subscribe
+  void onGridChanged(GridChanged gridChanged) {
+    if (gridChanged.zone() != null) {
+      this.grid = gridChanged.zone().getGrid();
+      this.gridShape = this.grid.getCellShape();
+    }
   }
 }

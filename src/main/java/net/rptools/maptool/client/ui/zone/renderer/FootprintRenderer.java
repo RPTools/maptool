@@ -1,0 +1,175 @@
+/*
+ * This software Copyright by the RPTools.net development team, and
+ * licensed under the Affero GPL Version 3 or, at your option, any later
+ * version.
+ *
+ * MapTool Source Code is distributed in the hope that it will be
+ * useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ *
+ * You should have received a copy of the GNU Affero General Public
+ * License * along with this source Code.  If not, please visit
+ * <https://www.gnu.org/licenses/> and specifically the Affero license
+ * text at <https://www.gnu.org/licenses/agpl.html>.
+ */
+package net.rptools.maptool.client.ui.zone.renderer;
+
+import java.awt.*;
+import java.awt.geom.*;
+import java.util.*;
+import java.util.List;
+
+import net.rptools.lib.ColorUtil;
+import net.rptools.lib.image.ImageUtil;
+import net.rptools.maptool.client.ui.Scale;
+import net.rptools.maptool.client.ui.zone.ZoneViewModel;
+import net.rptools.maptool.model.*;
+
+public class FootprintRenderer {
+  private static final CellPoint ORIGIN = new CellPoint(0, 0);
+  private static final Map<TokenFootprint, List<CellPoint>> FOOTPRINT_CELLS =
+      new HashMap<>() {
+        {
+          for (GridType gt : GridType.values()) {
+            gt.getFootprints()
+                .forEach(
+                    entry ->
+                        put(
+                            entry.getValue(),
+                            new ArrayList<>(
+                                entry
+                                    .getValue()
+                                    .getOccupiedCells(ORIGIN, gt.getOffsetTranslator()))));
+          }
+        }
+      };
+
+  public static void paint(Graphics g, ZoneViewModel viewModel, ZoneViewModel.TokenPosition position) {
+    final Graphics2D g2d = (Graphics2D) g.create();
+    final Token token = position.token();
+    final Scale zoneScale = viewModel.getZoneScale();
+    final Rectangle2D footprintBounds = zoneScale.toScreenSpace(position.footprintBounds());
+    final double cx = footprintBounds.getCenterX();
+    final double cy = footprintBounds.getCenterY();
+    final Grid grid = viewModel.zone.getGrid();
+    final Shape cellShape = getGridCellShape(grid, token.getFootprint(grid));
+    final Area fpArea = new Area();
+
+    final List<CellPoint> cells = getFootprintCells(token.getFootprint(grid), grid.getType());
+    // stack cells into area
+    cells.forEach(
+        cp -> {
+          Point2D pt = grid.getCellCenter(cp);
+          fpArea.add(
+              new Area(
+                  AffineTransform.getTranslateInstance(pt.getX(), pt.getY())
+                      .createTransformedShape(cellShape)));
+        });
+    // apply screen transform to area
+    fpArea.transform(zoneScale.toScreenTransform());
+    // align area to footprint
+    fpArea.transform(
+        AffineTransform.getTranslateInstance(
+            cx - fpArea.getBounds2D().getCenterX(), cy - fpArea.getBounds2D().getCenterY()));
+
+    BasicStroke[] strokes =
+            new BasicStroke[] {
+                    new BasicStroke((float) Math.clamp(3f * zoneScale.getScale(), 1.6, 8)),
+                    new BasicStroke((float) Math.clamp(2f * zoneScale.getScale(), 1, 6)),
+            };
+    Paint[] line = getLinePaint(grid);
+    Paint fill = getFillPaint((Color) line[1], grid, footprintBounds);
+
+    if (grid.getType().isNone()) {
+      g2d.setStroke(strokes[0]);
+      g2d.setPaint(line[0]);
+      g2d.draw(fpArea);
+
+      g2d.setPaint(fill);
+      g2d.fill(fpArea);
+
+      g2d.setStroke(strokes[1]);
+      g2d.setPaint(line[1]);
+      // create centre highlight shape
+      final float diam = (float) (24 * zoneScale.getScale());
+      g2d.draw(new Ellipse2D.Double(cx - diam / 2, cy - diam / 2, diam, diam));
+    } else {
+      if (token.getShape().equals(Token.TokenShape.TOP_DOWN) && token.hasFacing()) {
+        g2d.rotate(
+            Math.toRadians(token.getFacingInDegrees()),
+            footprintBounds.getCenterX(),
+            footprintBounds.getCenterY());
+      }
+      g2d.setStroke(strokes[0]);
+      g2d.setPaint(line[0]);
+      g2d.draw(fpArea);
+
+      g2d.setPaint(fill);
+      g2d.fill(fpArea);
+
+      g2d.setStroke(strokes[1]);
+      g2d.setPaint(line[1]);
+      g2d.draw(fpArea);
+    }
+    g2d.dispose();
+  }
+
+  private static Paint[] getLinePaint(Grid grid) {
+    Zone zone = grid.getZone();
+    int rgb = zone.getGridColor();
+    Color c1 = ColorUtil.withAlpha(new Color(rgb), 255 / 3);
+    Color c2 = ColorUtil.withAlpha(new Color(ImageUtil.negativeColourInt(rgb)), 255 / 3);
+    if (GridType.None.equals(grid.getType())) {
+      return new Paint[] {c2, c1};
+    } else {
+      return new Paint[] {c1, c2};
+    }
+  }
+
+  private static Paint getFillPaint(Color line, Grid grid, Rectangle2D bounds) {
+    if (!GridType.None.equals(grid.getType())) {
+      return ColorUtil.withAlpha(line, 255 / 5);
+    }
+    Color fill =
+        ColorUtil.withAlpha(new Color(ImageUtil.negativeColourInt(line.getRGB())), 255 / 4);
+
+    return new RadialGradientPaint(
+        (float) bounds.getCenterX(),
+        (float) bounds.getCenterY(),
+        (float) bounds.getWidth() / 2,
+        new float[] {0f, 1f},
+        new Color[] {new Color(0f, 0f, 0f, 0f), fill});
+  }
+
+  private static List<CellPoint> getFootprintCells(TokenFootprint footprint, GridType type) {
+    return FOOTPRINT_CELLS.computeIfAbsent(
+        footprint,
+        k -> footprint.getOccupiedCells(ORIGIN, type.getOffsetTranslator()).stream().toList());
+  }
+
+  /** Translates a Shape's location to its mid-point */
+  private static Shape realignShape(Shape shape) {
+    Rectangle2D bounds = shape.getBounds2D();
+    if (bounds.getCenterX() == 0 && bounds.getCenterY() == 0) {
+      return shape;
+    } else {
+      return AffineTransform.getTranslateInstance(-bounds.getCenterX(), -bounds.getCenterY())
+          .createTransformedShape(shape);
+    }
+  }
+
+  /** get or create a shape to draw sized for the zone scale and grid */
+  private static Shape getGridCellShape(Grid grid, TokenFootprint footprint) {
+    Shape shape;
+    if (GridType.None.equals(grid.getType())) {
+      double diameter = grid.getSize() * footprint.getScale();
+      shape = new Ellipse2D.Double(-diameter / 2d, -diameter / 2d, diameter, diameter);
+    } else {
+      // get the shape
+      shape = realignShape(grid.getCellShape());
+      // make it a little smaller
+      shape = AffineTransform.getScaleInstance(0.95, 0.95).createTransformedShape(shape);
+    }
+    return shape;
+  }
+}
