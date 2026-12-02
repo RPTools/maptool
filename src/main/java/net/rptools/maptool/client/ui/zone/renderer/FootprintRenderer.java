@@ -18,7 +18,6 @@ import java.awt.*;
 import java.awt.geom.*;
 import java.util.*;
 import java.util.List;
-
 import net.rptools.lib.ColorUtil;
 import net.rptools.lib.image.ImageUtil;
 import net.rptools.maptool.client.ui.Scale;
@@ -44,7 +43,8 @@ public class FootprintRenderer {
         }
       };
 
-  public static void paint(Graphics g, ZoneViewModel viewModel, ZoneViewModel.TokenPosition position) {
+  public static void paint(
+      Graphics g, ZoneViewModel viewModel, ZoneViewModel.TokenPosition position) {
     final Graphics2D g2d = (Graphics2D) g.create();
     final Token token = position.token();
     final Scale zoneScale = viewModel.getZoneScale();
@@ -73,10 +73,10 @@ public class FootprintRenderer {
             cx - fpArea.getBounds2D().getCenterX(), cy - fpArea.getBounds2D().getCenterY()));
 
     BasicStroke[] strokes =
-            new BasicStroke[] {
-                    new BasicStroke((float) Math.clamp(3f * zoneScale.getScale(), 1.6, 8)),
-                    new BasicStroke((float) Math.clamp(2f * zoneScale.getScale(), 1, 6)),
-            };
+        new BasicStroke[] {
+          new BasicStroke((float) Math.clamp(3f * zoneScale.getScale(), 1.6, 8)),
+          new BasicStroke((float) Math.clamp(2f * zoneScale.getScale(), 1, 6)),
+        };
     Paint[] line = getLinePaint(grid);
     Paint fill = getFillPaint((Color) line[1], grid, footprintBounds);
 
