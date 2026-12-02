@@ -14,7 +14,7 @@
  */
 package net.rptools.maptool.client.ui.zone;
 
-import java.awt.Image;
+import java.awt.*;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Point2D;
@@ -71,23 +71,23 @@ public class ZoneViewModel {
    */
   public record TokenPosition(Token token, Rectangle2D footprintBounds, Area transformedBounds) {
     public static TokenPosition fromToken(Token token, Zone zone) {
-      Rectangle2D footprintBounds = token.getFootprintBounds(zone);
-      final Area transformedBounds = new Area(footprintBounds);
-      if (token.hasFacing() && token.getShape() == Token.TokenShape.TOP_DOWN) {
-        // facing defaults to down or -90 degrees
-        double centerX = footprintBounds.getCenterX() - token.getAnchorX();
-        double centerY = footprintBounds.getCenterY() - token.getAnchorY();
-        var at =
-            AffineTransform.getRotateInstance(
-                Math.toRadians(token.getFacingInDegrees()), centerX, centerY);
-
-        transformedBounds.transform(at);
-        if (AppPreferences.selectMarqueeAlignToImage.get()) {
-          transformedBounds.transform(
-              AffineTransform.getTranslateInstance(token.getAnchorX(), token.getAnchorY()));
-        }
+      Rectangle footprintBounds = token.getFootprintBounds(zone);
+      Area transformedBounds;
+      if (AppPreferences.selectMarqueeAlignToImage.get()) {
+        transformedBounds = new Area(token.getImageBounds(zone));
+      } else {
+        transformedBounds = new Area(footprintBounds);
       }
 
+      if (token.hasFacing() && token.getShape() == Token.TokenShape.TOP_DOWN) {
+        // facing defaults to down or -90 degrees
+        // adjust centre for anchor values
+        transformedBounds.transform(
+            AffineTransform.getRotateInstance(
+                Math.toRadians(token.getFacingInDegrees()),
+                footprintBounds.getBounds2D().getCenterX(),
+                footprintBounds.getBounds2D().getCenterY()));
+      }
       return new TokenPosition(token, footprintBounds, transformedBounds);
     }
   }
