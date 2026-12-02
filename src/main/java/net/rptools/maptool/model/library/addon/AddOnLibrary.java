@@ -607,38 +607,52 @@ public class AddOnLibrary implements Library {
   /** Run first time initialization of the add-on library. */
   void initialize() {
     registerSheets();
-    getLibraryData()
-        .thenAccept(
-            d -> {
-              var data = (AddOnLibraryData) d;
-              data.initialize()
-                  .thenRun(
-                      () -> {
-                        data.needsInitialization()
-                            .thenAccept(
-                                needInit -> {
-                                  var jsEngine = JSScriptEngine.getInstance();
-                                  jsEngine.putContext(jsContextName, ContextType.AddOn, true);
-                                  if (needInit) {
-                                    if (jsEventNameMap.containsKey(FIRST_INIT_EVENT)) {
-                                      runJS(jsEventNameMap.get(FIRST_INIT_EVENT));
-                                    }
-                                    if (mtScriptEventNameMap.containsKey(FIRST_INIT_EVENT)) {
-                                      callMTSFunction(mtScriptEventNameMap.get(FIRST_INIT_EVENT))
-                                          .join();
-                                    }
-                                    data.setNeedsToBeInitialized(false).join();
-                                  }
-                                  if (jsEventNameMap.containsKey(INIT_EVENT)) {
-                                    runJS(jsEventNameMap.get(INIT_EVENT));
-                                  }
-                                  if (mtScriptEventNameMap.containsKey(INIT_EVENT)) {
-                                    callMTSFunction(mtScriptEventNameMap.get(INIT_EVENT)).join();
-                                  }
-                                });
-                      });
-            })
-        .join();
+    getLibraryData().thenAccept(d -> initializeLibrary((AddOnLibraryData) d)).join();
+  }
+
+  /**
+   * Runs the add-on's initialization events. The resulting chain is not waited for, so a failing
+   * event does not stop {@link #initialize()} from returning.
+   *
+   * @param data the add-on's library data.
+   */
+  private void initializeLibrary(AddOnLibraryData data) {
+    data.initialize()
+        .thenCompose(ignored -> data.needsInitialization())
+        .thenCompose(needInit -> runInitEvents(data, needInit));
+  }
+
+  /**
+   * Builds the chain of initialization events. Each step is composed rather than joined so no
+   * common-pool thread blocks waiting on another.
+   *
+   * @param data the add-on's library data.
+   * @param needInit whether the first-time initialization events should run.
+   * @return a future that completes when the events have run.
+   */
+  private CompletableFuture<Void> runInitEvents(AddOnLibraryData data, boolean needInit) {
+    var jsEngine = JSScriptEngine.getInstance();
+    jsEngine.putContext(jsContextName, ContextType.AddOn, true);
+
+    CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
+    if (needInit) {
+      if (jsEventNameMap.containsKey(FIRST_INIT_EVENT)) {
+        chain = chain.thenCompose(ignored -> runJS(jsEventNameMap.get(FIRST_INIT_EVENT)));
+      }
+      if (mtScriptEventNameMap.containsKey(FIRST_INIT_EVENT)) {
+        chain =
+            chain.thenCompose(
+                ignored -> callMTSFunction(mtScriptEventNameMap.get(FIRST_INIT_EVENT)));
+      }
+      chain = chain.thenCompose(ignored -> data.setNeedsToBeInitialized(false));
+    }
+    if (jsEventNameMap.containsKey(INIT_EVENT)) {
+      chain = chain.thenCompose(ignored -> runJS(jsEventNameMap.get(INIT_EVENT)));
+    }
+    if (mtScriptEventNameMap.containsKey(INIT_EVENT)) {
+      chain = chain.thenCompose(ignored -> callMTSFunction(mtScriptEventNameMap.get(INIT_EVENT)));
+    }
+    return chain;
   }
 
   /** Registers the stat sheets that this add-on defines. */
@@ -688,16 +702,16 @@ public class AddOnLibrary implements Library {
    * context.
    *
    * @param file the JavaScript file withing the file to run.
+   * @return a future that completes when the script has run.
    */
-  private void runJS(String file) {
-    readFile(file)
+  private CompletableFuture<Void> runJS(String file) {
+    return readFile(file)
         .thenAccept(
             script -> {
               var engine = JSScriptEngine.getInstance();
               var context = engine.ensureContext(jsContextName, ContextType.Regular, true);
               context.eval(script.asAsset().getDataAsString());
-            })
-        .join();
+            });
   }
 
   CompletableFuture<DataValue> readFile(String path) {
