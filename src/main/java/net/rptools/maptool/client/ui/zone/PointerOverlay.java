@@ -14,6 +14,7 @@
  */
 package net.rptools.maptool.client.ui.zone;
 
+import com.google.common.eventbus.Subscribe;
 import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import net.rptools.maptool.client.ScreenPoint;
+import net.rptools.maptool.client.events.PlayerDisconnected;
 import net.rptools.maptool.client.ui.theme.Images;
 import net.rptools.maptool.client.ui.theme.RessourceManager;
 import net.rptools.maptool.client.ui.zone.callout.CalloutArgumentBuilder;
@@ -29,6 +31,7 @@ import net.rptools.maptool.client.ui.zone.callout.CalloutArguments;
 import net.rptools.maptool.client.ui.zone.callout.SpeechBubbleRenderer;
 import net.rptools.maptool.client.ui.zone.callout.ThoughtBubbleRenderer;
 import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
+import net.rptools.maptool.events.MapToolEventBus;
 import net.rptools.maptool.model.Pointer;
 import net.rptools.maptool.model.Zone;
 import net.rptools.maptool.model.ZonePoint;
@@ -44,6 +47,19 @@ public class PointerOverlay implements ZoneOverlay {
   private static BufferedImage POINTER_IMAGE = RessourceManager.getImage(Images.CURSOR_POINTER);
   private static BufferedImage THOUGHT_IMAGE = RessourceManager.getImage(Images.CURSOR_THOUGHT);
   private static BufferedImage LOOK_HERE_IMAGE = RessourceManager.getImage(Images.CURSOR_LOOK_HERE);
+
+  public PointerOverlay() {
+    new MapToolEventBus().getMainEventBus().register(this);
+  }
+
+  /**
+   * Removes the pointer of a player that has disconnected, as the player can no longer send the
+   * message that hides it.
+   */
+  @Subscribe
+  void onPlayerDisconnected(PlayerDisconnected event) {
+    SwingUtilities.invokeLater(() -> removePointer(event.player().getName()));
+  }
 
   public void paintOverlay(ZoneRenderer renderer, Graphics2D g) {
     Zone zone = renderer.getZone();
