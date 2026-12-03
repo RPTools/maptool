@@ -655,12 +655,6 @@ public class ServerCommandClientImpl implements ServerCommand {
   }
 
   @Override
-  public void removeDataNamespace(String type, String namespace) {
-    var msg = RemoveDataNamespaceMsg.newBuilder().setType(type).setNamespace(namespace);
-    makeServerCall(Message.newBuilder().setRemoveDataNamespaceMsg(msg).build());
-  }
-
-  @Override
   public void removeData(String type, String namespace, String name) {
     var msg = RemoveDataMsg.newBuilder().setType(type).setNamespace(namespace).setName(name);
     makeServerCall(Message.newBuilder().setRemoveDataMsg(msg).build());
