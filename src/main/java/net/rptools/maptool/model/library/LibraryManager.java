@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.MapToolMacroContext;
@@ -132,7 +133,7 @@ public class LibraryManager {
       return CompletableFuture.completedFuture(
           Optional.ofNullable(addOnLibraryManager.getLibrary(path)));
     } else if (libraryTokenManager.handles(path)) {
-      return libraryTokenManager.getLibrary(path);
+      return libraryTokenManager.getLibrary(path).thenApply(o -> o.map(Function.identity()));
     } else {
       return CompletableFuture.completedFuture(Optional.empty());
     }
@@ -295,7 +296,7 @@ public class LibraryManager {
    */
   public List<LibraryInfo> getLibraries(LibraryType libraryType)
       throws ExecutionException, InterruptedException {
-    List<Library> libraries =
+    List<? extends Library> libraries =
         switch (libraryType) {
           case TOKEN -> libraryTokenManager.getLibraries().get();
           case ADD_ON -> addOnLibraryManager.getLibraries();
