@@ -26,8 +26,6 @@ import net.rptools.lib.MD5Key;
 import net.rptools.maptool.client.ClientMessageHandler;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.ServerCommandClientImpl;
-import net.rptools.maptool.client.ui.zone.FogUtil;
-import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
 import net.rptools.maptool.common.MapToolConstants;
 import net.rptools.maptool.events.MapToolEventBus;
 import net.rptools.maptool.model.*;
@@ -136,10 +134,7 @@ public class ServerMessageHandler implements MessageHandler {
           handle(msg.getExposeFowMsg());
           sendToClients(id, msg);
         }
-        case EXPOSE_PC_AREA_MSG -> {
-          handle(msg.getExposePcAreaMsg());
-          sendToAllClients(msg);
-        }
+        case EXPOSE_PC_AREA_MSG -> sendToAllClients(msg);
         case GET_ASSET_MSG -> handle(id, msg.getGetAssetMsg());
         case GET_ZONE_MSG -> handle(id, msg.getGetZoneMsg());
         case HEARTBEAT_MSG -> {
@@ -349,10 +344,6 @@ public class ServerMessageHandler implements MessageHandler {
             if (list.getZone() == null) return;
             Zone zone = server.getCampaign().getZone(list.getZone().getId());
             zone.setInitiativeList(list);
-          } else if (msg.hasOwnerPermission()) {
-            MapTool.getFrame()
-                .getInitiativePanel()
-                .setOwnerPermissions(msg.getOwnerPermission().getValue());
           }
         });
   }
@@ -371,7 +362,6 @@ public class ServerMessageHandler implements MessageHandler {
         () -> {
           server.updateServerPolicy(
               ServerPolicy.fromDto(msg.getPolicy())); // updates the server policy, fixes #1648
-          MapTool.getFrame().getToolbox().updateTools();
         });
   }
 
@@ -616,15 +606,6 @@ public class ServerMessageHandler implements MessageHandler {
 
   private void handle(String id, GetAssetMsg msg) {
     getAsset(id, new MD5Key(msg.getAssetId()));
-  }
-
-  private void handle(ExposePcAreaMsg msg) {
-    ModelThread.invokeLater(
-        () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          ZoneRenderer renderer = MapTool.getFrame().getZoneRenderer(zoneGUID);
-          FogUtil.exposePCArea(renderer);
-        });
   }
 
   private void handle(ExposeFowMsg msg) {
