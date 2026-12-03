@@ -64,10 +64,4 @@ class DataStoreUpdateClientsProxy implements DataStore {
     dataStore.clear();
     MapTool.serverCommand().removeDataStore();
   }
-
-  @Override
-  public void removeNamespace(String propertyType, String namespace) {
-    dataStore.removeNamespace(propertyType, namespace);
-    MapTool.serverCommand().removeDataNamespace(propertyType, namespace);
-  }
 }

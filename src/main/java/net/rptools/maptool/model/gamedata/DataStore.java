@@ -30,14 +30,6 @@ public interface DataStore {
   Namespace ensureNamespace(String type, String namespace);
 
   /**
-   * Removes the namespace from the DataStore.
-   *
-   * @param propertyType the propertyType of the namespace.
-   * @param namespace the namespace to remove.
-   */
-  void removeNamespace(String propertyType, String namespace);
-
-  /**
    * Returns the types of properties that are stored in this data store.
    *
    * @return the types of properties that are stored in this data store.

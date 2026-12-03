@@ -192,8 +192,6 @@ public interface ServerCommand {
 
   void removeDataStore();
 
-  void removeDataNamespace(String type, String namespace);
-
   void removeData(String type, String namespace, String name);
 
   // region Token updates

@@ -367,11 +367,6 @@ message UpdateDataNamespaceMsg {
 
 message RemoveDataStoreMsg { /* empty */ }
 
-message RemoveDataNamespaceMsg {
-  string type = 1;
-  string namespace = 2;
-}
-
 message RemoveDataMsg {
   string type = 1;
   string namespace = 2;

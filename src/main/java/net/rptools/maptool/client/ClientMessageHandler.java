@@ -150,7 +150,6 @@ public class ClientMessageHandler implements MessageHandler {
         case UPDATE_DATA_NAMESPACE_MSG -> handle(msg.getUpdateDataNamespaceMsg());
         case UPDATE_DATA_MSG -> handle(msg.getUpdateDataMsg());
         case REMOVE_DATA_STORE_MSG -> handle(msg.getRemoveDataStoreMsg());
-        case REMOVE_DATA_NAMESPACE_MSG -> handle(msg.getRemoveDataNamespaceMsg());
         case REMOVE_DATA_MSG -> handle(msg.getRemoveDataMsg());
         case UPDATE_TOKEN_PROPERTY_MSG -> handle(msg.getUpdateTokenPropertyMsg());
         case UPDATE_DRAWING_MSG -> handle(msg.getUpdateDrawingMsg());
@@ -459,12 +458,6 @@ public class ClientMessageHandler implements MessageHandler {
         .getDefaultDataStore()
         .getNamespace(removeDType, removeDNamespace)
         .ifPresent(ns -> ns.removeProperty(removeDName));
-  }
-
-  private void handle(RemoveDataNamespaceMsg msg) {
-    new DataStoreManager()
-        .getDefaultDataStoreForRemoteUpdate()
-        .removeNamespace(msg.getType(), msg.getNamespace());
   }
 
   private void handle(RemoveDataStoreMsg msg) {

@@ -158,13 +158,4 @@ public class MemoryDataStore implements DataStore {
           return null;
         });
   }
-
-  @Override
-  public void removeNamespace(String propertyType, String namespace) {
-    write(
-        () -> {
-          namespaces.remove(new PropertyTypeNamespace(propertyType, namespace));
-          return null;
-        });
-  }
 }
