@@ -18,6 +18,7 @@ import com.google.gson.JsonObject;
 import java.math.BigDecimal;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.rptools.maptool.client.AppPreferences;
@@ -216,7 +217,7 @@ public class MapFunctions extends AbstractFunction {
       if (config.has("vision type")) {
         newMap.setVisionType(
             Zone.VisionType.valueOf(
-                config.getAsJsonPrimitive("vision type").getAsString().toUpperCase()));
+                config.getAsJsonPrimitive("vision type").getAsString().toUpperCase(Locale.ROOT)));
       }
       if (config.has("vision distance")) {
         newMap.setTokenVisionDistance(config.getAsJsonPrimitive("vision distance").getAsInt());
@@ -224,7 +225,10 @@ public class MapFunctions extends AbstractFunction {
       if (config.has("lighting style")) {
         newMap.setLightingStyle(
             Zone.LightingStyle.valueOf(
-                config.getAsJsonPrimitive("lighting style").getAsString().toUpperCase()));
+                config
+                    .getAsJsonPrimitive("lighting style")
+                    .getAsString()
+                    .toUpperCase(Locale.ROOT)));
       }
       if (config.has("has fog")) {
         final var hasFog = config.getAsJsonPrimitive("has fog").getAsBoolean();
@@ -233,7 +237,7 @@ public class MapFunctions extends AbstractFunction {
       if (config.has("ai rounding")) {
         final var aiRounding =
             Zone.AStarRoundingOptions.valueOf(
-                config.getAsJsonPrimitive("ai rounding").getAsString().toUpperCase());
+                config.getAsJsonPrimitive("ai rounding").getAsString().toUpperCase(Locale.ROOT));
         newMap.setAStarRounding(aiRounding);
       }
       if (config.has("show coordinates")) {
@@ -431,7 +435,7 @@ public class MapFunctions extends AbstractFunction {
       if (currentZR == null) {
         throw new ParserException(I18N.getText("macro.function.map.none", functionName));
       }
-      switch (parameters.get(0).toString().toLowerCase()) {
+      switch (parameters.get(0).toString().toLowerCase(Locale.ROOT)) {
         case "off" -> MapTool.serverCommand().setVisionType(currentZR.getId(), Zone.VisionType.OFF);
         case "day" -> MapTool.serverCommand().setVisionType(currentZR.getId(), Zone.VisionType.DAY);
         case "night" ->

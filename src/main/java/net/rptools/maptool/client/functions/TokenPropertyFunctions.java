@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
@@ -741,7 +742,7 @@ public class TokenPropertyFunctions extends AbstractFunction {
       Token token = FunctionUtil.getTokenFromParam(resolver, functionName, parameters, 1, 2);
       Token.TokenShape newShape =
           Token.TokenShape.valueOf(
-              parameters.get(0).toString().toUpperCase().trim().replace(" ", "_"));
+              parameters.get(0).toString().toUpperCase(Locale.ROOT).trim().replace(" ", "_"));
       MapTool.serverCommand().setTokenShape(token, newShape);
       return token.getShape().name();
     }
@@ -1065,7 +1066,7 @@ public class TokenPropertyFunctions extends AbstractFunction {
   public static Zone.Layer getLayer(String layerName) throws ParserException {
     Zone.Layer layer;
     try {
-      layer = Zone.Layer.getByName(layerName.toUpperCase());
+      layer = Zone.Layer.getByName(layerName.toUpperCase(Locale.ROOT));
     } catch (IllegalArgumentException e) {
       throw new ParserException(
           I18N.getText("macro.function.tokenProperty.unknownLayer", "setLayer", layerName));
@@ -1293,6 +1294,6 @@ public class TokenPropertyFunctions extends AbstractFunction {
       return MapTool.getParser().getMacroSource().getLocation();
     }
 
-    return location.toLowerCase().startsWith("lib:") ? location.substring(4) : location;
+    return location.toLowerCase(Locale.ROOT).startsWith("lib:") ? location.substring(4) : location;
   }
 }

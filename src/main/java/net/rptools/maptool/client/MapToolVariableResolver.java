@@ -29,7 +29,7 @@ import java.util.*;
 import java.util.Locale;
 import javax.annotation.Nonnull;
 import javax.swing.JOptionPane;
-import net.rptools.CaseInsensitiveHashMap;
+import net.rptools.lib.CaseInsensitiveMap;
 import net.rptools.lib.StringUtil;
 import net.rptools.maptool.client.functions.*;
 import net.rptools.maptool.client.functions.json.JSONMacroFunctions;
@@ -103,7 +103,7 @@ public class MapToolVariableResolver implements VariableResolver {
           CAMPAIGN_PANEL,
           "panel.gm",
           GM_PANEL);
-  private final Map<String, Object> variables = new CaseInsensitiveHashMap<>();
+  private final Map<String, Object> variables = new CaseInsensitiveMap<>();
 
   private Token tokenInContext;
 

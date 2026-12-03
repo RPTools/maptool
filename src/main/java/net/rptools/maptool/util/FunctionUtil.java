@@ -22,6 +22,7 @@ import java.net.MalformedURLException;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -344,7 +345,7 @@ public class FunctionUtil {
       // and ints out of BigDecimal
       nString = number.toString();
     } else {
-      nString = parameter.toString().trim().toLowerCase();
+      nString = parameter.toString().trim().toLowerCase(Locale.ROOT);
       if (nString.equals("nan")) {
         throw new ParserException(
             I18N.getText(KEY_NOT_NUMBER, functionName, index + 1, Double.NaN));
@@ -583,7 +584,7 @@ public class FunctionUtil {
     JsonObject jObj = new JsonObject();
     Set<String> keys = jsonObject.keySet();
     for (String key : keys) {
-      jObj.add(key.toLowerCase(), jsonObject.get(key));
+      jObj.add(key.toLowerCase(Locale.ROOT), jsonObject.get(key));
     }
     return jObj;
   }
@@ -703,7 +704,7 @@ public class FunctionUtil {
    * @return Pen DrawableTexturePaint or DrawableColorPaint.
    */
   public static DrawablePaint getPaintFromString(String paint) {
-    if (paint.toLowerCase().startsWith("asset://")) {
+    if (paint.toLowerCase(Locale.ROOT).startsWith("asset://")) {
       String id = paint.substring("asset://".length());
       return new DrawableTexturePaint(new MD5Key(id));
     } else if (paint.length() == 32) {
@@ -722,14 +723,14 @@ public class FunctionUtil {
    */
   public static @Nullable MD5Key getAssetKeyFromString(String assetUrlOrId) {
     String id = null;
-    if (assetUrlOrId.toLowerCase().startsWith("asset://")) {
+    if (assetUrlOrId.toLowerCase(Locale.ROOT).startsWith("asset://")) {
       id = assetUrlOrId.substring("asset://".length());
-    } else if (assetUrlOrId.toLowerCase().startsWith("lib://")) {
+    } else if (assetUrlOrId.toLowerCase(Locale.ROOT).startsWith("lib://")) {
       var assetKey = new AssetResolver().getAssetKey(assetUrlOrId);
       if (assetKey.isPresent()) {
         id = assetKey.get().toString();
       }
-    } else if (assetUrlOrId.toLowerCase().startsWith("image:")) {
+    } else if (assetUrlOrId.toLowerCase(Locale.ROOT).startsWith("image:")) {
       for (ZoneRenderer z : MapTool.getFrame().getZoneRenderers()) {
         Token t = z.getZone().getTokenByName(assetUrlOrId);
         if (t != null) {

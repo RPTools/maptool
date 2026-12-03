@@ -1616,7 +1616,7 @@ public class PreferencesDialog extends AbeillePanel {
     try (Stream<Path> paths = Files.list(AppConstants.THEMES_DIR.toPath())) {
       paths
           .filter(Files::isRegularFile)
-          .filter(p -> p.toString().toLowerCase().endsWith(".xml"))
+          .filter(p -> p.toString().toLowerCase(Locale.ROOT).endsWith(".xml"))
           .forEach(
               p ->
                   macroEditorThemeCombo.addItem(

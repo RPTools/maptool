@@ -119,7 +119,7 @@ public class LogFunctions extends AbstractFunction {
     String loggerName = parameters.get(0).toString();
 
     // Convert the parameter string to a logger Level and return false if no match is found
-    Level newLevel = Level.getLevel(parameters.get(1).toString().toUpperCase());
+    Level newLevel = Level.getLevel(parameters.get(1).toString().toUpperCase(Locale.ROOT));
     if (newLevel == null) {
       return BigDecimal.ZERO;
     }

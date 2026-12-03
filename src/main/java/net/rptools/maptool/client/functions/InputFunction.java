@@ -211,13 +211,13 @@ public class InputFunction extends AbstractFunction {
       /** Case-insensitive put. */
       @Override
       public String put(String key, String value) {
-        return super.put(key.toUpperCase(), value.toUpperCase());
+        return super.put(key.toUpperCase(Locale.ROOT), value.toUpperCase(Locale.ROOT));
       }
 
       /** Case-insensitive string get. */
       @Override
       public String get(Object key) {
-        return super.get(key.toString().toUpperCase());
+        return super.get(key.toString().toUpperCase(Locale.ROOT));
       }
 
       /**
@@ -747,7 +747,7 @@ public class InputFunction extends AbstractFunction {
         // Get the key/value pairs from the JsonObject
         JsonObject jsonObject = (JsonObject) jsonElement;
         for (String key : jsonObject.keySet()) {
-          map.put(key.toUpperCase(), jsonObject.get(key).getAsString());
+          map.put(key.toUpperCase(Locale.ROOT), jsonObject.get(key).getAsString());
           oldKeys.add(key);
         }
       } else {
@@ -763,7 +763,7 @@ public class InputFunction extends AbstractFunction {
       String options = "WIDTH=" + width;
       for (String key : oldKeys) {
         String name = key;
-        String value = map.get(key.toUpperCase());
+        String value = map.get(key.toUpperCase(Locale.ROOT));
         String prompt = key;
         VarSpec subvs;
         try {

@@ -27,6 +27,7 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import net.rptools.maptool.model.library.Library;
@@ -71,7 +72,7 @@ public class HandlebarsUtil<T> {
     if (filename == null) {
       return false;
     }
-    return filename.toLowerCase().endsWith(".hbs");
+    return filename.toLowerCase(Locale.ROOT).endsWith(".hbs");
   }
 
   /** The compiled template. */

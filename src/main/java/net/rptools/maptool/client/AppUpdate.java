@@ -17,6 +17,7 @@ package net.rptools.maptool.client;
 import com.google.gson.*;
 import java.io.*;
 import java.net.*;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
@@ -82,7 +83,7 @@ public class AppUpdate {
                 String assetName = asset.get("name").getAsString();
                 log.info("Asset: {}", assetName);
 
-                if (!assetName.toLowerCase().endsWith(downloadExtension)) {
+                if (!assetName.toLowerCase(Locale.ROOT).endsWith(downloadExtension)) {
                   continue;
                 }
 

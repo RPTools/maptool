@@ -41,6 +41,7 @@ import java.security.spec.InvalidKeySpecException;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
@@ -173,7 +174,8 @@ public final class PasswordFilePlayerDatabase
             passwordString = passwordEntry.get("password").getAsString();
           }
 
-          Role role = Role.valueOf(passwordEntry.get("role").getAsString().toUpperCase());
+          Role role =
+              Role.valueOf(passwordEntry.get("role").getAsString().toUpperCase(Locale.ROOT));
 
           CipherUtil.Key passwordKey = null;
           String publicKeyFile = null;

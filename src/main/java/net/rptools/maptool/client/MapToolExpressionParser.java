@@ -21,6 +21,7 @@ import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.rptools.dicelib.expression.ExpressionParser;
+import net.rptools.dicelib.expression.LocaleIndependentParser;
 import net.rptools.maptool.client.functions.*;
 import net.rptools.maptool.client.functions.json.JSONMacroFunctions;
 import net.rptools.maptool.client.script.javascript.JSScriptEngine;
@@ -141,7 +142,7 @@ public class MapToolExpressionParser extends ExpressionParser {
   }
 
   /** Parser implementation that caches expressions in a soft value cache */
-  private static class ExpressionCachingParser extends Parser {
+  private static class ExpressionCachingParser extends LocaleIndependentParser {
 
     private final Cache<String, Expression> expressionCache =
         CacheBuilder.newBuilder().softValues().build();

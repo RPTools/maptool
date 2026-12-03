@@ -21,6 +21,7 @@ import java.beans.PropertyChangeEvent;
 import java.io.File;
 import java.io.FilenameFilter;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -136,11 +137,11 @@ public class AssetDirectory extends Directory {
       // Load it up
       Image thumbnail = null;
       try {
-        if (imageFile.getName().toLowerCase().endsWith(Token.FILE_EXTENSION)) {
+        if (imageFile.getName().toLowerCase(Locale.ROOT).endsWith(Token.FILE_EXTENSION)) {
           thumbnail = PersistenceUtil.getTokenThumbnail(imageFile);
-        } else if (imageFile.getName().toLowerCase().endsWith(".pdf")) {
+        } else if (imageFile.getName().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
           thumbnail = PDF_IMAGE;
-        } else if (imageFile.getName().toLowerCase().endsWith(".por")) {
+        } else if (imageFile.getName().toLowerCase(Locale.ROOT).endsWith(".por")) {
           thumbnail = HERO_LAB_IMAGE;
         } else {
           thumbnail =

@@ -165,7 +165,7 @@ public class ExecFunction extends AbstractFunction {
     boolean fromSelf = source.equals(MapTool.getPlayer().getName());
     boolean targetSelf = target.equals(MapTool.getPlayer().getName());
 
-    switch (target.toLowerCase()) {
+    switch (target.toLowerCase(Locale.ROOT)) {
       case "gm":
         return isGM;
       case "self":

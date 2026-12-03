@@ -328,7 +328,8 @@ public class HaloRenderer {
 
     // count how many of each type of halo part we are rendering
     timer.increment(
-        String.format("HaloRenderer-renderHaloPart:%s", haloShapeType.name().toLowerCase()));
+        String.format(
+            "HaloRenderer-renderHaloPart:%s", haloShapeType.name().toLowerCase(Locale.ROOT)));
     // get the shape of the halo part
     Shape maskShape = null;
     Shape haloPartShape =
