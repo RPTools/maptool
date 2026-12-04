@@ -2257,9 +2257,6 @@ public class Token implements Cloneable {
         getMacroPropertiesMap(secure).remove(nextProp.getIndex());
       }
     }
-    MapTool.serverCommand()
-        .putToken(MapTool.getFrame().getCurrentZoneRenderer().getZone().getId(), this);
-    MapTool.getFrame().resetTokenPanels();
   }
 
   public void deleteAllMacros(Boolean secure) {
@@ -2267,14 +2264,9 @@ public class Token implements Cloneable {
     for (MacroButtonProperties nextProp : tempMacros) {
       // Lee: maybe erasing the command will suffice to fix the hotkey bug.
       nextProp.setCommand("");
-      getMacroPropertiesMap(secure).remove(nextProp.getIndex()); // switched with above line
-      // to resolve panel render
-      // timing problem.
+      // switched with above line to resolve panel render timing problem.
+      getMacroPropertiesMap(secure).remove(nextProp.getIndex());
     }
-
-    MapTool.serverCommand()
-        .putToken(MapTool.getFrame().getCurrentZoneRenderer().getZone().getId(), this);
-    MapTool.getFrame().resetTokenPanels();
   }
 
   public void renameMacroGroup(String oldMacroGroup, String newMacroGroup) {
@@ -2285,9 +2277,6 @@ public class Token implements Cloneable {
         nextProp.setGroup(newMacroGroup);
       }
     }
-    MapTool.serverCommand()
-        .putToken(MapTool.getFrame().getCurrentZoneRenderer().getZone().getId(), this);
-    MapTool.getFrame().resetTokenPanels();
   }
 
   public static final Comparator<Token> COMPARE_BY_NAME =
@@ -2734,10 +2723,7 @@ public class Token implements Cloneable {
 
     if (zone != null) {
       if (lightChanged) {
-        var renderer = MapTool.getFrame().getZoneRenderer(zone);
-        if (renderer != null) {
-          renderer.flushLight();
-        }
+        zone.lightsChanged();
       }
       if (macroChanged) {
         zone.tokenMacroChanged(this);

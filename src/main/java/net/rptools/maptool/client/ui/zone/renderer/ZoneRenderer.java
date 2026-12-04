@@ -2545,7 +2545,6 @@ public class ZoneRenderer extends JComponent implements DropTargetListener {
       return;
     }
 
-    zoneView.flushFog();
     MapTool.getFrame().updateTokenTree(); // for any event
     repaintDebouncer.dispatch();
   }
