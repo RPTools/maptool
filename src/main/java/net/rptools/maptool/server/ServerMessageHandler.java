@@ -437,7 +437,7 @@ public class ServerMessageHandler implements MessageHandler {
             return;
           }
 
-          token.updateProperties(zone, updates);
+          token.updateProperties(updates);
         });
   }
 

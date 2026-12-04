@@ -35,7 +35,6 @@ import net.rptools.lib.MD5Key;
 import net.rptools.maptool.client.AppUtil;
 import net.rptools.maptool.client.ClientMessageHandler;
 import net.rptools.maptool.client.MapTool;
-import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.sheet.stats.StatSheetProperties;
 import net.rptools.maptool.server.Mapper;
@@ -1288,22 +1287,6 @@ public class Token implements Cloneable {
     return id;
   }
 
-  public ZoneRenderer getZoneRenderer() { // Returns the ZoneRenderer the token is on
-    ZoneRenderer zoneRenderer = MapTool.getFrame().getCurrentZoneRenderer();
-    Token token = zoneRenderer.getZone().getToken(getId());
-
-    if (token == null) {
-      List<ZoneRenderer> zrenderers = MapTool.getFrame().getZoneRenderers();
-      for (ZoneRenderer zr : zrenderers) {
-        token = zr.getZone().getToken(getId());
-        if (token != null) {
-          return zr;
-        }
-      }
-    }
-    return zoneRenderer;
-  }
-
   public void setId(GUID id) {
     this.id = id;
   }
@@ -2204,6 +2187,7 @@ public class Token implements Cloneable {
    *
    * @return The List of initiative
    */
+  // TODO Move this onto Zone
   public List<InitiativeList.TokenInitiative> getInitiatives() {
     if (zone == null) {
       return Collections.emptyList();
@@ -2225,6 +2209,7 @@ public class Token implements Cloneable {
    *
    * @return The first token initiative value for the token
    */
+  // TODO Move this onto Zone
   public InitiativeList.TokenInitiative getInitiative() {
     if (zone == null) {
       return null;
@@ -2490,10 +2475,9 @@ public class Token implements Cloneable {
    *
    * <p>Called by {@link ClientMessageHandler} to deal with sent change to token.
    *
-   * @param zone The zone where the token is.
    * @param updates The list of updates to apply to the token.
    */
-  public void updateProperties(Zone zone, List<TokenUpdateDto> updates) {
+  public void updateProperties(List<TokenUpdateDto> updates) {
     var lightChanged = false;
     var topologyTypesChanged = EnumSet.noneOf(Zone.TopologyType.class);
     var macroChanged = false;

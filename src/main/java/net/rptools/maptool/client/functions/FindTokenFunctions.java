@@ -601,7 +601,8 @@ public class FindTokenFunctions extends AbstractFunction {
       }
       List<Token> inrange = new LinkedList<Token>();
       for (Token targetToken : tokenList) {
-        double distance = instance.getDistance(token, targetToken, useDistancePerCell, metric);
+        double distance =
+            instance.getDistance(zone, token, targetToken, useDistancePerCell, metric);
         if (distance <= upto && distance >= from && token != targetToken) {
           inrange.add(targetToken);
         }
@@ -640,7 +641,7 @@ public class FindTokenFunctions extends AbstractFunction {
       if (area.has("metric")) {
         metric = area.get("metric").getAsString();
       }
-      CellPoint cp = instance.getTokenCell(token);
+      CellPoint cp = instance.getTokenCell(zone, token);
 
       Point[] points = new Point[offsets.size()];
       int ip = 0; // create an array of points for each cell
