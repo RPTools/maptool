@@ -391,6 +391,9 @@ public class Token implements Cloneable {
 
   private boolean allowURIAccess = false;
 
+  /** The {@link Zone} that owns the token. */
+  private transient @Nullable Zone zone;
+
   /**
    * Constructor from another token, with the option to keep the token id
    *
@@ -411,6 +414,8 @@ public class Token implements Cloneable {
    */
   public Token(Token token) {
     this(token.name, token.getImageAssetId());
+
+    // Intentionally does not copy the Zone.
 
     x = token.x;
     y = token.y;
@@ -530,6 +535,8 @@ public class Token implements Cloneable {
    * token/map was imported.
    */
   public void imported() {
+    zone = null;
+
     // anchorX, anchorY?
     beingImpersonated = false;
     // hasSight?
@@ -548,6 +555,15 @@ public class Token implements Cloneable {
       log.error("Error while defaulting sight type", e);
       sightType = MapTool.getCampaign().getCampaignProperties().getDefaultSightType();
     }
+  }
+
+  // TODO Consider returning Optional<Zone>
+  public @Nullable Zone getZone() {
+    return this.zone;
+  }
+
+  public void setZone(@Nullable Zone zone) {
+    this.zone = zone;
   }
 
   public void setHasSight(boolean hasSight) {
@@ -2222,7 +2238,10 @@ public class Token implements Cloneable {
    * @return The List of initiative
    */
   public List<InitiativeList.TokenInitiative> getInitiatives() {
-    Zone zone = getZoneRenderer().getZone();
+    if (zone == null) {
+      return Collections.emptyList();
+    }
+
     List<Integer> list = zone.getInitiativeList().indexOf(this);
     if (list.isEmpty()) {
       return Collections.emptyList();
@@ -2240,7 +2259,10 @@ public class Token implements Cloneable {
    * @return The first token initiative value for the token
    */
   public InitiativeList.TokenInitiative getInitiative() {
-    Zone zone = getZoneRenderer().getZone();
+    if (zone == null) {
+      return null;
+    }
+
     List<Integer> list = zone.getInitiativeList().indexOf(this);
     if (list.isEmpty()) {
       return null;
@@ -2750,20 +2772,25 @@ public class Token implements Cloneable {
       }
     }
 
-    if (lightChanged) {
-      getZoneRenderer().flushLight();
+    if (zone != null) {
+      if (lightChanged) {
+        var renderer = MapTool.getFrame().getZoneRenderer(zone);
+        if (renderer != null) {
+          renderer.flushLight();
+        }
+      }
+      if (macroChanged) {
+        zone.tokenMacroChanged(this);
+      }
+      if (panelLookChanged) {
+        zone.tokenPanelChanged(this);
+      }
+      if (!topologyTypesChanged.isEmpty()) {
+        zone.tokenMaskTopologyChanged(topologyTypesChanged);
+      }
+      // fire Event.TOKEN_CHANGED, which updates topology if token has VBL
+      zone.tokenChanged(this);
     }
-    if (macroChanged) {
-      zone.tokenMacroChanged(this);
-    }
-    if (panelLookChanged) {
-      zone.tokenPanelChanged(this);
-    }
-    if (!topologyTypesChanged.isEmpty()) {
-      zone.tokenMaskTopologyChanged(topologyTypesChanged);
-    }
-    // fire Event.TOKEN_CHANGED, which updates topology if token has VBL
-    zone.tokenChanged(this);
   }
 
   public static Token fromDto(TokenDto dto) {
