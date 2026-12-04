@@ -15,9 +15,11 @@
 package net.rptools.maptool.client.functions;
 
 import java.util.List;
+import javax.annotation.Nullable;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.Token;
+import net.rptools.maptool.model.Zone;
 import net.rptools.maptool.util.FunctionUtil;
 import net.rptools.parser.Parser;
 import net.rptools.parser.ParserException;
@@ -59,7 +61,7 @@ public class TokenNameFunction extends AbstractFunction {
         throw new ParserException(
             I18N.getText("macro.function.tokenName.emptyTokenNameForbidden", "setName"));
       }
-      setName(token, name);
+      setName(token.getZone(), token, name);
     } else {
       throw new ParserException(
           I18N.getText("macro.function.general.unknownFunction", functionName));
@@ -80,12 +82,38 @@ public class TokenNameFunction extends AbstractFunction {
   /**
    * Validates the name, sets the name of the token, and updates the server.
    *
+   * <p>There is a potential exposure of information to the player in this method: through repeated
+   * attempts to name a token they own to another name, they could determine which token names the
+   * GM is already using. Fortunately, the showError() call makes this extremely unlikely due to the
+   * interactive nature of a failure.
+   *
    * @param token The token to set the name of.
    * @param name the name of the token.
    * @throws ParserException if an error occurs.
    */
-  public static void setName(Token token, String name) throws ParserException {
-    token.validateName(name);
+  public static void setName(@Nullable Zone zone, Token token, String name) throws ParserException {
+    validateTokenName(zone, token, name);
     MapTool.serverCommand().setTokenName(token, name);
+  }
+
+  private static void validateTokenName(@Nullable Zone zone, Token token, String name)
+      throws ParserException {
+    if (zone == null) {
+      // Nothing to conflict with.
+      return;
+    }
+    if (MapTool.getPlayer().isGM() || MapTool.getParser().isMacroTrusted()) {
+      // GMs can do what they want.
+      return;
+    }
+
+    // Don't let players name a token the same as another token.
+    for (Token other : zone.getAllTokens()) {
+      String curTokenName = other.getName();
+      if (curTokenName.equalsIgnoreCase(name) && !(other.equals(token))) {
+        MapTool.showError(I18N.getText("Token.error.unableToRename", name));
+        throw new ParserException(I18N.getText("Token.error.unableToRename", name));
+      }
+    }
   }
 }

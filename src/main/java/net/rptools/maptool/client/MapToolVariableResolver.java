@@ -462,7 +462,7 @@ public class MapToolVariableResolver implements VariableResolver {
       if (value.toString().equals("")) {
         throw new ParserException(I18N.getText("lineParser.emptyTokenName"));
       }
-      TokenNameFunction.setName(tokenInContext, value.toString());
+      TokenNameFunction.setName(tokenInContext.getZone(), tokenInContext, value.toString());
       return;
     } else if (varname.equals(TOKEN_GMNAME)) {
       TokenGMNameFunction.setGMName(tokenInContext, value.toString());
