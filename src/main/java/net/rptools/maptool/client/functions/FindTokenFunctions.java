@@ -23,6 +23,7 @@ import java.awt.*;
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.List;
+import javax.annotation.Nullable;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.MapToolVariableResolver;
 import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
@@ -33,6 +34,7 @@ import net.rptools.parser.Parser;
 import net.rptools.parser.ParserException;
 import net.rptools.parser.VariableResolver;
 import net.rptools.parser.function.AbstractFunction;
+import org.javatuples.Pair;
 
 /** Includes currentToken(), findToken(), and functions to get lists of tokens through filters. */
 public class FindTokenFunctions extends AbstractFunction {
@@ -757,7 +759,7 @@ public class FindTokenFunctions extends AbstractFunction {
         guid = MapTool.getFrame().getImpersonatePanel().getTokenId();
         if (guid != null) {
           // Searches all maps to find impersonated token
-          t = findToken(guid.toString());
+          t = findToken(guid);
         }
         if (t != null) {
           tokenList = getTokensFiltered(Collections.singletonList(t), originalList, match);
@@ -874,22 +876,34 @@ public class FindTokenFunctions extends AbstractFunction {
    * @param zoneNameOrId the name or ID of the zone. If null, check current zone.
    * @return the token, or null if none found.
    */
-  public static Token findToken(String identifier, String zoneNameOrId) {
+  public static @Nullable Pair<Zone, Token> findTokenAndZone(
+      String identifier, String zoneNameOrId) {
     if (identifier == null) {
       return null;
     }
-    if (zoneNameOrId == null || zoneNameOrId.length() == 0) {
+
+    var client = MapTool.getClient();
+    if (zoneNameOrId == null || zoneNameOrId.isEmpty()) {
       // Null with no map open, and also with no window at all, as on a server run without a UI.
-      Zone zone = MapTool.getClient().getCurrentZone();
-      return zone == null ? null : zone.resolveToken(identifier);
+      Zone zone = client.getCurrentZone();
+      if (zone == null) {
+        return null;
+      }
+
+      Token token = zone.resolveToken(identifier);
+      if (token == null) {
+        return null;
+      }
+
+      return Pair.with(zone, token);
     } else {
       if (!GUID.isNotGUID(zoneNameOrId)) {
         try {
-          final var zr = MapTool.getFrame().getZoneRenderer(GUID.valueOf(zoneNameOrId));
-          if (zr != null) {
-            Token token = zr.getZone().resolveToken(identifier);
+          final var zone = client.getCampaign().getZone(GUID.valueOf(zoneNameOrId));
+          if (zone != null) {
+            Token token = zone.resolveToken(identifier);
             if (token != null) {
-              return token;
+              return Pair.with(zone, token);
             }
           }
         } catch (InvalidGUIDException ignored) {
@@ -897,18 +911,28 @@ public class FindTokenFunctions extends AbstractFunction {
         }
       }
 
-      List<ZoneRenderer> zrenderers = MapTool.getFrame().getZoneRenderers();
-      for (ZoneRenderer zr : zrenderers) {
-        Zone zone = zr.getZone();
+      for (Zone zone : client.getCampaign().getZones()) {
         if (zone.getName().equalsIgnoreCase(zoneNameOrId)) {
           Token token = zone.resolveToken(identifier);
           if (token != null) {
-            return token;
+            return Pair.with(zone, token);
           }
         }
       }
     }
     return null;
+  }
+
+  /**
+   * Finds the specified token.
+   *
+   * @param identifier the identifier of the token (name, GM name, or GUID).
+   * @param zoneNameOrId the name or ID of the zone. If null, check current zone.
+   * @return the token, or null if none found.
+   */
+  public static Token findToken(String identifier, String zoneNameOrId) {
+    var result = findTokenAndZone(identifier, zoneNameOrId);
+    return result == null ? null : result.getValue1();
   }
 
   /**
@@ -922,15 +946,15 @@ public class FindTokenFunctions extends AbstractFunction {
     if (guid == null) {
       return null;
     }
-    if (zoneName == null || zoneName.length() == 0) {
+
+    var client = MapTool.getClient();
+    if (zoneName == null || zoneName.isEmpty()) {
       // Null with no map open, and also with no window at all, as on a server run without a UI. The
       // impersonation identity looks its token up through here.
-      Zone zone = MapTool.getClient().getCurrentZone();
+      Zone zone = client.getCurrentZone();
       return zone == null ? null : zone.getToken(guid);
     } else {
-      List<ZoneRenderer> zrenderers = MapTool.getFrame().getZoneRenderers();
-      for (ZoneRenderer zr : zrenderers) {
-        Zone zone = zr.getZone();
+      for (Zone zone : client.getCampaign().getZones()) {
         if (zone.getName().equalsIgnoreCase(zoneName)) {
           Token token = zone.getToken(guid);
           if (token != null) {
@@ -948,14 +972,14 @@ public class FindTokenFunctions extends AbstractFunction {
    * @param identifier to check for
    * @return the token
    */
-  public static Token findToken(final String identifier) {
+  public static Token findToken(final GUID identifier) {
     final Zone currentZone = MapTool.getFrame().getCurrentZoneRenderer().getZone();
-    Token token = currentZone.resolveToken(identifier);
+    Token token = currentZone.getToken(identifier);
     if (token == null) {
       final List<ZoneRenderer> zrenderers = MapTool.getFrame().getZoneRenderers();
       for (final ZoneRenderer zr : zrenderers) {
         final Zone zone = zr.getZone();
-        token = zone.resolveToken(identifier);
+        token = zone.getToken(identifier);
         if (token != null) {
           return token;
         }
