@@ -2198,6 +2198,9 @@ public class Zone {
     }
 
     grid.setZone(this);
+    for (var token : tokenMap.values()) {
+      token.setZone(this);
+    }
 
     // 1.3b76 -> 1.3b77
     // adding the exposed area for Individual FOW

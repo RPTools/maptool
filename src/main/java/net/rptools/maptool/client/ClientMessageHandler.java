@@ -427,7 +427,7 @@ public class ClientMessageHandler implements MessageHandler {
             return;
           }
 
-          token.updateProperties(zone, msg.getUpdateList());
+          token.updateProperties(msg.getUpdateList());
         });
   }
 

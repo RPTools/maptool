@@ -57,12 +57,11 @@ public class TokenSightFunctions extends AbstractFunction {
   public Object childEvaluate(
       Parser parser, VariableResolver resolver, String functionName, List<Object> parameters)
       throws ParserException {
-    Token token;
     // For functions no parameters except option tokenID and mapname
     if (functionName.equalsIgnoreCase("hasSight")
         || functionName.equalsIgnoreCase("getSightType")) {
       FunctionUtil.checkNumberParam(functionName, parameters, 0, 2);
-      token = FunctionUtil.getTokenFromParam(resolver, functionName, parameters, 0, 1);
+      Token token = FunctionUtil.getTokenFromParam(resolver, functionName, parameters, 0, 1);
       if (functionName.equalsIgnoreCase("hasSight"))
         return token.getHasSight() ? BigDecimal.ONE : BigDecimal.ZERO;
 
@@ -75,7 +74,10 @@ public class TokenSightFunctions extends AbstractFunction {
 
     // For functions with only 1 parameter and optional second parameter of tokenID & mapname
     FunctionUtil.checkNumberParam(functionName, parameters, 1, 3);
-    token = FunctionUtil.getTokenFromParam(resolver, functionName, parameters, 1, 2);
+    var tokenAndZone =
+        FunctionUtil.getTokenAndZoneFromParam(resolver, functionName, parameters, 1, 2);
+    Zone zone = tokenAndZone.getValue0();
+    Token token = tokenAndZone.getValue1();
 
     if (functionName.equalsIgnoreCase("setHasSight")) {
       boolean hasSight = !parameters.get(0).equals(BigDecimal.ZERO);
@@ -93,9 +95,12 @@ public class TokenSightFunctions extends AbstractFunction {
       if (!token.getHasSight()) {
         return "[]";
       }
-      ZoneRenderer zoneRenderer = token.getZoneRenderer();
+
+      ZoneRenderer zoneRenderer = MapTool.getFrame().getZoneRenderer(zone);
       Area tokensVisibleArea =
-          zoneRenderer.getZoneView().getVisibleArea(token, zoneRenderer.getPlayerView());
+          zoneRenderer == null
+              ? null
+              : zoneRenderer.getZoneView().getVisibleArea(token, zoneRenderer.getPlayerView());
       if (tokensVisibleArea == null) {
         return "[]";
       }
@@ -103,7 +108,7 @@ public class TokenSightFunctions extends AbstractFunction {
       if (!target.isVisible() || (target.isVisibleOnlyToOwner() && !AppUtil.playerOwns(target))) {
         return "[]";
       }
-      Zone zone = zoneRenderer.getZone();
+
       Grid grid = zone.getGrid();
 
       Rectangle bounds =
