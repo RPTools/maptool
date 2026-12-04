@@ -467,7 +467,11 @@ public class Zone {
 
   private final Map<GUID, Label> labels = new LinkedHashMap<GUID, Label>();
 
-  /** Map each token GUID to the corresponding token. */
+  /**
+   * Map each token GUID to the corresponding token.
+   *
+   * <p>Invariant: {@code tokenMap.values().stream().allMatch(t -> t.getZone() == this)}
+   */
   private final Map<GUID, Token> tokenMap = new HashMap<GUID, Token>();
 
   /** Map each token GUID to its exposed area metadata */
@@ -1613,6 +1617,7 @@ public class Zone {
   public void putToken(Token token) {
     boolean newToken = !tokenMap.containsKey(token.getId());
 
+    token.setZone(this);
     tokenMap.put(token.getId(), token);
 
     // LATER: optimize this
@@ -1663,6 +1668,7 @@ public class Zone {
     changedTokens.retainAll(values);
 
     for (Token t : tokens) {
+      t.setZone(this);
       tokenMap.put(t.getId(), t);
     }
     tokenOrderedList.removeAll(tokens);
@@ -1685,6 +1691,8 @@ public class Zone {
   public void removeToken(GUID id) {
     Token token = tokenMap.remove(id);
     if (token != null) {
+      token.setZone(null);
+
       tokenOrderedList.remove(token);
       new MapToolEventBus()
           .getMainEventBus()
@@ -1703,6 +1711,8 @@ public class Zone {
       for (GUID id : ids) {
         Token token = tokenMap.remove(id);
         if (token != null) {
+          token.setZone(null);
+
           tokenOrderedList.remove(token);
           removedTokens.add(token);
         }
@@ -2372,6 +2382,7 @@ public class Zone {
         .map(t -> Token.fromDto(t))
         .forEach(
             t -> {
+              t.setZone(zone);
               zone.tokenMap.put(t.getId(), t);
               zone.tokenOrderedList.add(t);
             });
