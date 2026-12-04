@@ -37,6 +37,8 @@ import net.rptools.maptool.events.MapToolEventBus;
 import net.rptools.maptool.model.*;
 import net.rptools.maptool.model.player.Player;
 import net.rptools.maptool.model.topology.VisibilityType;
+import net.rptools.maptool.model.zones.FogChanged;
+import net.rptools.maptool.model.zones.LightsChanged;
 import net.rptools.maptool.model.zones.MaskTopologyChanged;
 import net.rptools.maptool.model.zones.TokensAdded;
 import net.rptools.maptool.model.zones.TokensChanged;
@@ -884,6 +886,25 @@ public class ZoneView {
       return;
     }
     onTopologyChanged();
+  }
+
+  @Subscribe
+  private void onLightsChanged(LightsChanged event) {
+    if (event.zone() != this.zone) {
+      return;
+    }
+
+    // Need to recalculated everything.
+    flush();
+  }
+
+  @Subscribe
+  private void onFogChanged(FogChanged event) {
+    if (event.zone() != this.zone) {
+      return;
+    }
+
+    flushFog();
   }
 
   @Subscribe

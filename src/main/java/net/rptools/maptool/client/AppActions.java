@@ -1642,10 +1642,6 @@ public class AppActions {
         zone.setVisionType(visionType);
 
         MapTool.serverCommand().setVisionType(zone.getId(), visionType);
-
-        renderer.flushFog();
-        renderer.flushLight();
-        renderer.repaint();
       }
     }
   }
