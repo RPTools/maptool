@@ -34,7 +34,6 @@ import net.rptools.maptool.client.functions.FindTokenFunctions;
 import net.rptools.maptool.client.functions.StringFunctions;
 import net.rptools.maptool.client.functions.json.JSONMacroFunctions;
 import net.rptools.maptool.client.ui.theme.ThemeSupport;
-import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.*;
 import net.rptools.maptool.model.drawing.DrawableColorPaint;
@@ -730,8 +729,8 @@ public class FunctionUtil {
         id = assetKey.get().toString();
       }
     } else if (assetUrlOrId.toLowerCase().startsWith("image:")) {
-      for (ZoneRenderer z : MapTool.getFrame().getZoneRenderers()) {
-        Token t = z.getZone().getTokenByName(assetUrlOrId);
+      for (Zone zone : MapTool.getClient().getCampaign().getZones()) {
+        Token t = zone.getTokenByName(assetUrlOrId);
         if (t != null) {
           id = t.getImageAssetId().toString();
         }
