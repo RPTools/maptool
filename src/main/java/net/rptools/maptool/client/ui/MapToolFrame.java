@@ -760,17 +760,17 @@ public class MapToolFrame extends DefaultDockableHolder implements WindowListene
    * Shows the token properties dialog, and saves the token.
    *
    * @param token the token to edit
-   * @param zr the ZoneRenderer of the token
+   * @param zone the Zone of the token
    */
-  public void showTokenPropertiesDialog(Token token, ZoneRenderer zr) {
-    if (token != null && zr != null) {
+  public void showTokenPropertiesDialog(Token token, Zone zone) {
+    if (token != null && zone != null) {
       if (MapTool.getPlayer().isGM() || !MapTool.getServerPolicy().isTokenEditorLocked()) {
         EditTokenDialog dialog = MapTool.getFrame().getTokenPropertiesDialog();
         dialog.showDialog(token);
         if (dialog.isTokenSaved()) {
-          // Checks if the map still exists. Fixes #1646.
-          if (getZoneRenderers().contains(zr) && zr.getZone().getToken(token.getId()) != null) {
-            MapTool.serverCommand().editToken(zr.getZone(), token);
+          // Make sure the token still exists in the zone.
+          if (zone.getToken(token.getId()) != null) {
+            MapTool.serverCommand().editToken(zone, token);
           }
         }
       }
