@@ -18,7 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.script.javascript.*;
-import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
 import net.rptools.maptool.model.GUID;
 import net.rptools.maptool.model.Token;
 import net.rptools.maptool.model.Zone;
@@ -32,21 +31,24 @@ public class JSAPITokens implements MapToolJSAPIInterface {
 
   @HostAccess.Export
   public List<Object> getMapTokens() {
-    return getMapTokens(MapTool.getFrame().getCurrentZoneRenderer());
+    return getMapTokens(MapTool.getClient().getCurrentZone());
   }
 
   @HostAccess.Export
   public List<Object> getMapTokens(String zoneName) {
 
-    return getMapTokens(MapTool.getFrame().getZoneRenderer(zoneName));
+    return getMapTokens(MapTool.getClient().getCampaign().getZoneByName(zoneName));
   }
 
-  public List<Object> getMapTokens(ZoneRenderer zr) {
+  public List<Object> getMapTokens(Zone zone) {
+    if (zone == null) {
+      return List.of();
+    }
+
     final List<Object> tokens = new ArrayList<>();
     boolean trusted = JSScriptEngine.getInstance().inTrustedContext();
     String playerId = MapTool.getPlayer().getName();
-    zr.getZone()
-        .getAllTokens()
+    zone.getAllTokens()
         .forEach(
             (t -> {
               if (trusted || t.isOwner(playerId)) {
