@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import net.rptools.lib.MD5Key;
 import net.rptools.maptool.model.Asset.Type;
 import net.rptools.maptool.model.AssetManager;
 import org.junit.jupiter.api.AfterEach;
@@ -37,6 +38,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Importing an add-on from a {@code .mtlib} zip file. */
 class AddOnLibraryImporterTest {
@@ -180,6 +183,9 @@ class AddOnLibraryImporterTest {
   @Test
   void eventsAreLoadedFromEventsJson() throws Exception {
     var entries = basicEntries();
+    entries.put("library/events/init.js", bytes("var a = 1;"));
+    entries.put("library/mtscript/onInit.mts", bytes("[r: 1]"));
+    entries.put("library/mtscript/public/legacyHandler.mts", bytes("[r: 2]"));
     entries.put(
         "events.json",
         bytes(
@@ -193,6 +199,61 @@ class AddOnLibraryImporterTest {
     assertEquals(
         "legacyHandler", library.getLegacyEventHandlerName("onChangeToken").get().orElseThrow());
     assertTrue(library.getLegacyEvents().contains("onChangeToken"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        """
+        {"events": [{"name": "onFirstInit", "js": "events/missing.js"}]}
+        """,
+        """
+        {"events": [{"name": "onInit", "mts": "missing"}]}
+        """,
+        """
+        {"legacyEvents": [{"name": "onChangeToken", "mts": "missing"}]}
+        """
+      })
+  void anEventPointingAtAMissingFileIsRejected(String events) throws Exception {
+    var entries = basicEntries();
+    entries.put("events.json", bytes(events));
+
+    var e = assertThrows(IOException.class, () -> importZip(entries));
+    assertTrue(e.getMessage().contains("missing"), e.getMessage());
+    assertTrue(e.getMessage().contains(namespace), e.getMessage());
+  }
+
+  @Test
+  void aRejectedAddOnLeavesNoAssetsBehind() throws Exception {
+    var content = "var rejected = '" + namespace + "';";
+    var entries = basicEntries();
+    entries.put("library/public/a.js", bytes(content));
+    entries.put("events.json", bytes("{\"events\": [{\"name\": \"onInit\", \"js\": \"no.js\"}]}"));
+    File file = zip(entries);
+
+    assertThrows(IOException.class, () -> new AddOnLibraryImporter().importFromFile(file));
+    assertFalse(AssetManager.hasAsset(new MD5Key(bytes(content))));
+    assertFalse(AssetManager.hasAsset(new MD5Key(Files.readAllBytes(file.toPath()))));
+  }
+
+  @Test
+  void eventFilesCanBeNamedInAnyWayTheyCanBeRun() throws Exception {
+    var entries = basicEntries();
+    entries.put("library/events/init.js", bytes("var a = 1;"));
+    entries.put("root.js", bytes("var b = 1;"));
+    entries.put("library/mtscript/public/nested/first.MTS", bytes("[r: 1]"));
+    entries.put(
+        "events.json",
+        bytes(
+            """
+            {"events": [{"name": "onInit", "js": "/events/init.js", "mts": "nested/first"},
+                        {"name": "onFirstInit", "js": "metadata/root.js",
+                         "mts": "public/nested/first"}]}
+            """));
+
+    var library = importZip(entries);
+
+    assertEquals(namespace, library.getLibraryInfo().get().namespace());
   }
 
   @Test
