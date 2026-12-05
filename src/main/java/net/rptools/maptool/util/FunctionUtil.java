@@ -228,35 +228,6 @@ public class FunctionUtil {
   }
 
   /**
-   * Gets the ZoneRender from the specified index or returns the current ZoneRender. This method
-   * will check the list size before trying to retrieve the token so it is safe to use for functions
-   * that have the map as an optional argument.
-   *
-   * @param functionName the function name (used for generating exception messages).
-   * @param param the parameters for the function
-   * @param indexMap the index to find the map name or ID at. If -1, use current map instead.
-   * @return the ZoneRenderer.
-   * @throws ParserException if the map cannot be found
-   */
-  public static @Nonnull ZoneRenderer getZoneRendererFromParam(
-      String functionName, List<Object> param, int indexMap) throws ParserException {
-
-    String map = indexMap >= 0 && param.size() > indexMap ? param.get(indexMap).toString() : null;
-
-    ZoneRenderer zoneRenderer;
-    if (map == null) {
-      zoneRenderer = MapTool.getFrame().getCurrentZoneRenderer();
-      if (zoneRenderer == null) {
-        throw new ParserException(I18N.getText("macro.function.map.none", functionName));
-      }
-    } else {
-      zoneRenderer = getZoneRenderer(functionName, map);
-    }
-
-    return zoneRenderer;
-  }
-
-  /**
    * Gets the {@link Zone} with the given name, throwing a ParserException if it does not exist.
    *
    * @param functionName the function name (used for generating exception messages).
@@ -283,34 +254,6 @@ public class FunctionUtil {
       throw new ParserException(I18N.getText(KEY_UNKNOWN_MAP, functionName, map));
     }
     return zone;
-  }
-
-  /**
-   * Gets the ZoneRender with the given name, throwing a ParserException if it does not exist.
-   *
-   * @param functionName the function name (used for generating exception messages).
-   * @param map the name or ID of the map
-   * @return the ZoneRenderer.
-   * @throws ParserException if the map cannot be found
-   */
-  public static @Nonnull ZoneRenderer getZoneRenderer(String functionName, String map)
-      throws ParserException {
-    if (!GUID.isNotGUID(map)) {
-      try {
-        final var zr = MapTool.getFrame().getZoneRenderer(GUID.valueOf(map));
-        if (zr != null) {
-          return zr;
-        }
-      } catch (InvalidGUIDException ignored) {
-        // Wasn't a GUID after all. Fall back to looking up by name.
-      }
-    }
-
-    ZoneRenderer zoneRenderer = MapTool.getFrame().getZoneRenderer(map);
-    if (zoneRenderer == null) {
-      throw new ParserException(I18N.getText(KEY_UNKNOWN_MAP, functionName, map));
-    }
-    return zoneRenderer;
   }
 
   /**
