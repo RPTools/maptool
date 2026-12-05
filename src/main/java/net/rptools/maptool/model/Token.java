@@ -2240,7 +2240,7 @@ public class Token implements Cloneable {
   }
 
   public static boolean isTokenFile(String filename) {
-    return filename != null && filename.toLowerCase().endsWith(FILE_EXTENSION);
+    return filename != null && filename.toLowerCase(Locale.ROOT).endsWith(FILE_EXTENSION);
   }
 
   public Icon getIcon(int width, int height) {
@@ -2475,8 +2475,8 @@ public class Token implements Cloneable {
    * @return is token an image/lib token
    */
   public boolean isImgOrLib() {
-    return (getName().toLowerCase().startsWith("image:")
-        || getName().toLowerCase().startsWith("lib:"));
+    return (getName().toLowerCase(Locale.ROOT).startsWith("image:")
+        || getName().toLowerCase(Locale.ROOT).startsWith("lib:"));
   }
 
   public HeroLabData getHeroLabData() {

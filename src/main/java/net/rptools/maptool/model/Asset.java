@@ -33,6 +33,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.BiFunction;
 import javax.imageio.ImageIO;
@@ -660,7 +661,7 @@ public final class Asset {
         if (readers.hasNext()) {
           ImageReader reader = readers.next();
           reader.setInput(iis);
-          ext = reader.getFormatName().toLowerCase();
+          ext = reader.getFormatName().toLowerCase(Locale.ROOT);
         }
         // We can store more than images, eg HeroLabData in the form of a HashMap, assume this if
         // an image type can not be established

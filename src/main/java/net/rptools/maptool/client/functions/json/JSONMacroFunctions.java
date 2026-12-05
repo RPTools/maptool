@@ -1130,7 +1130,7 @@ public class JSONMacroFunctions extends AbstractFunction {
     if (strConf == null) {
       return config;
     }
-    strConf = strConf.toUpperCase();
+    strConf = strConf.toUpperCase(Locale.ROOT);
     if (strConf.contains("AS_PATH_LIST")) {
       config = config.addOptions(Option.AS_PATH_LIST);
     }

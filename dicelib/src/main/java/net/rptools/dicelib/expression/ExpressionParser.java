@@ -308,7 +308,7 @@ public class ExpressionParser {
   }
 
   protected Parser createParser() {
-    return new Parser();
+    return new LocaleIndependentParser();
   }
 
   public Parser getParser() {

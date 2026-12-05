@@ -26,6 +26,7 @@ import java.awt.event.MouseMotionAdapter;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.swing.JEditorPane;
@@ -232,7 +233,8 @@ public class MessagePanel extends JPanel {
 
                 if (!options.contains("w") && !options.contains("g") && !options.contains("s"))
                   ; // visible for everyone
-                else if (options.contains("w:" + MapTool.getPlayer().getName().toLowerCase()))
+                else if (options.contains(
+                    "w:" + MapTool.getPlayer().getName().toLowerCase(Locale.ROOT)))
                   ; // visible for this player
                 else if (options.contains("g") && MapTool.getPlayer().isGM())
                   ; // visible for GMs
@@ -285,7 +287,8 @@ public class MessagePanel extends JPanel {
 
             try {
               Element element = document.getElement("body");
-              if (!output.toLowerCase().startsWith("<div") || !output.endsWith("</div>")) {
+              if (!output.toLowerCase(Locale.ROOT).startsWith("<div")
+                  || !output.endsWith("</div>")) {
                 document.insertBeforeEnd(element, "<div>" + output + "</div>");
               } else {
                 document.insertBeforeEnd(element, output);
