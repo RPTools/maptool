@@ -44,6 +44,7 @@ import net.rptools.parser.Parser;
 import net.rptools.parser.ParserException;
 import net.rptools.parser.VariableResolver;
 import net.rptools.parser.function.Function;
+import org.javatuples.Pair;
 
 /**
  * Provides static methods to help handle macro functions.
@@ -151,6 +152,48 @@ public class FunctionUtil {
     }
   }
 
+  public static Pair<Zone, Token> getTokenAndZoneFromParam(
+      VariableResolver resolver,
+      String functionName,
+      List<Object> param,
+      int indexToken,
+      int indexMap)
+      throws ParserException {
+    int size = param.size();
+    String id = indexToken >= 0 && size > indexToken ? param.get(indexToken).toString() : null;
+    String map = indexMap >= 0 && size > indexMap ? param.get(indexMap).toString() : null;
+    Token token;
+    if (id != null) {
+      if (!MapTool.getParser().isMacroTrusted()) {
+        throw new ParserException(I18N.getText(KEY_NO_PERM, functionName));
+      }
+      var tokenAndZone = FindTokenFunctions.findTokenAndZone(id, map);
+      if (tokenAndZone == null) {
+        if (map == null) {
+          throw new ParserException(I18N.getText(KEY_UNKNOWN_TOKEN, functionName, id));
+        } else if (MapTool.getFrame().getZoneRenderer(map) == null) {
+          throw new ParserException(I18N.getText(KEY_UNKNOWN_MAP, functionName, map));
+        } else {
+          throw new ParserException(I18N.getText(KEY_UNKNOWN_TOKEN_ON_MAP, functionName, id, map));
+        }
+      }
+      return tokenAndZone;
+    } else {
+      token = ((MapToolVariableResolver) resolver).getTokenInContext();
+      if (token == null) {
+        throw new ParserException(I18N.getText(KEY_NO_IMPERSONATED, functionName));
+      }
+
+      var zone = token.getZone();
+      if (zone == null) {
+        // Edge case for sure.
+        throw new ParserException(I18N.getText(KEY_NO_IMPERSONATED, functionName));
+      }
+
+      return Pair.with(zone, token);
+    }
+  }
+
   /**
    * Gets the token from the specified index or returns the token in context. This method will check
    * the list size before trying to retrieve the token so it is safe to use for functions that have
@@ -171,32 +214,8 @@ public class FunctionUtil {
       int indexToken,
       int indexMap)
       throws ParserException {
-
-    int size = param.size();
-    String id = indexToken >= 0 && size > indexToken ? param.get(indexToken).toString() : null;
-    String map = indexMap >= 0 && size > indexMap ? param.get(indexMap).toString() : null;
-    Token token;
-    if (id != null) {
-      if (!MapTool.getParser().isMacroTrusted()) {
-        throw new ParserException(I18N.getText(KEY_NO_PERM, functionName));
-      }
-      token = FindTokenFunctions.findToken(id, map);
-      if (token == null) {
-        if (map == null) {
-          throw new ParserException(I18N.getText(KEY_UNKNOWN_TOKEN, functionName, id));
-        } else if (MapTool.getFrame().getZoneRenderer(map) == null) {
-          throw new ParserException(I18N.getText(KEY_UNKNOWN_MAP, functionName, map));
-        } else {
-          throw new ParserException(I18N.getText(KEY_UNKNOWN_TOKEN_ON_MAP, functionName, id, map));
-        }
-      }
-    } else {
-      token = ((MapToolVariableResolver) resolver).getTokenInContext();
-      if (token == null) {
-        throw new ParserException(I18N.getText(KEY_NO_IMPERSONATED, functionName));
-      }
-    }
-    return token;
+    return getTokenAndZoneFromParam(resolver, functionName, param, indexToken, indexMap)
+        .getValue1();
   }
 
   /**

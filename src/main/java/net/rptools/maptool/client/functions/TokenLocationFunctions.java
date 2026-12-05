@@ -95,8 +95,11 @@ public class TokenLocationFunctions extends AbstractFunction {
           parameters.size() > 0
               ? FunctionUtil.paramAsBoolean(functionName, parameters, 0, false)
               : true;
-      Token token = FunctionUtil.getTokenFromParam(resolver, functionName, parameters, 1, 2);
-      TokenLocation location = getTokenLocation(useDistancePerCell, token);
+      var tokenAndZone =
+          FunctionUtil.getTokenAndZoneFromParam(resolver, functionName, parameters, 1, 2);
+      Zone zone = tokenAndZone.getValue0();
+      Token token = tokenAndZone.getValue1();
+      TokenLocation location = getTokenLocation(useDistancePerCell, zone, token);
       return BigDecimal.valueOf(
           functionName.equalsIgnoreCase("getTokenX") ? location.x : location.y);
     }
@@ -238,14 +241,14 @@ public class TokenLocationFunctions extends AbstractFunction {
    * @param token the token to return the location of.
    * @return the location of the token.
    */
-  private TokenLocation getTokenLocation(boolean useDistancePerCell, Token token) {
+  private TokenLocation getTokenLocation(boolean useDistancePerCell, Zone zone, Token token) {
     TokenLocation loc = new TokenLocation();
     if (useDistancePerCell) {
-      Rectangle tokenBounds = token.getImageBounds(token.getZoneRenderer().getZone());
+      Rectangle tokenBounds = token.getImageBounds(zone);
       loc.x = tokenBounds.x;
       loc.y = tokenBounds.y;
     } else {
-      CellPoint cellPoint = getTokenCell(token);
+      CellPoint cellPoint = getTokenCell(zone, token);
       int x = cellPoint.x;
       int y = cellPoint.y;
 
@@ -264,8 +267,8 @@ public class TokenLocationFunctions extends AbstractFunction {
    * @param token the token to return the offset of
    * @return a point representing the (x,y) offset
    */
-  private Point getTokenPixelLocationOffset(Token token) {
-    TokenLocation loc = getTokenLocation(true, token);
+  private Point getTokenPixelLocationOffset(Zone zone, Token token) {
+    TokenLocation loc = getTokenLocation(true, zone, token);
     return new Point(loc.x - token.getX(), loc.y - token.getY());
   }
 
@@ -281,10 +284,9 @@ public class TokenLocationFunctions extends AbstractFunction {
    * @return the distance.
    * @throws ParserException when an error occurs
    */
-  public double getDistance(Token source, Token target, boolean units, String metric)
+  public double getDistance(Zone zone, Token source, Token target, boolean units, String metric)
       throws ParserException {
     boolean closedForm = true; // VBL & terrain ignored, so closedForm always work
-    Zone zone = source.getZoneRenderer().getZone();
     Grid grid = zone.getGrid();
     double distance;
 
@@ -364,10 +366,9 @@ public class TokenLocationFunctions extends AbstractFunction {
    * @return the distance between the token and the x,y coordinates
    * @throws ParserException when an error occurs
    */
-  public double getDistance(
-      Token source, int x, int y, boolean units, String metric, boolean pixels)
+  private double getDistance(
+      Zone zone, Token source, int x, int y, boolean units, String metric, boolean pixels)
       throws ParserException {
-    Zone zone = source.getZoneRenderer().getZone();
     Grid grid = zone.getGrid();
 
     if (grid.getCapabilities().isPathingSupported() && !NO_GRID.equals(metric)) {
@@ -469,14 +470,20 @@ public class TokenLocationFunctions extends AbstractFunction {
    */
   private BigDecimal getDistance(VariableResolver resolver, List<Object> args)
       throws ParserException {
-    Token target = FunctionUtil.getTokenFromParam(resolver, "getDistance", args, 0, -1);
-    Token source = FunctionUtil.getTokenFromParam(resolver, "getDistance", args, 2, -1);
+    var targetAndZone = FunctionUtil.getTokenAndZoneFromParam(resolver, "getDistance", args, 0, -1);
+    var sourceAndZone = FunctionUtil.getTokenAndZoneFromParam(resolver, "getDistance", args, 2, -1);
+
+    Zone zone = sourceAndZone.getValue0();
+    Token source = sourceAndZone.getValue1();
+    Token target = targetAndZone.getValue1();
+
+    // TODO Ensure target and source have the same Zone.
 
     boolean useDistancePerCell =
         args.size() > 1 ? FunctionUtil.paramAsBoolean("getDistance", args, 1, false) : true;
     String metric = args.size() > 3 ? args.get(3).toString() : null;
 
-    double dist = getDistance(source, target, useDistancePerCell, metric);
+    double dist = getDistance(zone, source, target, useDistancePerCell, metric);
 
     if (dist == Math.floor(dist)) {
       return BigDecimal.valueOf((int) dist);
@@ -502,11 +509,13 @@ public class TokenLocationFunctions extends AbstractFunction {
     boolean useDistancePerCell = true;
     if (args.size() > 2) useDistancePerCell = FunctionUtil.paramAsBoolean(fName, args, 2, true);
 
-    Token source = FunctionUtil.getTokenFromParam(resolver, fName, args, 3, -1);
+    var sourceAndZone = FunctionUtil.getTokenAndZoneFromParam(resolver, fName, args, 3, -1);
+    Zone zone = sourceAndZone.getValue0();
+    Token source = sourceAndZone.getValue1();
     String metric = args.size() > 4 ? args.get(4).toString() : null;
     boolean pixel = args.size() > 5 ? FunctionUtil.paramAsBoolean(fName, args, 5, true) : false;
 
-    double dist = getDistance(source, x, y, useDistancePerCell, metric, pixel);
+    double dist = getDistance(zone, source, x, y, useDistancePerCell, metric, pixel);
 
     if (dist == Math.floor(dist)) {
       return BigDecimal.valueOf((int) dist);
@@ -550,11 +559,13 @@ public class TokenLocationFunctions extends AbstractFunction {
     int y = FunctionUtil.paramAsInteger("moveToken", args, 1, false);
     boolean useDistance =
         args.size() > 2 ? FunctionUtil.paramAsBoolean("moveToken", args, 2, false) : true;
-    Token token = FunctionUtil.getTokenFromParam(resolver, "moveToken", args, 3, -1);
+    var tokenAndZone = FunctionUtil.getTokenAndZoneFromParam(resolver, "moveToken", args, 3, -1);
+    Zone zone = tokenAndZone.getValue0();
+    Token token = tokenAndZone.getValue1();
 
     if (useDistance) {
       // Remove pixel offset, so that getTokenX / getTokenY and coordinates match. Fixes #1757.
-      Point offset = getInstance().getTokenPixelLocationOffset(token);
+      Point offset = getInstance().getTokenPixelLocationOffset(zone, token);
       x -= offset.x;
       y -= offset.y;
     }
@@ -608,8 +619,7 @@ public class TokenLocationFunctions extends AbstractFunction {
    * @param token the token.
    * @return the CellPoint where the token is.
    */
-  public CellPoint getTokenCell(Token token) {
-    Zone zone = token.getZoneRenderer().getZone();
+  public CellPoint getTokenCell(Zone zone, Token token) {
     return zone.getGrid().convert(new ZonePoint(token.getX(), token.getY()));
   }
 
