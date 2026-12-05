@@ -200,9 +200,10 @@ public class ServerCommandClientImpl implements ServerCommand {
     makeServerCall(Message.newBuilder().setRestoreZoneViewMsg(msg).build());
   }
 
-  public void editToken(GUID zoneGUID, Token token) {
-    client.getCampaign().getZone(zoneGUID).editToken(token);
-    var msg = EditTokenMsg.newBuilder().setZoneGuid(zoneGUID.toString()).setToken(token.toDto());
+  public void editToken(Zone zone, Token token) {
+    zone.editToken(token);
+    var msg =
+        EditTokenMsg.newBuilder().setZoneGuid(zone.getId().toString()).setToken(token.toDto());
     makeServerCall(Message.newBuilder().setEditTokenMsg(msg).build());
   }
 

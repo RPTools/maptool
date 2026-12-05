@@ -770,7 +770,7 @@ public class MapToolFrame extends DefaultDockableHolder implements WindowListene
         if (dialog.isTokenSaved()) {
           // Checks if the map still exists. Fixes #1646.
           if (getZoneRenderers().contains(zr) && zr.getZone().getToken(token.getId()) != null) {
-            MapTool.serverCommand().editToken(zr.getZone().getId(), token);
+            MapTool.serverCommand().editToken(zr.getZone(), token);
           }
         }
       }
