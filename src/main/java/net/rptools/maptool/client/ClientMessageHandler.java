@@ -673,7 +673,7 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           client.getCampaign().setName(msg.getName());
-          MapTool.getFrame().setTitle();
+          MapTool.getFrame().updateTitle();
         });
   }
 
@@ -730,7 +730,7 @@ public class ClientMessageHandler implements MessageHandler {
           if (zone != null) {
             zone.setName(name);
           }
-          MapTool.getFrame().setTitleViaRenderer(MapTool.getFrame().getCurrentZoneRenderer());
+          MapTool.getFrame().updateTitle();
         });
   }
 
@@ -1070,11 +1070,7 @@ public class ClientMessageHandler implements MessageHandler {
           if (zone != null) {
             zone.setPlayerAlias(displayName);
           }
-          MapTool.getFrame()
-              .setTitleViaRenderer(
-                  MapTool.getFrame()
-                      .getCurrentZoneRenderer()); // fixes a bug where the display name at the
-          // program title was not updating
+          MapTool.getFrame().updateTitle();
         });
   }
 

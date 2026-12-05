@@ -1730,17 +1730,17 @@ public class MapToolFrame extends DefaultDockableHolder implements WindowListene
     AppActions.updateActions();
     repaint();
 
-    setTitleViaRenderer(renderer);
+    updateTitle();
     getZoomStatusBar().update();
   }
 
   /**
    * Set the MapTool title bar. The title includes the name of the app, the player name, the
    * campaign name and the name of the specified zone.
-   *
-   * @param renderer the ZoneRenderer of the zone.
    */
-  public void setTitleViaRenderer(ZoneRenderer renderer) {
+  public void updateTitle() {
+    var renderer = currentRenderer;
+
     String campaignName = " - [" + MapTool.getCampaign().getName() + "]";
     String versionString =
         MapTool.getVersion().equals("unspecified") ? "Development" : "v" + MapTool.getVersion();
@@ -1751,14 +1751,6 @@ public class MapToolFrame extends DefaultDockableHolder implements WindowListene
       title += "-" + renderer.getZone().toString();
     }
     setTitle(title);
-  }
-
-  /**
-   * Set the MapTool title bar. The title includes the name of the app, the player name, the
-   * campaign name and the current zone name.
-   */
-  public void setTitle() {
-    setTitleViaRenderer(MapTool.getFrame().getCurrentZoneRenderer());
   }
 
   public Toolbox getToolbox() {

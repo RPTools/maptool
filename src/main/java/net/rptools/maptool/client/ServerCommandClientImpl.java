@@ -107,7 +107,7 @@ public class ServerCommandClientImpl implements ServerCommand {
 
   public void setCampaignName(String name) {
     client.getCampaign().setName(name);
-    MapTool.getFrame().setTitle();
+    MapTool.getFrame().updateTitle();
     var msg = SetCampaignNameMsg.newBuilder().setName(name);
     makeServerCall(Message.newBuilder().setSetCampaignNameMsg(msg).build());
   }
