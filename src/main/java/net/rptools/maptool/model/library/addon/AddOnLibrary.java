@@ -46,6 +46,7 @@ import net.rptools.maptool.model.Asset;
 import net.rptools.maptool.model.Asset.Type;
 import net.rptools.maptool.model.AssetManager;
 import net.rptools.maptool.model.Token;
+import net.rptools.maptool.model.gamedata.DataStoreManager;
 import net.rptools.maptool.model.gamedata.data.DataValue;
 import net.rptools.maptool.model.gamedata.data.DataValueFactory;
 import net.rptools.maptool.model.library.Library;
@@ -53,7 +54,6 @@ import net.rptools.maptool.model.library.LibraryInfo;
 import net.rptools.maptool.model.library.LibraryNotValidException;
 import net.rptools.maptool.model.library.LibraryNotValidException.Reason;
 import net.rptools.maptool.model.library.MTScriptMacroInfo;
-import net.rptools.maptool.model.library.data.LibraryData;
 import net.rptools.maptool.model.library.proto.*;
 import net.rptools.maptool.model.library.proto.AddOnLibraryDto;
 import net.rptools.maptool.model.library.proto.AddOnLibraryEventsDto;
@@ -76,6 +76,9 @@ public class AddOnLibrary implements Library {
 
   /** The prefix for the name of the JavaScript context for this addon. */
   private static final String JS_CONTEXT_PREFIX = "addon:";
+
+  /** The property name space for this library. */
+  private static final String DATA_TYPE = "addon:";
 
   /** Record used to store information about the MacrScript functions for this library. */
   private record MTScript(String path, boolean autoExecute, String description, MD5Key md5Key) {}
@@ -402,9 +405,12 @@ public class AddOnLibrary implements Library {
   }
 
   @Override
-  public CompletableFuture<LibraryData> getLibraryData() {
-    return CompletableFuture.completedFuture(
-        new AddOnLibraryData(this, this.namespace.toLowerCase(Locale.ROOT)));
+  public AddOnLibraryData getLibraryData() {
+    return new AddOnLibraryData(
+        this,
+        new DataStoreManager()
+            .getDefaultDataStore()
+            .ensureNamespace(DATA_TYPE, this.namespace.toLowerCase(Locale.ROOT)));
   }
 
   @Override
@@ -608,7 +614,7 @@ public class AddOnLibrary implements Library {
   /** Run first time initialization of the add-on library. */
   void initialize() {
     registerSheets();
-    getLibraryData().thenAccept(d -> initializeLibrary((AddOnLibraryData) d)).join();
+    initializeLibrary(getLibraryData());
   }
 
   /**

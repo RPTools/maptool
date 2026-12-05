@@ -323,7 +323,7 @@ public class ServerHandshake implements Handshake<Player>, MessageHandler {
         ConnectionSuccessfulMsg.newBuilder()
             .setRoleDto(player.isGM() ? RoleDto.GM : RoleDto.PLAYER)
             .setServerPolicyDto(server.getPolicy().toDto())
-            .setGameDataDto(new DataStoreManager().toDto().get())
+            .setGameDataDto(new DataStoreManager().toDto())
             .setAddOnLibraryListDto(new LibraryManager().addOnLibrariesToDto().get());
     var handshakeMsg =
         HandshakeMsg.newBuilder().setConnectionSuccessfulMsg(connectionSuccessfulMsg).build();

@@ -106,7 +106,7 @@ public class AddOnLibraryManager {
    *
    * @return list of the registered add-on libraries.
    */
-  public List<Library> getLibraries() {
+  public List<AddOnLibrary> getLibraries() {
     return new ArrayList<>(namespaceLibraryMap.values());
   }
 
@@ -117,7 +117,7 @@ public class AddOnLibraryManager {
    * @param namespace the namespace of the library.
    * @return the library for the namespace.
    */
-  public Library getLibrary(String namespace) {
+  public AddOnLibrary getLibrary(String namespace) {
     return namespaceLibraryMap.getOrDefault(namespace.toLowerCase(Locale.ROOT), null);
   }
 
@@ -127,7 +127,7 @@ public class AddOnLibraryManager {
    * @param path the path of the add-on library.
    * @return the {@link Library} representing the lib:// uri .
    */
-  public Library getLibrary(URL path) {
+  public AddOnLibrary getLibrary(URL path) {
     if (path.getProtocol().toLowerCase().startsWith(LIBRARY_PROTOCOL)) {
       return getLibrary(path.getHost());
     } else {
@@ -187,7 +187,7 @@ public class AddOnLibraryManager {
    * @param eventName the name of the event to match.
    * @return the list of tokens that have handlers for the specified legacy token events.
    */
-  public CompletableFuture<Set<Library>> getLegacyEventTargets(String eventName) {
+  public CompletableFuture<Set<AddOnLibrary>> getLegacyEventTargets(String eventName) {
     return CompletableFuture.supplyAsync(
         () ->
             namespaceLibraryMap.values().stream()

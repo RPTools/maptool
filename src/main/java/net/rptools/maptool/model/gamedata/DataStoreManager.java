@@ -15,18 +15,11 @@
 package net.rptools.maptool.model.gamedata;
 
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import net.rptools.lib.MD5Key;
 import net.rptools.maptool.model.gamedata.proto.DataStoreDto;
 
 /** Class that manages the data stores. */
 public class DataStoreManager {
-
-  /**
-   * Persisted tag for the MemoryDataStore, as its the only data store currently supported it will
-   * be the default, this may change in the future.
-   */
-  private static final String MEMORY_DATA_STORE_TYPE_NAME = "default";
 
   /** The memory data store. */
   private static final DataStore memoryDataStore = new MemoryDataStore();
@@ -55,29 +48,18 @@ public class DataStoreManager {
   /**
    * Returns the data transfer object representation of the data store.
    *
-   * @return a {@code CompletableFuture} containing the data transfer object representation of the
-   *     data store.
+   * @return the data transfer object representation of the data store.
    */
-  public CompletableFuture<DataStoreDto> toDto() {
-    return CompletableFuture.supplyAsync(
-        () -> {
-          var builder = DataStoreDto.newBuilder();
-          builder.setDataStoreType(MEMORY_DATA_STORE_TYPE_NAME);
-          for (String propertyType : memoryDataStore.getPropertyTypes().join()) {
-            for (String namespace : memoryDataStore.getPropertyNamespaces(propertyType).join()) {
-              memoryDataStore.toDto(propertyType, namespace).thenAccept(builder::addData).join();
-            }
-          }
-          return builder.build();
-        });
+  public DataStoreDto toDto() {
+    return memoryDataStore.toDto();
   }
 
   /**
    * Returns all the {@link MD5Key} for assets in the data store.
    *
-   * @return a {@code CompletableFuture} containing the {@link MD5Key} for assets in the data store.
+   * @return the {@link MD5Key} for assets in the data store.
    */
-  public CompletableFuture<Set<MD5Key>> getAssets() {
+  public Set<MD5Key> getAssets() {
     return memoryDataStore.getAssets();
   }
 }
