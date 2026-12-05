@@ -329,7 +329,7 @@ public class FindTokenFunctions extends AbstractFunction {
     String delim = ",";
     FindType findType;
     String findArgs = null;
-    ZoneRenderer zoneRenderer = null;
+    Zone zone = null;
     if (functionName.equalsIgnoreCase("currentToken")) {
       FunctionUtil.checkNumberParam(functionName, parameters, 0, 0);
       findType = FindType.CURRENT;
@@ -368,7 +368,7 @@ public class FindTokenFunctions extends AbstractFunction {
       findType = FindType.OWNED;
       findArgs = psize > 0 ? parameters.get(0).toString() : MapTool.getPlayer().getName();
       delim = psize > 1 ? parameters.get(1).toString() : delim;
-      zoneRenderer = FunctionUtil.getZoneRendererFromParam(functionName, parameters, 2);
+      zone = FunctionUtil.getZoneFromParam(functionName, parameters, 2);
     } else if (functionName.startsWith("getVisibleToken")) {
       FunctionUtil.checkNumberParam(functionName, parameters, 0, 1);
       findType = FindType.VISIBLE;
@@ -387,8 +387,7 @@ public class FindTokenFunctions extends AbstractFunction {
       return getTokenList(
           (MapToolVariableResolver) resolver, nameOnly, delim, parameters.get(1).toString());
     }
-    return getTokens(
-        (MapToolVariableResolver) resolver, findType, nameOnly, delim, findArgs, zoneRenderer);
+    return getTokens((MapToolVariableResolver) resolver, findType, nameOnly, delim, findArgs, zone);
   }
 
   /**
@@ -427,15 +426,20 @@ public class FindTokenFunctions extends AbstractFunction {
         }
       }
     }
-    ZoneRenderer zoneRenderer;
+    Zone zone;
     String mapName;
+    var client = MapTool.getClient();
     if (!jobj.has("mapName")) {
       mapName = null; // set to null so findToken searches the current map
-      zoneRenderer = MapTool.getFrame().getCurrentZoneRenderer();
+      zone = client.getCurrentZone();
+      if (zone == null) {
+        throw new ParserException(
+            I18N.getText("macro.function.map.none", nameOnly ? "getTokenNames" : "getTokens"));
+      }
     } else {
       mapName = jobj.get("mapName").getAsString();
-      zoneRenderer = MapTool.getFrame().getZoneRenderer(mapName);
-      if (zoneRenderer == null) {
+      zone = client.getCampaign().getZoneByName(mapName);
+      if (zone == null) {
         throw new ParserException(
             I18N.getText(
                 "macro.function.moveTokenMap.unknownMap",
@@ -443,7 +447,6 @@ public class FindTokenFunctions extends AbstractFunction {
                 mapName));
       }
     }
-    Zone zone = zoneRenderer.getZone();
     allTokens = zone.getTokensFiltered(new LayerFilter(layers));
     List<Token> tokenList = new ArrayList<Token>(allTokens.size());
     tokenList.addAll(allTokens);
@@ -466,8 +469,7 @@ public class FindTokenFunctions extends AbstractFunction {
         // Looking for tokens that either match or don't match the states
         for (JsonElement item : states) {
           tokenList =
-              getTokenList(
-                  resolver, FindType.STATE, item.getAsString(), match, tokenList, zoneRenderer);
+              getTokenList(resolver, FindType.STATE, item.getAsString(), match, tokenList, zone);
         }
       } else if ("range".equalsIgnoreCase(searchType)) {
         // We will do this as one of the last steps as it's one of the most expensive so we want to
@@ -541,18 +543,17 @@ public class FindTokenFunctions extends AbstractFunction {
       } else {
         match = booleanCheck(jobj, searchType);
         if ("npc".equalsIgnoreCase(searchType)) {
-          tokenList = getTokenList(resolver, FindType.NPC, "", match, tokenList, zoneRenderer);
+          tokenList = getTokenList(resolver, FindType.NPC, "", match, tokenList, zone);
         } else if ("pc".equalsIgnoreCase(searchType)) {
-          tokenList = getTokenList(resolver, FindType.PC, "", match, tokenList, zoneRenderer);
+          tokenList = getTokenList(resolver, FindType.PC, "", match, tokenList, zone);
         } else if ("selected".equalsIgnoreCase(searchType)) {
-          tokenList = getTokenList(resolver, FindType.SELECTED, "", match, tokenList, zoneRenderer);
+          tokenList = getTokenList(resolver, FindType.SELECTED, "", match, tokenList, zone);
         } else if ("visible".equalsIgnoreCase(searchType)) {
-          tokenList = getTokenList(resolver, FindType.VISIBLE, "", match, tokenList, zoneRenderer);
+          tokenList = getTokenList(resolver, FindType.VISIBLE, "", match, tokenList, zone);
         } else if ("current".equalsIgnoreCase(searchType)) {
-          tokenList = getTokenList(resolver, FindType.CURRENT, "", match, tokenList, zoneRenderer);
+          tokenList = getTokenList(resolver, FindType.CURRENT, "", match, tokenList, zone);
         } else if ("impersonated".equalsIgnoreCase(searchType)) {
-          tokenList =
-              getTokenList(resolver, FindType.IMPERSONATED, "", match, tokenList, zoneRenderer);
+          tokenList = getTokenList(resolver, FindType.IMPERSONATED, "", match, tokenList, zone);
         }
       }
     }
@@ -709,7 +710,7 @@ public class FindTokenFunctions extends AbstractFunction {
    * @param findArgs additional argument for the search
    * @param match should the property match? true: only include matches, false: exclude matches
    * @param originalList the list of tokens to search from
-   * @param zoneRenderer the zone render of the map where the tokens are
+   * @param zone the map where the tokens are
    * @return tokenList satisfying the requirement
    */
   private static List<Token> getTokenList(
@@ -718,12 +719,12 @@ public class FindTokenFunctions extends AbstractFunction {
       String findArgs,
       boolean match,
       List<Token> originalList,
-      ZoneRenderer zoneRenderer)
+      Zone zone)
       throws ParserException {
     List<Token> tokenList = new LinkedList<Token>();
     if (originalList.size() == 0) return tokenList;
 
-    Zone zone = zoneRenderer.getZone();
+    var zoneRenderer = MapTool.getFrame().getZoneRenderer(zone.getId());
     switch (findType) {
       case ALL:
         tokenList = getTokensFiltered(new AllFilter(match), originalList);
@@ -815,7 +816,7 @@ public class FindTokenFunctions extends AbstractFunction {
    * @param nameOnly If a list of names is wanted.
    * @param delim The delimiter to use for lists, or "json" for a json array.
    * @param findArgs Any arguments for the find function
-   * @param zoneRenderer the zone renderer, or null if using the current one
+   * @param zone the zone, or null if using the current one
    * @return a string list that contains the ids or names of the tokens.
    * @throws ParserException if this code adds a new enum but doesn't properly handle it
    */
@@ -825,15 +826,15 @@ public class FindTokenFunctions extends AbstractFunction {
       boolean nameOnly,
       String delim,
       String findArgs,
-      ZoneRenderer zoneRenderer)
+      Zone zone)
       throws ParserException {
     ArrayList<String> values = new ArrayList<String>();
-    if (zoneRenderer == null) {
-      zoneRenderer = MapTool.getFrame().getCurrentZoneRenderer();
+    if (zone == null) {
+      zone = MapTool.getClient().getCurrentZone();
     }
-    Zone zone = zoneRenderer.getZone();
-    List<Token> tokens =
-        getTokenList(resolver, findType, findArgs, true, zone.getAllTokens(), zoneRenderer);
+    List<Token> allTokens = zone == null ? List.of() : zone.getAllTokens();
+
+    List<Token> tokens = getTokenList(resolver, findType, findArgs, true, allTokens, zone);
 
     if (!tokens.isEmpty()) {
       for (Token token : tokens) {
