@@ -58,11 +58,12 @@ public class FootprintRenderer {
     if (grid.getType().isIsometric()
         && token.getShape().equals(Token.TokenShape.TOP_DOWN)
         && token.hasFacing()) {
+      // iso footprints rotate poorly so we build the representation separately
       fpArea.add(new Area(getGridCellShape(grid, token.getFootprint(grid), token)));
     } else {
+      // stack cells into area
       final Shape cellShape = getGridCellShape(grid, token.getFootprint(grid), token);
       final List<CellPoint> cells = getFootprintCells(token.getFootprint(grid), grid.getType());
-      // stack cells into area
       cells.forEach(
           cp -> {
             Point2D pt = grid.getCellCenter(cp);
@@ -78,7 +79,7 @@ public class FootprintRenderer {
     fpArea.transform(
         AffineTransform.getTranslateInstance(
             cx - fpArea.getBounds2D().getCenterX(), cy - fpArea.getBounds2D().getCenterY()));
-
+    // set up the strokes - one for contrasting background, one for the outline
     BasicStroke[] strokes =
         new BasicStroke[] {
           new BasicStroke((float) Math.clamp(3f * zoneScale.getScale(), 1.6, 8)),
@@ -88,6 +89,7 @@ public class FootprintRenderer {
     Paint fill = getFillPaint((Color) line[1], grid, footprintBounds);
 
     if (grid.getType().isNone()) {
+      // gridless is different as it has no cells as such
       g2d.setStroke(strokes[0]);
       g2d.setPaint(line[0]);
       g2d.draw(fpArea);
@@ -102,18 +104,20 @@ public class FootprintRenderer {
       g2d.draw(new Ellipse2D.Double(cx - diam / 2, cy - diam / 2, diam, diam));
     } else {
       if (token.getShape().equals(Token.TokenShape.TOP_DOWN) && token.hasFacing()) {
+        // align surface with token rotation
         g2d.rotate(
             Math.toRadians(token.getFacingInDegrees()),
             footprintBounds.getCenterX(),
             footprintBounds.getCenterY());
       }
+      // contrast stroke
       g2d.setStroke(strokes[0]);
       g2d.setPaint(line[0]);
       g2d.draw(fpArea);
-
+      // fill
       g2d.setPaint(fill);
       g2d.fill(fpArea);
-
+      // outline
       g2d.setStroke(strokes[1]);
       g2d.setPaint(line[1]);
       g2d.draw(fpArea);
@@ -121,6 +125,7 @@ public class FootprintRenderer {
     g2d.dispose();
   }
 
+  /** derives the colours to use from the grid colour */
   private static Paint[] getLinePaint(Grid grid) {
     Zone zone = grid.getZone();
     int rgb = zone.getGridColor();
@@ -132,7 +137,7 @@ public class FootprintRenderer {
       return new Paint[] {c1, c2};
     }
   }
-
+  /** based on grid type and line colour, create appropriate fill */
   private static Paint getFillPaint(Color line, Grid grid, Rectangle2D bounds) {
     if (!grid.getType().isNone()) {
       return ColorUtil.withAlpha(line, 255 / 5);
@@ -169,16 +174,19 @@ public class FootprintRenderer {
   private static Shape getGridCellShape(Grid grid, TokenFootprint footprint, Token token) {
     Shape shape;
     if (grid.getType().isNone()) {
+      // use a circle so we have something to draw
       double diameter = grid.getSize() * footprint.getScale();
       shape = new Ellipse2D.Double(-diameter / 2, -diameter / 2, diameter, diameter);
     } else if (grid.getType().isIsometric()
         && token.getShape().equals(Token.TokenShape.TOP_DOWN)
         && token.hasFacing()) {
+      // do weird stuff
       shape = createIsoShape(grid, footprint, token);
     } else {
       // get the shape
       shape = realignShape(grid.getCellShape());
       if (footprint.getScale() < 1) {
+        // resize it for smaller tokens
         shape =
             AffineTransform.getScaleInstance(footprint.getScale(), footprint.getScale())
                 .createTransformedShape(shape);
