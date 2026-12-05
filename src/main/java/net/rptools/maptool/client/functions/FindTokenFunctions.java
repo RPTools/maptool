@@ -953,9 +953,7 @@ public class FindTokenFunctions extends AbstractFunction {
     final Zone currentZone = MapTool.getFrame().getCurrentZoneRenderer().getZone();
     Token token = currentZone.resolveToken(identifier);
     if (token == null) {
-      final List<ZoneRenderer> zrenderers = MapTool.getFrame().getZoneRenderers();
-      for (final ZoneRenderer zr : zrenderers) {
-        final Zone zone = zr.getZone();
+      for (final Zone zone : MapTool.getClient().getCampaign().getZones()) {
         token = zone.resolveToken(identifier);
         if (token != null) {
           return token;

@@ -335,9 +335,9 @@ public class MapFunctions extends AbstractFunction {
       }
 
       List<String> mapIds = new LinkedList<>();
-      for (ZoneRenderer zr : MapTool.getFrame().getZoneRenderers()) {
-        if (allMaps || zr.getZone().isVisible()) {
-          mapIds.add(zr.getZone().getId().toString());
+      for (Zone zone : MapTool.getClient().getCampaign().getZones()) {
+        if (allMaps || zone.isVisible()) {
+          mapIds.add(zone.getId().toString());
         }
       }
 
@@ -352,9 +352,9 @@ public class MapFunctions extends AbstractFunction {
       }
 
       List<String> mapNames = new LinkedList<>();
-      for (ZoneRenderer zr : MapTool.getFrame().getZoneRenderers()) {
-        if (allMaps || zr.getZone().isVisible()) {
-          mapNames.add(zr.getZone().getName());
+      for (Zone zone : MapTool.getClient().getCampaign().getZones()) {
+        if (allMaps || zone.isVisible()) {
+          mapNames.add(zone.getName());
         }
       }
 
@@ -371,9 +371,9 @@ public class MapFunctions extends AbstractFunction {
       }
 
       List<String> mapNames = new LinkedList<>();
-      for (ZoneRenderer zr : MapTool.getFrame().getZoneRenderers()) {
-        if (allMaps || zr.getZone().isVisible()) {
-          mapNames.add(zr.getZone().getDisplayName());
+      for (Zone zone : MapTool.getClient().getCampaign().getZones()) {
+        if (allMaps || zone.isVisible()) {
+          mapNames.add(zone.getDisplayName());
         }
       }
 
@@ -387,10 +387,10 @@ public class MapFunctions extends AbstractFunction {
       final var map = parameters.get(0).toString();
 
       // First try treat it as a map ID.
-      ZoneRenderer match = null;
+      Zone match = null;
       if (!GUID.isNotGUID(map)) {
         try {
-          match = MapTool.getFrame().getZoneRenderer(GUID.valueOf(map));
+          match = MapTool.getClient().getCampaign().getZone(GUID.valueOf(map));
         } catch (InvalidGUIDException ignored) {
           // Wasn't a GUID after all.
         }
@@ -398,15 +398,15 @@ public class MapFunctions extends AbstractFunction {
 
       if (match == null) {
         // Fall back to look up by display name.
-        for (ZoneRenderer zr : MapTool.getFrame().getZoneRenderers()) {
-          if (map.equals(zr.getZone().getDisplayName())) {
-            match = zr;
+        for (Zone zone : MapTool.getClient().getCampaign().getZones()) {
+          if (map.equals(zone.getDisplayName())) {
+            match = zone;
             break;
           }
         }
       }
       if (match != null) {
-        return match.getZone().getName();
+        return match.getName();
       }
 
       throw new ParserException(I18N.getText("macro.function.map.notFound", functionName));
