@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.rptools.maptool.client.MapTool;
@@ -69,7 +70,7 @@ public class BuiltInLibraryManager {
    * @return {@code true} if the namespace is registered.
    */
   public boolean namespaceRegistered(String namespace) {
-    return namespaceLibraryMap.containsKey(namespace.toLowerCase());
+    return namespaceLibraryMap.containsKey(namespace.toLowerCase(Locale.ROOT));
   }
 
   /**
@@ -79,7 +80,7 @@ public class BuiltInLibraryManager {
    * @throws IllegalStateException if there is already a add-on library with the same namespace.
    */
   public void registerLibrary(BuiltInLibrary library) {
-    String namespace = library.getNamespace().join().toLowerCase();
+    String namespace = library.getNamespace().join().toLowerCase(Locale.ROOT);
 
     var registeredLib = namespaceLibraryMap.computeIfAbsent(namespace, k -> library);
     if (registeredLib != library) {
@@ -113,7 +114,7 @@ public class BuiltInLibraryManager {
    * @return the library for the namespace.
    */
   public Library getLibrary(String namespace) {
-    return namespaceLibraryMap.getOrDefault(namespace.toLowerCase(), null);
+    return namespaceLibraryMap.getOrDefault(namespace.toLowerCase(Locale.ROOT), null);
   }
 
   /**

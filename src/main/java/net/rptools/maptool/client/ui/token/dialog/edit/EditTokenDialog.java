@@ -34,6 +34,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.Locale;
 import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import javax.swing.*;
@@ -255,7 +256,7 @@ public class EditTokenDialog extends AbeillePanel<Token> {
   }
 
   private void validateLibTokenURIAccess(String name) {
-    if (!name.toLowerCase().startsWith("lib:")) {
+    if (!name.toLowerCase(Locale.ROOT).startsWith("lib:")) {
       getLibTokenURIErrorLabel()
           .setText(I18N.getText("EditTokenDialog.libTokenURI.error.notLibToken", name));
       getAllowURLAccess().setEnabled(false);

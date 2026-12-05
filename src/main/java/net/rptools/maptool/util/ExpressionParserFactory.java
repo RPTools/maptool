@@ -14,6 +14,7 @@
  */
 package net.rptools.maptool.util;
 
+import java.util.Locale;
 import javax.swing.JOptionPane;
 import net.rptools.dicelib.expression.ExpressionParser;
 import net.rptools.maptool.client.MapTool;
@@ -47,7 +48,7 @@ public class ExpressionParserFactory {
    * @return the value of the variable.
    */
   private static Object getAdvancedRollVariable(VariableResolver resolver, String name) {
-    if (!resolver.getVariables().contains(name.toLowerCase())) {
+    if (!resolver.getVariables().contains(name.toLowerCase(Locale.ROOT))) {
       throw new IllegalArgumentException(I18N.getText("advanced.roll.unknownVariable", name));
     }
     try {

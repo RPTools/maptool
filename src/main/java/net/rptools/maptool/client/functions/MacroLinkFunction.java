@@ -24,6 +24,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -238,7 +239,7 @@ public class MacroLinkFunction extends AbstractFunction {
    * @return the String of the macro invocation
    */
   public String createMacroText(String macroName, String who, String target, String args) {
-    if (macroName.toLowerCase().endsWith("@this")) {
+    if (macroName.toLowerCase(Locale.ROOT).endsWith("@this")) {
       macroName =
           macroName.substring(0, macroName.length() - 4)
               + MapTool.getParser().getMacroSource().getCallableLocation();

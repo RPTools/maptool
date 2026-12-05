@@ -17,6 +17,7 @@ package net.rptools.maptool.client.functions;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import java.util.List;
+import java.util.Locale;
 import net.rptools.maptool.client.macro.MacroManager;
 import net.rptools.maptool.client.macro.MacroManager.Scope;
 import net.rptools.maptool.language.I18N;
@@ -39,7 +40,7 @@ public class SlashCommands extends AbstractFunction {
       Parser parser, VariableResolver resolver, String functionName, List<Object> parameters)
       throws ParserException {
 
-    String fName = functionName.toLowerCase();
+    String fName = functionName.toLowerCase(Locale.ROOT);
     return switch (fName) {
       case "slash.setalias" -> setSlashAlias(parameters);
       case "slash.getaliases" -> getSlashAliases();

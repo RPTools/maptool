@@ -17,6 +17,7 @@ package net.rptools.maptool.client.functions;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import net.rptools.maptool.language.I18N;
@@ -49,7 +50,7 @@ public class LibraryFunctions extends AbstractFunction {
       Parser parser, VariableResolver resolver, String functionName, List<Object> parameters)
       throws ParserException {
 
-    String fName = functionName.toLowerCase();
+    String fName = functionName.toLowerCase(Locale.ROOT);
     try {
       var libraryManager = new LibraryManager();
 

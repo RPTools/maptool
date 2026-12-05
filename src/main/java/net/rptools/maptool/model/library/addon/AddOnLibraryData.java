@@ -132,12 +132,12 @@ public class AddOnLibraryData implements LibraryData {
   public CompletableFuture<Boolean> hasStaticData(String path) {
     return addOnLibrary
         .allowsUriAccess()
-        .thenApply(
+        .thenCompose(
             allow -> {
               if (!allow) {
-                return false;
+                return CompletableFuture.completedFuture(false);
               } else {
-                return getStaticData(path).thenApply(p -> !p.isUndefined()).join();
+                return getStaticData(path).thenApply(p -> !p.isUndefined());
               }
             });
   }
@@ -149,12 +149,12 @@ public class AddOnLibraryData implements LibraryData {
     }
     return addOnLibrary
         .allowsUriAccess()
-        .thenApply(
+        .thenCompose(
             allow -> {
               if (!allow) {
-                return false;
+                return CompletableFuture.completedFuture(false);
               } else {
-                return hasStaticData(path).join();
+                return hasStaticData(path);
               }
             });
   }
@@ -167,12 +167,12 @@ public class AddOnLibraryData implements LibraryData {
   @Override
   public CompletableFuture<DataValue> getPublicStaticData(String path) {
     return hasPublicStaticData(path)
-        .thenApply(
+        .thenCompose(
             has -> {
               if (has) {
-                return getStaticData(path).join();
+                return getStaticData(path);
               } else {
-                return DataValueFactory.undefined(path);
+                return CompletableFuture.completedFuture(DataValueFactory.undefined(path));
               }
             });
   }
@@ -196,28 +196,31 @@ public class AddOnLibraryData implements LibraryData {
   CompletableFuture<Void> initialize() {
     var ds = new DataStoreManager().getDefaultDataStore();
     return ds.hasPropertyNamespace(DATA_TYPE, dataNameSpace)
-        .thenApply(
+        .thenCompose(
             has -> {
               if (!has) {
-                // Wait for the namespace, including the message that announces it, before setting a
-                // property in it. Otherwise the property's message can reach the other clients
-                // first, and they reject it because the namespace doesn't exist there yet.
-                ds.createNamespace(DATA_TYPE, dataNameSpace).join();
-                ds.setProperty(
-                        DATA_TYPE,
-                        dataNameSpace,
-                        DataValueFactory.fromBoolean(NEEDS_INIT_KEY, true))
-                    .join();
-              } else {
-                if (!ds.hasProperty(DATA_TYPE, dataNameSpace, NEEDS_INIT_KEY).join()) {
-                  ds.setProperty(
-                          DATA_TYPE,
-                          dataNameSpace,
-                          DataValueFactory.fromBoolean(NEEDS_INIT_KEY, false))
-                      .join();
-                }
+                // Create the namespace before setting a property in it. The property's message must
+                // not reach the other clients before the namespace message, or they reject it. The
+                // steps are composed rather than joined so no common-pool thread blocks on itself.
+                return ds.createNamespace(DATA_TYPE, dataNameSpace)
+                    .thenCompose(
+                        ignored ->
+                            ds.setProperty(
+                                    DATA_TYPE,
+                                    dataNameSpace,
+                                    DataValueFactory.fromBoolean(NEEDS_INIT_KEY, true))
+                                .thenAccept(v -> {}));
               }
-              return null;
+              return ds.hasProperty(DATA_TYPE, dataNameSpace, NEEDS_INIT_KEY)
+                  .thenCompose(
+                      hasProperty ->
+                          hasProperty
+                              ? CompletableFuture.<Void>completedFuture(null)
+                              : ds.setProperty(
+                                      DATA_TYPE,
+                                      dataNameSpace,
+                                      DataValueFactory.fromBoolean(NEEDS_INIT_KEY, false))
+                                  .thenAccept(v -> {}));
             });
   }
 

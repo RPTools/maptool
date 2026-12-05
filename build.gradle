@@ -156,7 +156,7 @@ def javaArgs = [
 // Used by gradle assemble & run tasks
 application {
     mainClass = 'net.rptools.maptool.client.LaunchInstructions'
-    applicationDefaultJvmArgs = javaArgs + ["-DRUN_FROM_IDE=true", "-Dsentry.environment=Development"]
+    applicationDefaultJvmArgs = javaArgs + ["-DRUN_FROM_IDE=true", "-Dsentry.environment=Development", "-Dmaptool.modelThread.strict=true"]
     if (osdetector.os == 'osx') {
         applicationDefaultJvmArgs += [ '-Xdock:name=' + project.name + developerRelease ]
     }
@@ -570,6 +570,9 @@ task createWrapper(type: Wrapper) {
 }
 
 tasks.withType(Test).configureEach {
+    // Code that uses the campaign model off the model thread fails the test instead of
+    // only logging a warning. See ModelThread.checkModelThread().
+    systemProperty 'maptool.modelThread.strict', 'true'
     testLogging {
         events "failed", "skipped"
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
