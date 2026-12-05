@@ -177,7 +177,7 @@ public class TokenLocationFunctions extends AbstractFunction {
       tokens.add((String) tokenString);
     }
 
-    final var zone = FunctionUtil.getZoneRenderer(functionName, map).getZone();
+    final var zone = FunctionUtil.getZone(functionName, map);
 
     Zone toZone;
     Zone fromZone;
