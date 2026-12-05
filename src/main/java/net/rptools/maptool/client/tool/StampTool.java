@@ -111,6 +111,7 @@ public class StampTool extends DefaultTool implements ZoneOverlay {
 
   @Override
   protected void detachFrom(ZoneRenderer renderer) {
+    stopTokenDrag();
     MapTool.getFrame().removeControlPanel();
     super.detachFrom(renderer);
   }
@@ -427,8 +428,7 @@ public class StampTool extends DefaultTool implements ZoneOverlay {
 
         // DRAG TOKEN COMPLETE
         if (tokenDragOp != null) {
-          tokenDragOp.finish();
-          tokenDragOp = null;
+          stopTokenDrag();
         } else {
           // IF SELECTING MULTIPLE, SELECT SINGLE TOKEN
           if (!SwingUtil.isShiftDown(e)) {
@@ -471,6 +471,13 @@ public class StampTool extends DefaultTool implements ZoneOverlay {
         }
         return;
       }
+    }
+  }
+
+  private void stopTokenDrag() {
+    if (tokenDragOp != null) {
+      tokenDragOp.finish();
+      tokenDragOp = null;
     }
   }
 
@@ -649,9 +656,7 @@ public class StampTool extends DefaultTool implements ZoneOverlay {
             if (tokenDragOp == null) {
               return;
             }
-
-            tokenDragOp.finish();
-            tokenDragOp = null;
+            stopTokenDrag();
           }
         });
     actionMap.put(
@@ -662,9 +667,7 @@ public class StampTool extends DefaultTool implements ZoneOverlay {
             if (tokenDragOp == null) {
               return;
             }
-
-            tokenDragOp.finish();
-            tokenDragOp = null;
+            stopTokenDrag();
           }
         });
 
@@ -908,8 +911,7 @@ public class StampTool extends DefaultTool implements ZoneOverlay {
 
     tokenDragOp.moveByKey(dx, dy, micro);
     if (tokenDragOp.tokenBeingDragged.getLayer().oneStepKeyDrag()) {
-      tokenDragOp.finish();
-      tokenDragOp = null;
+      stopTokenDrag();
     }
   }
 

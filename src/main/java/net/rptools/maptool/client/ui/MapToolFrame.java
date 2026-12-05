@@ -66,8 +66,6 @@ import net.rptools.maptool.client.swing.SwingUtil;
 import net.rptools.maptool.client.swing.ZoomStatusBar;
 import net.rptools.maptool.client.swing.colorpicker.ColorPicker;
 import net.rptools.maptool.client.swing.preference.WindowPreferences;
-import net.rptools.maptool.client.tool.PointerTool;
-import net.rptools.maptool.client.tool.Tool;
 import net.rptools.maptool.client.tool.Toolbox;
 import net.rptools.maptool.client.ui.assetpanel.AssetDirectory;
 import net.rptools.maptool.client.ui.assetpanel.AssetPanel;
@@ -1672,14 +1670,6 @@ public class MapToolFrame extends DefaultDockableHolder implements WindowListene
     zoneMiniMapPanel.repaint();
   }
 
-  /** Stop the drag of the token, if any is being dragged. */
-  private void stopTokenDrag() {
-    Tool tool = MapTool.getFrame().getToolbox().getSelectedTool();
-    if (tool instanceof PointerTool pointer) {
-      pointer.stopTokenDrag();
-    }
-  }
-
   /**
    * Set the current ZoneRenderer
    *
@@ -1700,10 +1690,6 @@ public class MapToolFrame extends DefaultDockableHolder implements WindowListene
     }
     Zone oldZone = null;
     if (currentRenderer != null) {
-      // Check if the zone still exists. Fix #1568
-      if (MapTool.getFrame().getZoneRenderers().contains(currentRenderer)) {
-        stopTokenDrag(); // if a token is being dragged, stop the drag
-      }
       oldZone = currentRenderer.getZone();
       currentRenderer.flush();
       zoneRendererPanel.remove(currentRenderer);
