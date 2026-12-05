@@ -26,7 +26,7 @@ import net.rptools.maptool.model.*;
 import org.jspecify.annotations.NonNull;
 
 public class FootprintRenderer {
-  private static final double SHRINK = 0.95;
+  private static final double SHRINK = 0.94;
   private static final CellPoint ORIGIN = new CellPoint(0, 0);
   private static final Map<TokenFootprint, List<CellPoint>> FOOTPRINT_CELLS =
       new HashMap<>() {
@@ -55,17 +55,23 @@ public class FootprintRenderer {
     final double cy = footprintBounds.getCenterY();
     final Grid grid = viewModel.zone.getGrid();
     final Area fpArea = new Area();
-    final Shape cellShape = getGridCellShape(grid, token.getFootprint(grid), token);
-    final List<CellPoint> cells = getFootprintCells(token.getFootprint(grid), grid.getType());
-    // stack cells into area
-    cells.forEach(
-        cp -> {
-          Point2D pt = grid.getCellCenter(cp);
-          fpArea.add(
-              new Area(
-                  AffineTransform.getTranslateInstance(pt.getX(), pt.getY())
-                      .createTransformedShape(cellShape)));
-        });
+    if (grid.getType().isIsometric()
+        && token.getShape().equals(Token.TokenShape.TOP_DOWN)
+        && token.hasFacing()) {
+      fpArea.add(new Area(getGridCellShape(grid, token.getFootprint(grid), token)));
+    } else {
+      final Shape cellShape = getGridCellShape(grid, token.getFootprint(grid), token);
+      final List<CellPoint> cells = getFootprintCells(token.getFootprint(grid), grid.getType());
+      // stack cells into area
+      cells.forEach(
+          cp -> {
+            Point2D pt = grid.getCellCenter(cp);
+            fpArea.add(
+                new Area(
+                    AffineTransform.getTranslateInstance(pt.getX(), pt.getY())
+                        .createTransformedShape(cellShape)));
+          });
+    }
     // apply screen transform to area
     fpArea.transform(zoneScale.toScreenTransform());
     // align area to footprint
@@ -81,7 +87,7 @@ public class FootprintRenderer {
     Paint[] line = getLinePaint(grid);
     Paint fill = getFillPaint((Color) line[1], grid, footprintBounds);
 
-    if (grid.getType().isNone() || grid.getType().isIsometric()) {
+    if (grid.getType().isNone()) {
       g2d.setStroke(strokes[0]);
       g2d.setPaint(line[0]);
       g2d.draw(fpArea);
@@ -91,11 +97,9 @@ public class FootprintRenderer {
 
       g2d.setStroke(strokes[1]);
       g2d.setPaint(line[1]);
-      if (grid.getType().isNone()) {
-        // create centre highlight shape
-        final float diam = (float) (24 * zoneScale.getScale());
-        g2d.draw(new Ellipse2D.Double(cx - diam / 2, cy - diam / 2, diam, diam));
-      }
+      // create centre highlight shape
+      final float diam = (float) (24 * zoneScale.getScale());
+      g2d.draw(new Ellipse2D.Double(cx - diam / 2, cy - diam / 2, diam, diam));
     } else {
       if (token.getShape().equals(Token.TokenShape.TOP_DOWN) && token.hasFacing()) {
         g2d.rotate(
@@ -187,22 +191,49 @@ public class FootprintRenderer {
   }
 
   /** build a rectangle inscribed within an ellipse based on the grid */
-  private static @NonNull Path2D createIsoShape(Grid grid, TokenFootprint footprint, Token token) {
-    double rotation = Math.toRadians(token.getFacingInDegrees());
+  private static @NonNull Shape createIsoShape(Grid grid, TokenFootprint footprint, Token token) {
+    Set<CellPoint> cellPointSet =
+        footprint.getOccupiedCells(new CellPoint(0, 0), grid.getType().getOffsetTranslator());
+    final double rotation = Math.toRadians(token.getFacingInDegrees());
     double size = grid.getSize();
-    size *= footprint.getScale() == 1 ? SHRINK : footprint.getScale();
-    // corner point on ellipse
-    double x = size * Math.cos(rotation);
-    double y = size / 2 * Math.sin(rotation);
-    // adjacent corner, i.e. + 90
-    double x_ = size * Math.cos(rotation + Math.PI / 2);
-    double y_ = size / 2 * Math.sin(rotation + Math.PI / 2);
-    Path2D p = new Path2D.Double();
-    p.moveTo(x, y);
-    p.lineTo(x_, y_);
-    p.lineTo(-x, -y);
-    p.lineTo(-x_, -y_);
-    p.closePath();
-    return p;
+    double fpScale = footprint.getScale();
+    fpScale = fpScale == 1 ? SHRINK : fpScale;
+    if (cellPointSet.size() > 1) {
+      List<Point2D.Double> points = cellPointSet.stream().map(grid::getCellCenter).toList();
+      final Shape s =
+          AffineTransform.getScaleInstance(SHRINK, SHRINK)
+              .createTransformedShape(realignShape(grid.getCellShape()));
+      final Area a = new Area();
+      points.forEach(
+          pt ->
+              a.add(
+                  new Area(
+                      AffineTransform.getTranslateInstance(pt.getX(), pt.getY())
+                          .createTransformedShape(s))));
+
+      double width = a.getBounds2D().getWidth();
+      double height = a.getBounds2D().getHeight();
+      double scaleX = (width / 2 + width / 2 * Math.abs(Math.cos(rotation))) / width;
+      double scaleY = (height + height * Math.abs(Math.sin(rotation))) / height;
+      a.transform(AffineTransform.getScaleInstance(scaleX, scaleY));
+      return a;
+    } else {
+      Path2D p = new Path2D.Double();
+      size *= fpScale;
+      // corner point on ellipse
+      double x = size * Math.cos(rotation);
+      double y = size / 2 * Math.sin(rotation);
+      // adjacent corner, i.e. + 90
+      double x_ = size * Math.cos(rotation + Math.PI / 2);
+      double y_ = size / 2 * Math.sin(rotation + Math.PI / 2);
+
+      p.moveTo(x, y);
+      p.lineTo(x_, y_);
+      p.lineTo(-x, -y);
+      p.lineTo(-x_, -y_);
+      p.closePath();
+
+      return AffineTransform.getRotateInstance(-rotation).createTransformedShape(p);
+    }
   }
 }
