@@ -188,6 +188,7 @@ public class PointerTool extends DefaultTool {
 
   @Override
   protected void detachFrom(ZoneRenderer renderer) {
+    stopTokenDrag();
     super.detachFrom(renderer);
     MapTool.getFrame().removeControlPanel();
     htmlRenderer.detach(renderer);
@@ -226,7 +227,7 @@ public class PointerTool extends DefaultTool {
   }
 
   /** Complete the drag of the token, and expose FOW */
-  public void stopTokenDrag() {
+  private void stopTokenDrag() {
     if (tokenDragOp != null) {
       tokenDragOp.finish();
       tokenDragOp = null;
