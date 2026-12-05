@@ -137,6 +137,7 @@ public class FootprintRenderer {
       return new Paint[] {c1, c2};
     }
   }
+
   /** based on grid type and line colour, create appropriate fill */
   private static Paint getFillPaint(Color line, Grid grid, Rectangle2D bounds) {
     if (!grid.getType().isNone()) {
