@@ -341,7 +341,9 @@ public class ServerMessageHandler implements MessageHandler {
         () -> {
           if (msg.hasList()) {
             var list = InitiativeList.fromDto(msg.getList());
-            if (list.getZone() == null) return;
+            if (list.getZone() == null) {
+              return;
+            }
             Zone zone = server.getCampaign().getZone(list.getZone().getId());
             zone.setInitiativeList(list);
           }
