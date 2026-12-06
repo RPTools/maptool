@@ -14,47 +14,42 @@
  */
 package net.rptools.maptool.client.ui.zone.renderer;
 
-import com.google.common.eventbus.Subscribe;
-import java.awt.*;
-import java.awt.geom.Rectangle2D;
-import net.rptools.maptool.client.*;
+import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
+import net.rptools.maptool.client.AppStyle;
+import net.rptools.maptool.client.AppUtil;
+import net.rptools.maptool.client.MapTool;
+import net.rptools.maptool.client.ScreenPoint;
 import net.rptools.maptool.client.swing.ImageBorder;
 import net.rptools.maptool.client.tool.drawing.ExposeTool;
 import net.rptools.maptool.client.ui.theme.Borders;
 import net.rptools.maptool.client.ui.theme.RessourceManager;
 import net.rptools.maptool.client.ui.zone.ZoneView;
 import net.rptools.maptool.client.ui.zone.ZoneViewModel;
-import net.rptools.maptool.events.MapToolEventBus;
-import net.rptools.maptool.model.*;
-import net.rptools.maptool.model.zones.GridChanged;
+import net.rptools.maptool.model.Token;
 
 public class SelectionRenderer {
   private final RenderHelper renderHelper;
   private final ZoneViewModel viewModel;
   private final ZoneView zoneView;
-  private Grid grid;
-  private Shape gridShape;
-  private boolean alignToImage;
-  private boolean drawlocation;
 
   public SelectionRenderer(RenderHelper renderHelper, ZoneViewModel viewModel, ZoneView zoneView) {
     this.renderHelper = renderHelper.withTimerPrefix("SelectionRenderer");
     this.viewModel = viewModel;
-    this.grid = viewModel.zone.getGrid();
-    this.gridShape = grid.getCellShape();
     this.zoneView = zoneView;
-    this.alignToImage = AppPreferences.selectMarqueeAlignToImage.get();
-    this.drawlocation = AppPreferences.selectMarqueeAlignToImageShowLocation.get();
-    AppPreferences.selectMarqueeAlignToImage.onChange(b -> this.alignToImage = b);
-    AppPreferences.selectMarqueeAlignToImageShowLocation.onChange(b -> this.drawlocation = b);
-    MapToolEventBus.get().register(this);
   }
 
   public void drawSelectBorder(Graphics2D g, ZoneViewModel.TokenPosition position) {
     g = (Graphics2D) g.create();
 
     var token = position.token();
+
     var zoneScale = this.viewModel.getZoneScale();
+    var scale = this.viewModel.getZoneScale().getScale();
+
+    var footprint = position.footprintBounds();
+    ScreenPoint sp =
+        zoneScale.toScreenSpace(new Point2D.Double(footprint.getX(), footprint.getY()));
 
     final ImageBorder selectedBorder;
 
@@ -73,39 +68,16 @@ public class SelectionRenderer {
       selectedBorder = AppStyle.selectedBorder;
     }
 
-    Rectangle2D footprint = zoneScale.toScreenSpace(position.footprintBounds());
-    Rectangle2D selectionBounds;
-    if (alignToImage) {
-      selectionBounds = zoneScale.toScreenSpace(token.getImageBounds(viewModel.zone));
-    } else {
-      selectionBounds = footprint;
-    }
-
-    if (drawlocation && (token.getAnchorX() != 0 || token.getAnchorY() != 0)) {
-      FootprintRenderer.paint(g, viewModel, position);
-    }
-
+    g.translate(sp.x, sp.y);
     if (token.hasFacing() && token.getShape() == Token.TokenShape.TOP_DOWN) {
-      // Rotated -- facing defaults to down, or -90  degrees
+      // Rotated
+      // facing defaults to down, or -90  degrees
       g.rotate(
           Math.toRadians(token.getFacingInDegrees()),
-          footprint.getCenterX(),
-          footprint.getCenterY());
+          (footprint.getWidth() / 2. - token.getAnchorX()) * scale,
+          (footprint.getHeight() / 2. - token.getAnchorY()) * scale);
     }
-
     selectedBorder.paintAround(
-        g,
-        (int) selectionBounds.getMinX(),
-        (int) selectionBounds.getMinY(),
-        (int) selectionBounds.getWidth(),
-        (int) selectionBounds.getHeight());
-  }
-
-  @Subscribe
-  void onGridChanged(GridChanged gridChanged) {
-    if (gridChanged.zone() != null) {
-      this.grid = gridChanged.zone().getGrid();
-      this.gridShape = this.grid.getCellShape();
-    }
+        g, 0, 0, (int) (footprint.getWidth() * scale), (int) (footprint.getHeight() * scale));
   }
 }

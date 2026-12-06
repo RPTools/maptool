@@ -37,7 +37,10 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.imageio.ImageIO;
 import javax.swing.*;
-import net.rptools.lib.*;
+import net.rptools.lib.CodeTimer;
+import net.rptools.lib.CollectionUtil;
+import net.rptools.lib.MD5Key;
+import net.rptools.lib.StringUtil;
 import net.rptools.maptool.client.*;
 import net.rptools.maptool.client.events.RepaintZoneRequested;
 import net.rptools.maptool.client.functions.TokenMoveFunctions;
@@ -669,45 +672,48 @@ public class ZoneRenderer extends JComponent implements DropTargetListener {
           timer.setThreshold(1, TimeUnit.MICROSECONDS);
           timer.setReportingUnit(TimeUnit.MICROSECONDS);
 
-          timer.start("paintComponent");
-          Graphics2D g2d = (Graphics2D) g;
+          if (!viewModel.isUsingGdxRenderer()) {
+            timer.start("paintComponent");
+            Graphics2D g2d = (Graphics2D) g;
 
-          timer.start("paintComponent:allocateBuffer");
-          tempBufferPool.setWidth(getSize().width);
-          tempBufferPool.setHeight(getSize().height);
-          tempBufferPool.setConfiguration(g2d.getDeviceConfiguration());
-          timer.stop("paintComponent:allocateBuffer");
+            timer.start("paintComponent:allocateBuffer");
+            tempBufferPool.setWidth(getSize().width);
+            tempBufferPool.setHeight(getSize().height);
+            tempBufferPool.setConfiguration(g2d.getDeviceConfiguration());
+            timer.stop("paintComponent:allocateBuffer");
 
-          try (final var bufferHandle = tempBufferPool.acquire()) {
-            final var buffer = bufferHandle.get();
+            try (final var bufferHandle = tempBufferPool.acquire()) {
+              final var buffer = bufferHandle.get();
 
-            final var bufferG2d = buffer.createGraphics();
-            // Keep the clip to avoid rendering more than we have to.
-            bufferG2d.setClip(g2d.getClip());
+              final var bufferG2d = buffer.createGraphics();
+              // Keep the clip to avoid rendering more than we have to.
+              bufferG2d.setClip(g2d.getClip());
 
-            renderZone(bufferG2d, null);
+              renderZone(bufferG2d, null);
 
-            int noteVPos = 20;
-            bufferG2d.setFont(AppStyle.labelFont);
-            if (MapTool.getFrame().areFullScreenToolsShown()) {
-              noteVPos += 40;
+              int noteVPos = 20;
+              bufferG2d.setFont(AppStyle.labelFont);
+              if (MapTool.getFrame().areFullScreenToolsShown()) {
+                noteVPos += 40;
+              }
+              if (!AppPreferences.mapVisibilityWarning.get()
+                  && (!zone.isVisible() && getPlayerView().isGMView())) {
+                GraphicsUtil.drawBoxedString(
+                    bufferG2d, I18N.getText("zone.map_not_visible"), getSize().width / 2, noteVPos);
+                noteVPos += 20;
+              }
+              if (AppState.isShowAsPlayer()) {
+                GraphicsUtil.drawBoxedString(
+                    bufferG2d, I18N.getText("zone.player_view"), getSize().width / 2, noteVPos);
+              }
+
+              timer.start("paintComponent:renderBuffer");
+              bufferG2d.dispose();
+              g2d.drawImage(buffer, null, 0, 0);
+              timer.stop("paintComponent:renderBuffer");
             }
-            if (!AppPreferences.mapVisibilityWarning.get()
-                && (!zone.isVisible() && getPlayerView().isGMView())) {
-              GraphicsUtil.drawBoxedString(
-                  bufferG2d, I18N.getText("zone.map_not_visible"), getSize().width / 2, noteVPos);
-              noteVPos += 20;
-            }
-            if (AppState.isShowAsPlayer()) {
-              GraphicsUtil.drawBoxedString(
-                  bufferG2d, I18N.getText("zone.player_view"), getSize().width / 2, noteVPos);
-            }
-
-            timer.start("paintComponent:renderBuffer");
-            bufferG2d.dispose();
-            g2d.drawImage(buffer, null, 0, 0);
-            timer.stop("paintComponent:renderBuffer");
           }
+
           timer.stop("paintComponent");
         });
   }
@@ -1790,61 +1796,49 @@ public class ZoneRenderer extends JComponent implements DropTargetListener {
       timer.stop("token-list-7");
 
       timer.start("token-list-9");
-      if (!token.getSetStates().isEmpty()) {
-        // Set up the graphics so that the overlay can just be painted.
-        Rectangle2D tokenBounds = position.footprintBounds().getBounds2D();
-        if (AppPreferences.selectMarqueeAlignToImage.get()
-            || (token.hasFacing() && token.getShape().equals(Token.TokenShape.TOP_DOWN))) {
-          Rectangle2D transformed = position.transformedBounds().getBounds2D();
-          double dx = transformed.getCenterX() - tokenBounds.getCenterX();
-          double dy = transformed.getCenterY() - tokenBounds.getCenterY();
-          tokenBounds.setRect(
-              tokenBounds.getX() + dx,
-              tokenBounds.getY() + dy,
-              tokenBounds.getWidth(),
-              tokenBounds.getHeight());
-        }
-        tokenBounds = viewModel.getZoneScale().toScreenSpace(tokenBounds);
-        Graphics2D locG =
-            (Graphics2D)
-                tokenG.create(
-                    (int) tokenBounds.getX(),
-                    (int) tokenBounds.getY(),
-                    (int) tokenBounds.getWidth(),
-                    (int) tokenBounds.getHeight());
-        Rectangle bounds =
-            new Rectangle(0, 0, (int) tokenBounds.getWidth(), (int) tokenBounds.getHeight());
+      // Set up the graphics so that the overlay can just be painted.
+      Rectangle2D tokenBounds =
+          viewModel.getZoneScale().toScreenSpace(position.transformedBounds().getBounds2D());
+      Graphics2D locG =
+          (Graphics2D)
+              tokenG.create(
+                  (int) tokenBounds.getX(),
+                  (int) tokenBounds.getY(),
+                  (int) tokenBounds.getWidth(),
+                  (int) tokenBounds.getHeight());
+      Rectangle bounds =
+          new Rectangle(0, 0, (int) tokenBounds.getWidth(), (int) tokenBounds.getHeight());
 
-        // Check each of the set values
-        for (String state : MapTool.getCampaign().getTokenStatesMap().keySet()) {
-          Object stateValue = token.getState(state);
-          AbstractTokenOverlay overlay = MapTool.getCampaign().getTokenStatesMap().get(state);
-          if (stateValue instanceof AbstractTokenOverlay) {
-            overlay = (AbstractTokenOverlay) stateValue;
-          }
-          if (overlay == null
-              || overlay.isMouseover() && token != tokenUnderMouse
-              || !overlay.showPlayer(token, MapTool.getPlayer())) {
-            continue;
-          }
-          overlay.paintOverlay(locG, token, bounds, stateValue, this);
+      // Check each of the set values
+      for (String state : MapTool.getCampaign().getTokenStatesMap().keySet()) {
+        Object stateValue = token.getState(state);
+        AbstractTokenOverlay overlay = MapTool.getCampaign().getTokenStatesMap().get(state);
+        if (stateValue instanceof AbstractTokenOverlay) {
+          overlay = (AbstractTokenOverlay) stateValue;
         }
-        timer.stop("token-list-9");
-
-        timer.start("token-list-10");
-
-        for (String bar : MapTool.getCampaign().getTokenBarsMap().keySet()) {
-          Object barValue = token.getState(bar);
-          BarTokenOverlay overlay = MapTool.getCampaign().getTokenBarsMap().get(bar);
-          if (overlay == null
-              || overlay.isMouseover() && token != tokenUnderMouse
-              || !overlay.showPlayer(token, MapTool.getPlayer())) {
-            continue;
-          }
-          overlay.paintOverlay(locG, token, bounds, barValue, this);
+        if (overlay == null
+            || overlay.isMouseover() && token != tokenUnderMouse
+            || !overlay.showPlayer(token, MapTool.getPlayer())) {
+          continue;
         }
-        locG.dispose();
+        overlay.paintOverlay(locG, token, bounds, stateValue, this);
       }
+      timer.stop("token-list-9");
+
+      timer.start("token-list-10");
+
+      for (String bar : MapTool.getCampaign().getTokenBarsMap().keySet()) {
+        Object barValue = token.getState(bar);
+        BarTokenOverlay overlay = MapTool.getCampaign().getTokenBarsMap().get(bar);
+        if (overlay == null
+            || overlay.isMouseover() && token != tokenUnderMouse
+            || !overlay.showPlayer(token, MapTool.getPlayer())) {
+          continue;
+        }
+
+        overlay.paintOverlay(locG, token, bounds, barValue, this);
+      }
+      locG.dispose();
       timer.stop("token-list-10");
 
       timer.start("token-list-8");
