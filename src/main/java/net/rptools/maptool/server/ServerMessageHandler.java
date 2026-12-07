@@ -540,18 +540,14 @@ public class ServerMessageHandler implements MessageHandler {
     ModelThread.invokeLater(
         () -> {
           var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          var zone = server.getCampaign().getZone(zoneGUID);
-          server.getCampaign().removeZone(zoneGUID);
-
-          if (zone == null) {
-            return;
+          var zone = server.getCampaign().removeZone(zoneGUID);
+          if (zone != null) {
+            // Now we have fire off adding the tokens in the zone
+            new MapToolEventBus()
+                .getMainEventBus()
+                .post(new TokensRemoved(zone, zone.getAllTokens()));
+            new MapToolEventBus().getMainEventBus().post(new ZoneRemoved(zone));
           }
-
-          // Now we have fire off adding the tokens in the zone
-          new MapToolEventBus()
-              .getMainEventBus()
-              .post(new TokensRemoved(zone, zone.getAllTokens()));
-          new MapToolEventBus().getMainEventBus().post(new ZoneRemoved(zone));
         });
   }
 

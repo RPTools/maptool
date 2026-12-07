@@ -402,9 +402,10 @@ public class Campaign implements Serializable {
    * Remove a zone from zones.
    *
    * @param id the GUID of the zone.
+   * @return The zone that was removed, or {@code null} if none was.
    */
-  public void removeZone(GUID id) {
-    zones.remove(id);
+  public @Nullable Zone removeZone(GUID id) {
+    return zones.remove(id);
   }
 
   public boolean containsAsset(Asset asset) {
