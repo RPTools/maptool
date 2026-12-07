@@ -286,9 +286,9 @@ public class ServerMessageHandler implements MessageHandler {
   private void handle(UpdateExposedAreaMetaMsg msg) {
     ModelThread.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
 
-          Zone zone = server.getCampaign().getZone(zoneGuid);
+          Zone zone = server.getCampaign().getZone(zoneGUID);
           if (zone == null) {
             return;
           }
@@ -324,13 +324,13 @@ public class ServerMessageHandler implements MessageHandler {
   private void handle(UpdateTokenInitiativeMsg msg) {
     ModelThread.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           var tokenId = GUID.valueOf(msg.getTokenGuid());
           var index = msg.getIndex();
           var isHolding = msg.getIsHolding();
           var state = msg.hasState() ? msg.getState().getValue() : null;
 
-          Zone zone = server.getCampaign().getZone(zoneGuid);
+          Zone zone = server.getCampaign().getZone(zoneGUID);
           if (zone == null) {
             return;
           }
@@ -402,10 +402,10 @@ public class ServerMessageHandler implements MessageHandler {
     // for 1.4.
     ModelThread.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           var drawableGuid = GUID.valueOf(msg.getDrawableGuid());
 
-          Zone zone = server.getCampaign().getZone(zoneGuid);
+          Zone zone = server.getCampaign().getZone(zoneGUID);
           if (zone == null) {
             return;
           }
@@ -417,10 +417,10 @@ public class ServerMessageHandler implements MessageHandler {
   private void handle(SetZoneVisibilityMsg msg) {
     ModelThread.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           var isVisible = msg.getIsVisible();
 
-          var zone = server.getCampaign().getZone(zoneGuid);
+          var zone = server.getCampaign().getZone(zoneGUID);
           if (zone != null) {
             zone.setVisible(isVisible);
           }
@@ -453,11 +453,11 @@ public class ServerMessageHandler implements MessageHandler {
   private void handle(UpdateDrawingMsg msg) {
     ModelThread.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           var drawing = DrawnElement.fromDto(msg.getDrawing());
           var pen = Pen.fromDto(msg.getPen());
 
-          Zone zone = server.getCampaign().getZone(zoneGuid);
+          Zone zone = server.getCampaign().getZone(zoneGUID);
           if (zone == null) {
             return;
           }
@@ -469,10 +469,10 @@ public class ServerMessageHandler implements MessageHandler {
   private void handle(SetZoneHasFowMsg msg) {
     ModelThread.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           var hasFow = msg.getHasFow();
 
-          Zone zone = server.getCampaign().getZone(zoneGuid);
+          Zone zone = server.getCampaign().getZone(zoneGUID);
           if (zone == null) {
             return;
           }
@@ -484,13 +484,13 @@ public class ServerMessageHandler implements MessageHandler {
   private void handle(SetZoneGridSizeMsg msg) {
     ModelThread.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           var size = msg.getSize();
           var xOffset = msg.getXOffset();
           var yOffset = msg.getYOffset();
           var color = msg.getColor();
 
-          Zone zone = server.getCampaign().getZone(zoneGuid);
+          Zone zone = server.getCampaign().getZone(zoneGUID);
           if (zone == null) {
             return;
           }
@@ -505,10 +505,10 @@ public class ServerMessageHandler implements MessageHandler {
   private void handle(SetVisionTypeMsg msg) {
     ModelThread.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           var visionType = VisionType.valueOf(msg.getVision().name());
 
-          Zone zone = server.getCampaign().getZone(zoneGuid);
+          Zone zone = server.getCampaign().getZone(zoneGUID);
           if (zone == null) {
             return;
           }
@@ -520,12 +520,12 @@ public class ServerMessageHandler implements MessageHandler {
   private void handle(SetFowMsg msg) {
     ModelThread.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           var area = Mapper.map(msg.getArea());
           var selectedTokens =
               msg.getSelectedTokensList().stream().map(GUID::valueOf).collect(Collectors.toSet());
 
-          Zone zone = server.getCampaign().getZone(zoneGuid);
+          Zone zone = server.getCampaign().getZone(zoneGUID);
           if (zone == null) {
             return;
           }
@@ -562,11 +562,11 @@ public class ServerMessageHandler implements MessageHandler {
   private void handle(SendTokensToBackMsg msg) {
     ModelThread.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           var tokens =
               msg.getTokenGuidsList().stream().map(GUID::valueOf).collect(Collectors.toSet());
 
-          Zone zone = server.getCampaign().getZone(zoneGuid);
+          Zone zone = server.getCampaign().getZone(zoneGUID);
           if (zone == null) {
             return;
           }
@@ -590,7 +590,7 @@ public class ServerMessageHandler implements MessageHandler {
           // Broadcast
           for (Token token : tokenList) {
             var putTokenMsg =
-                PutTokenMsg.newBuilder().setZoneGuid(zoneGuid.toString()).setToken(token.toDto());
+                PutTokenMsg.newBuilder().setZoneGuid(zoneGUID.toString()).setToken(token.toDto());
             sendToAllClients(Message.newBuilder().setPutTokenMsg(putTokenMsg).build());
           }
           zone.sortZOrder(); // update new ZOrder on server zone
@@ -677,9 +677,9 @@ public class ServerMessageHandler implements MessageHandler {
   private void handle(PutLabelMsg msg) {
     ModelThread.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
 
-          Zone zone = server.getCampaign().getZone(zoneGuid);
+          Zone zone = server.getCampaign().getZone(zoneGUID);
           if (zone == null) {
             return;
           }
@@ -713,9 +713,9 @@ public class ServerMessageHandler implements MessageHandler {
   }
 
   private void handle(String id, GetZoneMsg msg) {
-    var zoneGuid = GUID.valueOf(msg.getZoneGuid());
+    var zoneGUID = GUID.valueOf(msg.getZoneGuid());
 
-    var zone = server.getCampaign().getZone(zoneGuid);
+    var zone = server.getCampaign().getZone(zoneGUID);
     if (zone == null) {
       return;
     }
@@ -775,11 +775,11 @@ public class ServerMessageHandler implements MessageHandler {
   private void handle(DrawMsg drawMsg) {
     ModelThread.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(drawMsg.getZoneGuid());
+          var zoneGUID = GUID.valueOf(drawMsg.getZoneGuid());
           var pen = Pen.fromDto(drawMsg.getPen());
           var drawable = Drawable.fromDto(drawMsg.getDrawable());
 
-          Zone zone = server.getCampaign().getZone(zoneGuid);
+          Zone zone = server.getCampaign().getZone(zoneGUID);
           if (zone == null) {
             return;
           }
@@ -834,13 +834,13 @@ public class ServerMessageHandler implements MessageHandler {
   private void handle(BringTokensToFrontMsg bringTokensToFrontMsg) {
     ModelThread.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(bringTokensToFrontMsg.getZoneGuid());
+          var zoneGUID = GUID.valueOf(bringTokensToFrontMsg.getZoneGuid());
           var tokenSet =
               bringTokensToFrontMsg.getTokenGuidsList().stream()
                   .map(GUID::valueOf)
                   .collect(Collectors.toSet());
 
-          Zone zone = server.getCampaign().getZone(zoneGuid);
+          Zone zone = server.getCampaign().getZone(zoneGUID);
           if (zone == null) {
             return;
           }
@@ -864,7 +864,7 @@ public class ServerMessageHandler implements MessageHandler {
           // Broadcast
           for (Token token : tokenList) {
             var putTokenMsg =
-                PutTokenMsg.newBuilder().setZoneGuid(zoneGuid.toString()).setToken(token.toDto());
+                PutTokenMsg.newBuilder().setZoneGuid(zoneGUID.toString()).setToken(token.toDto());
             sendToAllClients(Message.newBuilder().setPutTokenMsg(putTokenMsg).build());
           }
           zone.sortZOrder(); // update new ZOrder on server zone
@@ -1036,13 +1036,13 @@ public class ServerMessageHandler implements MessageHandler {
   private void handle(SetBoardMsg msg) {
     ModelThread.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           var assetId = new MD5Key(msg.getAssetId());
           var position = Mapper.map(msg.getPoint());
           var scaleX = msg.getScaleX();
           var scaleY = msg.getScaleY();
 
-          var zone = server.getCampaign().getZone(zoneGuid);
+          var zone = server.getCampaign().getZone(zoneGUID);
           if (zone == null) {
             return;
           }
