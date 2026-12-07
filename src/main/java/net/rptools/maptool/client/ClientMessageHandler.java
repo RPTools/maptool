@@ -926,12 +926,17 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          ZoneRenderer renderer = MapTool.getFrame().getZoneRenderer(zoneGUID);
 
-          if (renderer != null
-              && renderer != MapTool.getFrame().getCurrentZoneRenderer()
-              && (renderer.getZone().isVisible() || client.getPlayer().isGM())) {
-            MapTool.getFrame().setCurrentZoneRenderer(renderer);
+          var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+          if (!client.getPlayer().isGM() && !zone.isVisible()) {
+            return;
+          }
+
+          if (zone != client.getCurrentZone()) {
+            client.setCurrentZone(zone);
           }
         });
   }
