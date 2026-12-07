@@ -713,15 +713,18 @@ public class ServerMessageHandler implements MessageHandler {
   }
 
   private void handle(String id, GetZoneMsg msg) {
-    var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+    ModelThread.invokeLater(
+        () -> {
+          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
 
-    var zone = server.getCampaign().getZone(zoneGUID);
-    if (zone == null) {
-      return;
-    }
+          var zone = server.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
 
-    var putZoneMsg = PutZoneMsg.newBuilder().setZone(zone.toDto());
-    server.sendMessage(id, Message.newBuilder().setPutZoneMsg(putZoneMsg).build());
+          var putZoneMsg = PutZoneMsg.newBuilder().setZone(zone.toDto());
+          server.sendMessage(id, Message.newBuilder().setPutZoneMsg(putZoneMsg).build());
+        });
   }
 
   private void handle(String id, GetAssetMsg msg) {
@@ -819,16 +822,19 @@ public class ServerMessageHandler implements MessageHandler {
   }
 
   private void handle(ChangeZoneDisplayNameMsg changeZoneDisplayNameMsg, Message msg) {
-    var zoneGUID = GUID.valueOf(changeZoneDisplayNameMsg.getZoneGuid());
-    var name = changeZoneDisplayNameMsg.getName();
+    ModelThread.invokeLater(
+        () -> {
+          var zoneGUID = GUID.valueOf(changeZoneDisplayNameMsg.getZoneGuid());
+          var name = changeZoneDisplayNameMsg.getName();
 
-    Zone zone = server.getCampaign().getZone(zoneGUID);
-    if (zone == null) {
-      return;
-    }
+          Zone zone = server.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
 
-    zone.setPlayerAlias(name);
-    sendToAllClients(msg);
+          zone.setPlayerAlias(name);
+          sendToAllClients(msg);
+        });
   }
 
   private void handle(BringTokensToFrontMsg bringTokensToFrontMsg) {
