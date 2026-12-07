@@ -129,7 +129,6 @@ public class ClientMessageHandler implements MessageHandler {
         case PUT_LABEL_MSG -> handle(msg.getPutLabelMsg());
         case PUT_ZONE_MSG -> handle(msg.getPutZoneMsg());
         case REMOVE_LABEL_MSG -> handle(msg.getRemoveLabelMsg());
-        case REMOVE_TOKEN_MSG -> handle(msg.getRemoveTokenMsg());
         case REMOVE_TOKENS_MSG -> handle(msg.getRemoveTokensMsg());
         case REMOVE_ZONE_MSG -> handle(msg.getRemoveZoneMsg());
         case RENAME_ZONE_MSG -> handle(msg.getRenameZoneMsg());
@@ -724,19 +723,6 @@ public class ClientMessageHandler implements MessageHandler {
               msg.getTokenGuidList().stream().map(GUID::valueOf).collect(Collectors.toList());
           if (zone != null) {
             zone.removeTokens(tokenGUIDs);
-          }
-          MapTool.getFrame().refresh();
-        });
-  }
-
-  private void handle(RemoveTokenMsg msg) {
-    EventQueue.invokeLater(
-        () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          var zone = client.getCampaign().getZone(zoneGUID);
-          var tokenGUID = GUID.valueOf(msg.getTokenGuid());
-          if (zone != null) {
-            zone.removeToken(tokenGUID);
           }
           MapTool.getFrame().refresh();
         });

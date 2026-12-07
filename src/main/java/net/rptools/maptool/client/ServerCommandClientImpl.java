@@ -218,13 +218,7 @@ public class ServerCommandClientImpl implements ServerCommand {
 
   @Override
   public void removeToken(GUID zoneGUID, GUID tokenGUID) {
-    // delete local token immediately
-    client.getCampaign().getZone(zoneGUID).removeToken(tokenGUID);
-    var msg =
-        RemoveTokenMsg.newBuilder()
-            .setZoneGuid(zoneGUID.toString())
-            .setTokenGuid(tokenGUID.toString());
-    makeServerCall(Message.newBuilder().setRemoveTokenMsg(msg).build());
+    removeTokens(zoneGUID, List.of(tokenGUID));
   }
 
   @Override

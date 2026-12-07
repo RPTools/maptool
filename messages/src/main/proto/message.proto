@@ -45,7 +45,6 @@ message Message {
     PutZoneMsg put_zone_msg = 28;
     RemoveAssetMsg remove_asset_msg = 29;
     RemoveLabelMsg remove_label_msg = 30;
-    RemoveTokenMsg remove_token_msg = 31;
     RemoveTokensMsg remove_tokens_msg = 32;
     RemoveZoneMsg remove_zone_msg = 34;
     RenameZoneMsg rename_zone_msg = 35;

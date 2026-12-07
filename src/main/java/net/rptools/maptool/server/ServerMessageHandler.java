@@ -167,10 +167,6 @@ public class ServerMessageHandler implements MessageHandler {
           handle(msg.getRemoveLabelMsg());
           sendToAllClients(msg);
         }
-        case REMOVE_TOKEN_MSG -> {
-          handle(msg.getRemoveTokenMsg());
-          sendToClients(id, msg);
-        }
         case REMOVE_TOKENS_MSG -> {
           handle(msg.getRemoveTokensMsg());
           sendToClients(id, msg);
@@ -568,18 +564,6 @@ public class ServerMessageHandler implements MessageHandler {
           Zone zone = server.getCampaign().getZone(zoneGUID);
           if (zone != null) {
             zone.removeTokens(tokenGUIDs); // remove server tokens
-          }
-        });
-  }
-
-  private void handle(RemoveTokenMsg msg) {
-    ModelThread.invokeLater(
-        () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          var tokenGUID = GUID.valueOf(msg.getTokenGuid());
-          var zone = server.getCampaign().getZone(zoneGUID);
-          if (zone != null) {
-            zone.removeToken(tokenGUID); // remove server tokens
           }
         });
   }
