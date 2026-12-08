@@ -458,6 +458,7 @@ dependencies {
 
     implementation(libs.servicediscovery)
     implementation(libs.upnplib)
+    implementation(libs.zstd)
     implementation(libs.okhttp)
 
     implementation(libs.bundles.imageio)
