@@ -59,6 +59,17 @@ class JsonObjectFunctionsTest {
   }
 
   @Test
+  void fromStrPropIgnoresBlankEntries() {
+    assertEquals(jsonEmpty, jsonObjectFunctions.fromStrProp("", ";"));
+    assertEquals(jsonEmpty, jsonObjectFunctions.fromStrProp("   ", ";"));
+
+    JsonObject expected = new JsonObject();
+    expected.addProperty("Key", "Value");
+    assertEquals(expected, jsonObjectFunctions.fromStrProp("Key=Value;  ", ";"));
+    assertEquals(expected, jsonObjectFunctions.fromStrProp("Key=Value;", ";"));
+  }
+
+  @Test
   void fromStrProp() {
     JsonObject jsonObject = jsonObjectFunctions.fromStrProp("A=1,b=7,t=3,f=hello", ",");
     assertEquals(4, jsonObject.keySet().size(), "JsonObject has 4 keys");

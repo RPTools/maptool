@@ -53,6 +53,10 @@ public class JsonObjectFunctions {
     JsonObject jsonObject = new JsonObject();
 
     for (String s : propsArray) {
+      if (s.isBlank()) {
+        // Ignore empty entries, e.g. from an empty string or trailing delimiters/spaces.
+        continue;
+      }
       String[] vals = s.split("=", 2);
       vals[0] = vals[0].trim();
       if (vals.length > 1) {
