@@ -77,7 +77,7 @@ public class HTMLPanelRenderer extends JTextPane {
                     headingFontAttributes.get(TextAttribute.SIZE), FALLBACK_HEADING_SIZE);
     final String bodyFontColour = "#111";
     final float bodyFontSize =
-        UIScale.computeFontScaleFactor(headingFont)
+        UIScale.computeFontScaleFactor(bodyFont)
             * (float)
                 Objects.requireNonNullElse(
                     bodyFontAttributes.get(TextAttribute.SIZE), FALLBACK_HEADING_SIZE);
