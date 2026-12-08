@@ -15,7 +15,6 @@
 package net.rptools.maptool.client.functions;
 
 import java.util.List;
-import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
 import net.rptools.maptool.model.GUID;
 import net.rptools.maptool.model.Zone;
 import net.rptools.maptool.model.Zone.Layer;
@@ -63,9 +62,7 @@ public class DrawingSetterFunctions extends DrawingFunctions {
       // layer, [drawingRef [, mapRef]]
       FunctionUtil.checkNumberParam(FUNC_SET_DRAWABLE_LAYER, parameters, 1, 3);
       Layer layer = getLayer(parameters.getFirst().toString());
-      ZoneRenderer renderer =
-          FunctionUtil.getZoneRendererFromParam(FUNC_SET_DRAWABLE_LAYER, parameters, 2);
-      Zone zone = renderer.getZone();
+      Zone zone = FunctionUtil.getZoneFromParam(FUNC_SET_DRAWABLE_LAYER, parameters, 2);
       DrawnElement de =
           parameters.size() < 2
               ? getSingleSelectedDrawnElement(FUNC_SET_DRAWABLE_LAYER, zone)
@@ -76,9 +73,7 @@ public class DrawingSetterFunctions extends DrawingFunctions {
       // name, [drawingRef [, mapRef]]
       FunctionUtil.checkNumberParam(FUNC_SET_DRAWABLE_NAME, parameters, 1, 3);
       String name = parameters.getFirst().toString();
-      ZoneRenderer renderer =
-          FunctionUtil.getZoneRendererFromParam(FUNC_SET_DRAWABLE_NAME, parameters, 2);
-      Zone zone = renderer.getZone();
+      Zone zone = FunctionUtil.getZoneFromParam(FUNC_SET_DRAWABLE_NAME, parameters, 2);
       DrawnElement de =
           parameters.size() < 2
               ? getSingleSelectedDrawnElement(FUNC_SET_DRAWABLE_NAME, zone)
@@ -90,7 +85,7 @@ public class DrawingSetterFunctions extends DrawingFunctions {
       FunctionUtil.checkNumberParam(functionName, parameters, 3, 3);
       String mapName = parameters.get(0).toString();
       String id = parameters.get(1).toString();
-      Zone map = FunctionUtil.getZoneRenderer(functionName, mapName).getZone();
+      Zone map = FunctionUtil.getZone(functionName, mapName);
       GUID guid = getGUID(functionName, id);
       if ("setDrawingLayer".equalsIgnoreCase(functionName)) {
         Layer layer = getLayer(parameters.get(2).toString());

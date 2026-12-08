@@ -278,7 +278,7 @@ public class PointerTool extends DefaultTool {
           return;
         }
         tokenUnderMouse = token;
-        MapTool.getFrame().showTokenPropertiesDialog(tokenUnderMouse, renderer);
+        MapTool.getFrame().showTokenPropertiesDialog(tokenUnderMouse, getZone());
       }
       if (SwingUtilities.isRightMouseButton(event)) {
         Token token = getTokenAt(event.getX(), event.getY());
@@ -442,7 +442,7 @@ public class PointerTool extends DefaultTool {
           if (!AppUtil.playerOwns(token)) {
             return;
           }
-          MapTool.getFrame().showTokenPropertiesDialog(token, renderer);
+          MapTool.getFrame().showTokenPropertiesDialog(token, getZone());
         }
       }
       return;

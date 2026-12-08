@@ -76,38 +76,43 @@ public class FogOfWarFunctions extends AbstractFunction {
               parameters.size()));
     }
 
-    final var zoneRenderer = FunctionUtil.getZoneRendererFromParam(functionName, parameters, 0);
+    final var zone = FunctionUtil.getZoneFromParam(functionName, parameters, 0);
+    final var zoneRenderer = MapTool.getFrame().getZoneRenderer(zone.getId());
 
     /*
      * String empty = exposePCOnlyArea(optional String mapName)
      */
     if (functionName.equalsIgnoreCase("exposePCOnlyArea")) {
-      FogUtil.exposePCArea(zoneRenderer);
+      if (zoneRenderer != null) {
+        FogUtil.exposePCArea(zoneRenderer);
+      }
       return "<!---->";
     }
     /*
      * String empty = exposeAllOwnedArea(optional String mapName)
      */
     if (functionName.equalsIgnoreCase("exposeAllOwnedArea")) {
-      FogUtil.exposeAllOwnedArea(zoneRenderer);
+      if (zoneRenderer != null) {
+        FogUtil.exposeAllOwnedArea(zoneRenderer);
+      }
       return "<!---->";
     }
     /*
      * String empty = exposeFOW(optional String mapName, optional String tokens, optional String delim)
      */
     if (functionName.equalsIgnoreCase("exposeFOW")) {
+      if (zoneRenderer != null) {
+        Set<GUID> tokenSet;
+        if (parameters.size() <= 1) {
+          tokenSet = getTokenSelectedSet(zoneRenderer);
+        } else {
+          String paramStr = parameters.get(1).toString();
+          String delim = parameters.size() >= 3 ? parameters.get(2).toString() : ",";
 
-      Set<GUID> tokenSet;
-
-      if (parameters.size() <= 1) {
-        tokenSet = getTokenSelectedSet(zoneRenderer);
-      } else {
-        String paramStr = parameters.get(1).toString();
-        String delim = parameters.size() >= 3 ? parameters.get(2).toString() : ",";
-
-        tokenSet = getTokenSetFromList(zoneRenderer.getZone(), paramStr, delim);
+          tokenSet = getTokenSetFromList(zoneRenderer.getZone(), paramStr, delim);
+        }
+        FogUtil.exposeVisibleArea(zoneRenderer, tokenSet, true);
       }
-      FogUtil.exposeVisibleArea(zoneRenderer, tokenSet, true);
       return "<!---->";
     }
 
@@ -115,7 +120,9 @@ public class FogOfWarFunctions extends AbstractFunction {
      * String empty = restoreFOW(optional String mapName)
      */
     if (functionName.equalsIgnoreCase("restoreFOW")) {
-      FogUtil.restoreFoW(zoneRenderer);
+      if (zoneRenderer != null) {
+        FogUtil.restoreFoW(zoneRenderer);
+      }
       return "<!---->";
     }
     /*

@@ -45,7 +45,6 @@ message Message {
     PutZoneMsg put_zone_msg = 28;
     RemoveAssetMsg remove_asset_msg = 29;
     RemoveLabelMsg remove_label_msg = 30;
-    RemoveTokenMsg remove_token_msg = 31;
     RemoveTokensMsg remove_tokens_msg = 32;
     RemoveZoneMsg remove_zone_msg = 34;
     RenameZoneMsg rename_zone_msg = 35;
@@ -56,7 +55,6 @@ message Message {
     SetCampaignNameMsg set_campaign_name_msg = 40;
     SetFowMsg set_fow_msg = 41;
     SetLiveTypingLabelMsg set_live_typing_label_msg = 42;
-    SetTokenLocationMsg set_token_location_msg = 43;
     SetServerPolicyMsg set_server_policy_msg = 44;
     SetVisionTypeMsg set_vision_type_msg = 45;
     SetZoneGridSizeMsg set_zone_grid_size_msg = 46;

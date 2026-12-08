@@ -347,8 +347,7 @@ public class Campaign implements Serializable {
   }
 
   /**
-   * Returns an <code>ArrayList</code> of all available <code>Zone</code>s from the <code>zones
-   * </code> <code>LinkedHashMap</code>.
+   * Returns a list of all available {@link Zone Zones}.
    *
    * @return a list of zones
    */
@@ -359,13 +358,30 @@ public class Campaign implements Serializable {
   }
 
   /**
-   * Return the <code>Zone</code> with the given GUID.
+   * Return the {@link Zone} with the given GUID.
    *
    * @param id the id to look for
    * @return the Zone for the id, or {@code null} if there is no such zone.
    */
   public @Nullable Zone getZone(GUID id) {
     return zones.get(id);
+  }
+
+  /**
+   * Return the {@link Zone} with the given name.
+   *
+   * <p>Names are matched in a case-sensitive manner.
+   *
+   * @param name The name of the zone to search for.
+   * @return The zone with a name equal to {@code name}, or {@code null} if there is no such zone.
+   */
+  public @Nullable Zone getZoneByName(String name) {
+    for (var zone : getZones()) {
+      if (name.equals(zone.getName())) {
+        return zone;
+      }
+    }
+    return null;
   }
 
   /**
@@ -386,9 +402,10 @@ public class Campaign implements Serializable {
    * Remove a zone from zones.
    *
    * @param id the GUID of the zone.
+   * @return The zone that was removed, or {@code null} if none was.
    */
-  public void removeZone(GUID id) {
-    zones.remove(id);
+  public @Nullable Zone removeZone(GUID id) {
+    return zones.remove(id);
   }
 
   public boolean containsAsset(Asset asset) {
