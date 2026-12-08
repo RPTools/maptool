@@ -319,7 +319,6 @@ message UpdateGmMacrosMsg {
 
 message UpdateInitiativeMsg {
   InitiativeListDto list = 1;
-  google.protobuf.BoolValue owner_permission = 2;
 }
 
 message UpdateTokenInitiativeMsg {

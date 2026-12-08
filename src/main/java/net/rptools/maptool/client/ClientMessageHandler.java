@@ -275,10 +275,6 @@ public class ClientMessageHandler implements MessageHandler {
 
             zone.setInitiativeList(list);
           }
-          if (msg.hasOwnerPermission()) {
-            var ownerPermission = msg.getOwnerPermission();
-            MapTool.getFrame().getInitiativePanel().setOwnerPermissions(ownerPermission.getValue());
-          }
         });
   }
 

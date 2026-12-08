@@ -17,7 +17,6 @@ package net.rptools.maptool.server;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.google.protobuf.BoolValue;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.rptools.maptool.model.Campaign;
@@ -28,7 +27,6 @@ import net.rptools.maptool.model.player.PlayerDatabaseFactory;
 import net.rptools.maptool.server.proto.ExposePcAreaMsg;
 import net.rptools.maptool.server.proto.Message;
 import net.rptools.maptool.server.proto.SetServerPolicyMsg;
-import net.rptools.maptool.server.proto.UpdateInitiativeMsg;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
@@ -79,7 +77,7 @@ public class ServerMessageHandlerWithoutWindowTest {
   }
 
   @Test
-  void policyOwnerPermissionAndPcAreaMessagesNeedNoWindow() throws Exception {
+  void policyAndPcAreaMessagesNeedNoWindow() throws Exception {
     ModelThread.useDedicatedThread();
     var server =
         new MapToolServer(
@@ -97,11 +95,6 @@ public class ServerMessageHandlerWithoutWindowTest {
         handler,
         Message.newBuilder()
             .setSetServerPolicyMsg(SetServerPolicyMsg.newBuilder().setPolicy(policy.toDto())));
-    send(
-        handler,
-        Message.newBuilder()
-            .setUpdateInitiativeMsg(
-                UpdateInitiativeMsg.newBuilder().setOwnerPermission(BoolValue.of(true))));
     send(
         handler,
         Message.newBuilder()

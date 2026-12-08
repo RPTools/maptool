@@ -154,7 +154,7 @@ public interface ServerCommand {
 
   void updateCampaign(CampaignProperties properties);
 
-  void updateInitiative(InitiativeList list, Boolean ownerPermission);
+  void updateInitiative(InitiativeList list);
 
   void updateTokenInitiative(GUID zone, GUID token, Boolean hold, String state, Integer index);
 

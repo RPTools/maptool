@@ -14,7 +14,6 @@
  */
 package net.rptools.maptool.client;
 
-import com.google.protobuf.BoolValue;
 import com.google.protobuf.Empty;
 import com.google.protobuf.StringValue;
 import java.awt.Color;
@@ -501,10 +500,9 @@ public class ServerCommandClientImpl implements ServerCommand {
     makeServerCall(Message.newBuilder().setSetServerPolicyMsg(msg).build());
   }
 
-  public void updateInitiative(InitiativeList list, Boolean ownerPermission) {
+  public void updateInitiative(InitiativeList list) {
     var msg = UpdateInitiativeMsg.newBuilder();
     if (list != null) msg.setList(list.toDto());
-    if (ownerPermission != null) msg.setOwnerPermission(BoolValue.of(ownerPermission));
     makeServerCall(Message.newBuilder().setUpdateInitiativeMsg(msg).build());
   }
 
