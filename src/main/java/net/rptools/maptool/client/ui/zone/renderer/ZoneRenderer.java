@@ -1797,8 +1797,19 @@ public class ZoneRenderer extends JComponent implements DropTargetListener {
 
       timer.start("token-list-9");
       // Set up the graphics so that the overlay can just be painted.
-      Rectangle2D tokenBounds =
-          viewModel.getZoneScale().toScreenSpace(position.transformedBounds().getBounds2D());
+      Rectangle2D tokenBounds = position.footprintBounds().getBounds2D();
+      if (AppPreferences.selectMarqueeAlignToImage.get()
+          || (token.hasFacing() && token.getShape().equals(Token.TokenShape.TOP_DOWN))) {
+        Rectangle2D transformed = position.transformedBounds().getBounds2D();
+        double dx = transformed.getCenterX() - tokenBounds.getCenterX();
+        double dy = transformed.getCenterY() - tokenBounds.getCenterY();
+        tokenBounds.setRect(
+            tokenBounds.getX() + dx,
+            tokenBounds.getY() + dy,
+            tokenBounds.getWidth(),
+            tokenBounds.getHeight());
+      }
+      tokenBounds = viewModel.getZoneScale().toScreenSpace(tokenBounds);
       Graphics2D locG =
           (Graphics2D)
               tokenG.create(

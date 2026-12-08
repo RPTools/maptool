@@ -15,11 +15,11 @@
 package net.rptools.maptool.client.ui.zone.renderer;
 
 import java.awt.Graphics2D;
-import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import net.rptools.maptool.client.AppPreferences;
 import net.rptools.maptool.client.AppStyle;
 import net.rptools.maptool.client.AppUtil;
 import net.rptools.maptool.client.MapTool;
-import net.rptools.maptool.client.ScreenPoint;
 import net.rptools.maptool.client.swing.ImageBorder;
 import net.rptools.maptool.client.tool.drawing.ExposeTool;
 import net.rptools.maptool.client.ui.theme.Borders;
@@ -43,13 +43,7 @@ public class SelectionRenderer {
     g = (Graphics2D) g.create();
 
     var token = position.token();
-
     var zoneScale = this.viewModel.getZoneScale();
-    var scale = this.viewModel.getZoneScale().getScale();
-
-    var footprint = position.footprintBounds();
-    ScreenPoint sp =
-        zoneScale.toScreenSpace(new Point2D.Double(footprint.getX(), footprint.getY()));
 
     final ImageBorder selectedBorder;
 
@@ -68,16 +62,32 @@ public class SelectionRenderer {
       selectedBorder = AppStyle.selectedBorder;
     }
 
-    g.translate(sp.x, sp.y);
+    Rectangle2D footprint = zoneScale.toScreenSpace(position.footprintBounds());
+    Rectangle2D selectionBounds;
+    if (AppPreferences.selectMarqueeAlignToImage.get()) {
+      selectionBounds = zoneScale.toScreenSpace(token.getImageBounds(viewModel.zone));
+    } else {
+      selectionBounds = footprint;
+    }
+
+    if (AppPreferences.selectMarqueeAlignToImageShowLocation.get()
+        && (token.getAnchorX() != 0 || token.getAnchorY() != 0)) {
+      FootprintRenderer.paint(g, viewModel, position);
+    }
+
     if (token.hasFacing() && token.getShape() == Token.TokenShape.TOP_DOWN) {
-      // Rotated
-      // facing defaults to down, or -90  degrees
+      // Rotated -- facing defaults to down, or -90  degrees
       g.rotate(
           Math.toRadians(token.getFacingInDegrees()),
-          (footprint.getWidth() / 2. - token.getAnchorX()) * scale,
-          (footprint.getHeight() / 2. - token.getAnchorY()) * scale);
+          footprint.getCenterX(),
+          footprint.getCenterY());
     }
+
     selectedBorder.paintAround(
-        g, 0, 0, (int) (footprint.getWidth() * scale), (int) (footprint.getHeight() * scale));
+        g,
+        (int) selectionBounds.getMinX(),
+        (int) selectionBounds.getMinY(),
+        (int) selectionBounds.getWidth(),
+        (int) selectionBounds.getHeight());
   }
 }
