@@ -2377,11 +2377,12 @@ public class Zone {
               zone.tokenOrderedList.add(t);
             });
     zone.tokenOrderedList.sort(TOKEN_Z_ORDER_COMPARATOR);
-    dto.getExposedAreaMetaMap()
+    dto.getExposedAreaMetaList()
         .forEach(
-            (id, area) ->
+            entry ->
                 zone.exposedAreaMeta.put(
-                    GUID.valueOf(id), new ExposedAreaMetaData(Mapper.map(area))));
+                    GUID.fromDto(entry.getTokenId()),
+                    new ExposedAreaMetaData(Mapper.map(entry.getArea()))));
     zone.initiativeList = InitiativeList.fromDto(dto.getInitiative());
     zone.exposedArea = Mapper.map(dto.getExposedArea());
     zone.hasFog = dto.getHasFog();
@@ -2440,7 +2441,11 @@ public class Zone {
           if (id == null) {
             return;
           }
-          dto.putExposedAreaMeta(id.toString(), Mapper.map(area.getExposedAreaHistory()));
+          dto.addExposedAreaMeta(
+              ZoneDto.ExposedAreaMetaEntry.newBuilder()
+                  .setTokenId(id.toDto())
+                  .setArea(Mapper.map(area.getExposedAreaHistory()))
+                  .build());
         });
     dto.setInitiative(initiativeList.toDto());
     dto.setExposedArea(Mapper.map(exposedArea));
