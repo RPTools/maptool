@@ -476,8 +476,6 @@ public class TokenLocationFunctions extends AbstractFunction {
     Token source = sourceAndZone.getValue1();
     Token target = targetAndZone.getValue1();
 
-    // TODO Ensure target and source have the same Zone.
-
     boolean useDistancePerCell =
         args.size() > 1 ? FunctionUtil.paramAsBoolean("getDistance", args, 1, false) : true;
     String metric = args.size() > 3 ? args.get(3).toString() : null;

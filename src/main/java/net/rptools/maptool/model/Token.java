@@ -557,7 +557,6 @@ public class Token implements Cloneable {
     }
   }
 
-  // TODO Consider returning Optional<Zone>
   public @Nullable Zone getZone() {
     return this.zone;
   }
@@ -2187,7 +2186,6 @@ public class Token implements Cloneable {
    *
    * @return The List of initiative
    */
-  // TODO Move this onto Zone
   public List<InitiativeList.TokenInitiative> getInitiatives() {
     if (zone == null) {
       return Collections.emptyList();
@@ -2209,7 +2207,6 @@ public class Token implements Cloneable {
    *
    * @return The first token initiative value for the token
    */
-  // TODO Move this onto Zone
   public InitiativeList.TokenInitiative getInitiative() {
     if (zone == null) {
       return null;
