@@ -50,7 +50,7 @@ public class HTMLPanelRenderer extends JTextPane {
 
     final Font headingFont =
         Objects.requireNonNullElse(
-            UIManager.getDefaults().getFont("h4.font"), new Font(headingFontAttributes));
+            UIManager.getDefaults().getFont("h3.font"), new Font(headingFontAttributes));
 
     //noinspection unchecked
     headingFontAttributes = (Map<TextAttribute, Object>) headingFont.getAttributes();
