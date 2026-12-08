@@ -1695,23 +1695,26 @@ public class PointerTool extends DefaultTool {
       builder.append("<table><tr><td valign=top>");
     }
     if (showGMNotes || showNotes) {
-      builder.append("<b><span class='title'>").append(marker.name());
+      builder.append("<span class='title'>").append(marker.name());
       if (marker.gmName() != null && !marker.name().equals(marker.gmName())) {
         builder.append(" (").append(marker.gmName()).append(")");
       }
-      builder.append("</span></b><br>");
+      builder.append("</span>");
     }
 
     if (showNotes) {
-      builder.append(
-          HTMLUtil.htmlize(marker.playerNotes().note(), marker.playerNotes().mimeType()));
+      builder
+          .append("<hr>")
+          .append(HTMLUtil.htmlize(marker.playerNotes().note(), marker.playerNotes().mimeType()));
     }
     if (showGMNotes) {
       if (showNotes) {
         // add a gap and heading between player and gmNotes
-        builder.append("<br><br><b><span class='title'>GM Notes</span></b><br>");
+        builder.append("<br><br><span class='title'>GM Notes</span><br>");
       }
-      builder.append(HTMLUtil.htmlize(marker.gmNotes().note(), marker.gmNotes().mimeType()));
+      builder
+          .append("<hr>")
+          .append(HTMLUtil.htmlize(marker.gmNotes().note(), marker.gmNotes().mimeType()));
     }
     if (marker.imageKey() != null) {
       BufferedImage image = ImageManager.getImageAndWait(marker.imageKey());
