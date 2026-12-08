@@ -33,18 +33,19 @@ import org.apache.logging.log4j.Logger;
 public class HTMLPanelRenderer extends JTextPane {
   @Serial private static final long serialVersionUID = -7535450508528232780L;
   private static final Logger log = LogManager.getLogger(HTMLPanelRenderer.class);
-
+  private static final float FALLBACK_HEADING_SIZE = 15f;
+  private static final float FALLBACK_BODY_SIZE = 15f;
   private final String CSS_HEADING_FONT_ATTRIBUTES;
   private final String CSS_BODY_FONT_ATTRIBUTES;
 
   {
     Map<TextAttribute, Object> headingFontAttributes = new HashMap<>();
     Map<TextAttribute, Object> bodyFontAttributes = new HashMap<>();
-    headingFontAttributes.put(TextAttribute.SIZE, 14.5f);
+    headingFontAttributes.put(TextAttribute.SIZE, FALLBACK_HEADING_SIZE);
     headingFontAttributes.put(TextAttribute.WIDTH, TextAttribute.WEIGHT_MEDIUM);
     headingFontAttributes.put(TextAttribute.FAMILY, Font.SERIF);
-    bodyFontAttributes.put(TextAttribute.SIZE, 12.5f);
-    bodyFontAttributes.put(TextAttribute.WIDTH, TextAttribute.WEIGHT_DEMILIGHT);
+    bodyFontAttributes.put(TextAttribute.SIZE, FALLBACK_BODY_SIZE);
+    bodyFontAttributes.put(TextAttribute.WIDTH, TextAttribute.WEIGHT_REGULAR);
     bodyFontAttributes.put(TextAttribute.FAMILY, Font.PLAIN);
 
     final Font headingFont =
@@ -71,11 +72,15 @@ public class HTMLPanelRenderer extends JTextPane {
     final String headingFontFamily = (String) headingFontAttributes.get(TextAttribute.FAMILY);
     final float headingFontSize =
         UIScale.computeFontScaleFactor(headingFont)
-            * (float) headingFontAttributes.get(TextAttribute.SIZE);
+            * (float)
+                Objects.requireNonNullElse(
+                    headingFontAttributes.get(TextAttribute.SIZE), FALLBACK_HEADING_SIZE);
     final String bodyFontColour = "#111";
     final float bodyFontSize =
         UIScale.computeFontScaleFactor(headingFont)
-            * (float) bodyFontAttributes.get(TextAttribute.SIZE);
+            * (float)
+                Objects.requireNonNullElse(
+                    bodyFontAttributes.get(TextAttribute.SIZE), FALLBACK_HEADING_SIZE);
     final int bodyFontWeight =
         (int)
             (400
