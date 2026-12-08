@@ -154,7 +154,7 @@ public interface ServerCommand {
 
   void updateCampaign(CampaignProperties properties);
 
-  void updateInitiative(InitiativeList list, Boolean ownerPermission);
+  void updateInitiative(InitiativeList list);
 
   void updateTokenInitiative(GUID zone, GUID token, Boolean hold, String state, Integer index);
 
@@ -171,8 +171,6 @@ public interface ServerCommand {
   void setLiveTypingLabel(String name, boolean show);
 
   void enforceNotification(Boolean enforce);
-
-  void exposePCArea(GUID zoneGUID);
 
   void updateExposedAreaMeta(GUID zoneGUID, GUID tokenExposedAreaGUID, ExposedAreaMetaData meta);
 
