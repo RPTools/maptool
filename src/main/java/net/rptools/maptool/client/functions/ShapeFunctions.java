@@ -581,7 +581,7 @@ public class ShapeFunctions extends AbstractFunction {
 
     MapTool.serverCommand()
         .draw(
-            FunctionUtil.getZoneRenderer(functionName, mapName).getZone().getId(),
+            FunctionUtil.getZone(functionName, mapName).getId(),
             drawnElement.getPen(),
             drawnElement.getDrawable());
     MapTool.getFrame().refresh();

@@ -107,7 +107,7 @@ public class ServerCommandClientImpl implements ServerCommand {
 
   public void setCampaignName(String name) {
     client.getCampaign().setName(name);
-    MapTool.getFrame().setTitle();
+    MapTool.getFrame().updateTitle();
     var msg = SetCampaignNameMsg.newBuilder().setName(name);
     makeServerCall(Message.newBuilder().setSetCampaignNameMsg(msg).build());
   }
@@ -200,9 +200,10 @@ public class ServerCommandClientImpl implements ServerCommand {
     makeServerCall(Message.newBuilder().setRestoreZoneViewMsg(msg).build());
   }
 
-  public void editToken(GUID zoneGUID, Token token) {
-    client.getCampaign().getZone(zoneGUID).editToken(token);
-    var msg = EditTokenMsg.newBuilder().setZoneGuid(zoneGUID.toString()).setToken(token.toDto());
+  public void editToken(Zone zone, Token token) {
+    zone.editToken(token);
+    var msg =
+        EditTokenMsg.newBuilder().setZoneGuid(zone.getId().toString()).setToken(token.toDto());
     makeServerCall(Message.newBuilder().setEditTokenMsg(msg).build());
   }
 
@@ -217,13 +218,7 @@ public class ServerCommandClientImpl implements ServerCommand {
 
   @Override
   public void removeToken(GUID zoneGUID, GUID tokenGUID) {
-    // delete local token immediately
-    client.getCampaign().getZone(zoneGUID).removeToken(tokenGUID);
-    var msg =
-        RemoveTokenMsg.newBuilder()
-            .setZoneGuid(zoneGUID.toString())
-            .setTokenGuid(tokenGUID.toString());
-    makeServerCall(Message.newBuilder().setRemoveTokenMsg(msg).build());
+    removeTokens(zoneGUID, List.of(tokenGUID));
   }
 
   @Override

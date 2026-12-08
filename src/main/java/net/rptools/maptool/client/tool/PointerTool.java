@@ -188,6 +188,7 @@ public class PointerTool extends DefaultTool {
 
   @Override
   protected void detachFrom(ZoneRenderer renderer) {
+    stopTokenDrag();
     super.detachFrom(renderer);
     MapTool.getFrame().removeControlPanel();
     htmlRenderer.detach(renderer);
@@ -226,7 +227,7 @@ public class PointerTool extends DefaultTool {
   }
 
   /** Complete the drag of the token, and expose FOW */
-  public void stopTokenDrag() {
+  private void stopTokenDrag() {
     if (tokenDragOp != null) {
       tokenDragOp.finish();
       tokenDragOp = null;
@@ -277,7 +278,7 @@ public class PointerTool extends DefaultTool {
           return;
         }
         tokenUnderMouse = token;
-        MapTool.getFrame().showTokenPropertiesDialog(tokenUnderMouse, renderer);
+        MapTool.getFrame().showTokenPropertiesDialog(tokenUnderMouse, getZone());
       }
       if (SwingUtilities.isRightMouseButton(event)) {
         Token token = getTokenAt(event.getX(), event.getY());
@@ -441,7 +442,7 @@ public class PointerTool extends DefaultTool {
           if (!AppUtil.playerOwns(token)) {
             return;
           }
-          MapTool.getFrame().showTokenPropertiesDialog(token, renderer);
+          MapTool.getFrame().showTokenPropertiesDialog(token, getZone());
         }
       }
       return;

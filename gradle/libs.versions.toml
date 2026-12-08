@@ -39,7 +39,7 @@ protobuf-protoc = { group = "com.google.protobuf", name = "protoc", version.ref 
 # find running instances in LAN
 servicediscovery = { group = "net.tsc.servicediscovery", name = "servicediscovery", version = "1.0.b5" }
 # UPNP. Maybe replace with jupnp
-upnplib = { group = "com.github.RPTools", name = "upnplib", version = "1.2.0" }
+upnplib = { group = "com.github.RPTools", name = "upnplib", version = "1.2.1" }
 # For RESTful functions
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version = "5.5.1" }
 

@@ -84,7 +84,7 @@ public class DrawingGetterFunctions extends DrawingFunctions {
       FunctionUtil.checkNumberParam(functionName, parameters, 0, 2);
 
       // mapRef - defaults to current zone/map
-      Zone zone = FunctionUtil.getZoneRendererFromParam(functionName, parameters, 1).getZone();
+      Zone zone = FunctionUtil.getZoneFromParam(functionName, parameters, 1);
 
       // drawableRef - defaults to the drawable selected by the respective pointer tool
       DrawnElement de =
@@ -127,7 +127,7 @@ public class DrawingGetterFunctions extends DrawingFunctions {
       }
 
       // mapRef - defaults to current zone/map
-      Zone zone = FunctionUtil.getZoneRendererFromParam(functionName, parameters, 2).getZone();
+      Zone zone = FunctionUtil.getZoneFromParam(functionName, parameters, 2);
 
       // drawableRef - defaults to the drawable selected by the respective pointer tool
       DrawnElement de =
@@ -161,7 +161,7 @@ public class DrawingGetterFunctions extends DrawingFunctions {
       FunctionUtil.checkNumberParam(functionName, parameters, 2, 2);
       String mapName = parameters.get(0).toString();
       String id = parameters.get(1).toString();
-      Zone map = FunctionUtil.getZoneRenderer(functionName, mapName).getZone();
+      Zone map = FunctionUtil.getZone(functionName, mapName);
       GUID guid = getGUID(functionName, id);
       if ("getDrawingLayer".equalsIgnoreCase(functionName)) {
         return getDrawable(functionName, map, guid).getLayer().name();
