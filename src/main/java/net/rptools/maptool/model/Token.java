@@ -2782,7 +2782,7 @@ public class Token implements Cloneable {
     token.isFlippedIso = dto.getIsFlippedIso();
     token.facing = dto.hasFacing() ? dto.getFacing() : null;
 
-    dto.getSizeMapMap().forEach((k, v) -> token.sizeMap.put(k, GUID.valueOf(v)));
+    dto.getSizeMapMap().forEach((k, v) -> token.sizeMap.put(k, GUID.fromDto(v)));
     token.snapToGrid = dto.getSnapToGrid();
     token.isVisible = dto.getIsVisible();
     token.visibleOnlyToOwner = dto.getVisibleOnlyToOwner();
@@ -2886,7 +2886,7 @@ public class Token implements Cloneable {
     dto.setHeight(height);
     dto.setIsoWidth(isoWidth);
     dto.setIsoHeight(isoHeight);
-    sizeMap.forEach((k, v) -> dto.putSizeMap(k, v.toString()));
+    sizeMap.forEach((k, v) -> dto.putSizeMap(k, v.toDto()));
     dto.setSnapToGrid(snapToGrid);
     dto.setIsVisible(isVisible);
     dto.setVisibleOnlyToOwner(visibleOnlyToOwner);
