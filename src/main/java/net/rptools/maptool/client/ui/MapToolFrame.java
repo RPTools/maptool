@@ -66,8 +66,6 @@ import net.rptools.maptool.client.swing.SwingUtil;
 import net.rptools.maptool.client.swing.ZoomStatusBar;
 import net.rptools.maptool.client.swing.colorpicker.ColorPicker;
 import net.rptools.maptool.client.swing.preference.WindowPreferences;
-import net.rptools.maptool.client.tool.PointerTool;
-import net.rptools.maptool.client.tool.Tool;
 import net.rptools.maptool.client.tool.Toolbox;
 import net.rptools.maptool.client.ui.assetpanel.AssetDirectory;
 import net.rptools.maptool.client.ui.assetpanel.AssetPanel;
@@ -760,17 +758,17 @@ public class MapToolFrame extends DefaultDockableHolder implements WindowListene
    * Shows the token properties dialog, and saves the token.
    *
    * @param token the token to edit
-   * @param zr the ZoneRenderer of the token
+   * @param zone the Zone of the token
    */
-  public void showTokenPropertiesDialog(Token token, ZoneRenderer zr) {
-    if (token != null && zr != null) {
+  public void showTokenPropertiesDialog(Token token, Zone zone) {
+    if (token != null && zone != null) {
       if (MapTool.getPlayer().isGM() || !MapTool.getServerPolicy().isTokenEditorLocked()) {
         EditTokenDialog dialog = MapTool.getFrame().getTokenPropertiesDialog();
         dialog.showDialog(token);
         if (dialog.isTokenSaved()) {
-          // Checks if the map still exists. Fixes #1646.
-          if (getZoneRenderers().contains(zr) && zr.getZone().getToken(token.getId()) != null) {
-            MapTool.serverCommand().editToken(zr.getZone().getId(), token);
+          // Make sure the token still exists in the zone.
+          if (zone.getToken(token.getId()) != null) {
+            MapTool.serverCommand().editToken(zone, token);
           }
         }
       }
@@ -1672,14 +1670,6 @@ public class MapToolFrame extends DefaultDockableHolder implements WindowListene
     zoneMiniMapPanel.repaint();
   }
 
-  /** Stop the drag of the token, if any is being dragged. */
-  private void stopTokenDrag() {
-    Tool tool = MapTool.getFrame().getToolbox().getSelectedTool();
-    if (tool instanceof PointerTool pointer) {
-      pointer.stopTokenDrag();
-    }
-  }
-
   /**
    * Set the current ZoneRenderer
    *
@@ -1700,10 +1690,6 @@ public class MapToolFrame extends DefaultDockableHolder implements WindowListene
     }
     Zone oldZone = null;
     if (currentRenderer != null) {
-      // Check if the zone still exists. Fix #1568
-      if (MapTool.getFrame().getZoneRenderers().contains(currentRenderer)) {
-        stopTokenDrag(); // if a token is being dragged, stop the drag
-      }
       oldZone = currentRenderer.getZone();
       currentRenderer.flush();
       zoneRendererPanel.remove(currentRenderer);
@@ -1730,17 +1716,17 @@ public class MapToolFrame extends DefaultDockableHolder implements WindowListene
     AppActions.updateActions();
     repaint();
 
-    setTitleViaRenderer(renderer);
+    updateTitle();
     getZoomStatusBar().update();
   }
 
   /**
    * Set the MapTool title bar. The title includes the name of the app, the player name, the
    * campaign name and the name of the specified zone.
-   *
-   * @param renderer the ZoneRenderer of the zone.
    */
-  public void setTitleViaRenderer(ZoneRenderer renderer) {
+  public void updateTitle() {
+    var renderer = currentRenderer;
+
     String campaignName = " - [" + MapTool.getCampaign().getName() + "]";
     String versionString =
         MapTool.getVersion().equals("unspecified") ? "Development" : "v" + MapTool.getVersion();
@@ -1751,14 +1737,6 @@ public class MapToolFrame extends DefaultDockableHolder implements WindowListene
       title += "-" + renderer.getZone().toString();
     }
     setTitle(title);
-  }
-
-  /**
-   * Set the MapTool title bar. The title includes the name of the app, the player name, the
-   * campaign name and the current zone name.
-   */
-  public void setTitle() {
-    setTitleViaRenderer(MapTool.getFrame().getCurrentZoneRenderer());
   }
 
   public Toolbox getToolbox() {
@@ -1794,21 +1772,6 @@ public class MapToolFrame extends DefaultDockableHolder implements WindowListene
   public ZoneRenderer getZoneRenderer(GUID zoneGUID) {
     for (ZoneRenderer renderer : zoneRendererList) {
       if (zoneGUID.equals(renderer.getZone().getId())) {
-        return renderer;
-      }
-    }
-    return null;
-  }
-
-  /**
-   * Return the first ZoneRender for which the zone has the zoneName (could be multiples).
-   *
-   * @param zoneName the name of the zone.
-   * @return the ZoneRenderer.
-   */
-  public ZoneRenderer getZoneRenderer(final String zoneName) {
-    for (ZoneRenderer renderer : zoneRendererList) {
-      if (zoneName.equals(renderer.getZone().getName())) {
         return renderer;
       }
     }

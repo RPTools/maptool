@@ -14,7 +14,7 @@
  */
 package net.rptools.maptool.client.ui.zone;
 
-import java.awt.Image;
+import java.awt.*;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Point2D;
@@ -35,6 +35,7 @@ import javax.annotation.Nullable;
 import net.rptools.lib.CollectionUtil;
 import net.rptools.lib.MD5Key;
 import net.rptools.lib.StringUtil;
+import net.rptools.maptool.client.AppPreferences;
 import net.rptools.maptool.client.AppState;
 import net.rptools.maptool.client.AppUtil;
 import net.rptools.maptool.client.MapTool;
@@ -70,20 +71,23 @@ public class ZoneViewModel {
    */
   public record TokenPosition(Token token, Rectangle2D footprintBounds, Area transformedBounds) {
     public static TokenPosition fromToken(Token token, Zone zone) {
-      Rectangle2D footprintBounds = token.getFootprintBounds(zone);
-
-      final Area transformedBounds = new Area(footprintBounds);
-      if (token.hasFacing() && token.getShape() == Token.TokenShape.TOP_DOWN) {
-        // facing defaults to down or -90 degrees
-        double centerX = footprintBounds.getCenterX() - token.getAnchorX();
-        double centerY = footprintBounds.getCenterY() - token.getAnchorY();
-        var at =
-            AffineTransform.getRotateInstance(
-                Math.toRadians(token.getFacingInDegrees()), centerX, centerY);
-
-        transformedBounds.transform(at);
+      Rectangle footprintBounds = token.getFootprintBounds(zone);
+      Area transformedBounds;
+      if (AppPreferences.selectMarqueeAlignToImage.get()) {
+        transformedBounds = new Area(token.getImageBounds(zone));
+      } else {
+        transformedBounds = new Area(footprintBounds);
       }
 
+      if (token.hasFacing() && token.getShape() == Token.TokenShape.TOP_DOWN) {
+        // facing defaults to down or -90 degrees
+        // adjust centre for anchor values
+        transformedBounds.transform(
+            AffineTransform.getRotateInstance(
+                Math.toRadians(token.getFacingInDegrees()),
+                footprintBounds.getBounds2D().getCenterX(),
+                footprintBounds.getBounds2D().getCenterY()));
+      }
       return new TokenPosition(token, footprintBounds, transformedBounds);
     }
   }
@@ -101,8 +105,6 @@ public class ZoneViewModel {
   // endregion
 
   // region These are updated at the start of each render via `update()`.
-
-  private boolean isUsingGdxRenderer = false;
 
   /** The status message describing how loaded the zone is, or {@code null} if fully loaded. */
   private @Nullable String loadingProgress = "";
@@ -141,10 +143,6 @@ public class ZoneViewModel {
   /** Marks the zone as not loaded, so that it ensures once again that all assets are loaded. */
   public void flush() {
     loadingProgress = "";
-  }
-
-  public boolean isUsingGdxRenderer() {
-    return isUsingGdxRenderer;
   }
 
   /**
@@ -276,7 +274,6 @@ public class ZoneViewModel {
   }
 
   public void update() {
-    updateIsUsingGdxRenderer();
     updateIsLoading();
     updateViewport();
     updatePlayerView();
@@ -290,11 +287,6 @@ public class ZoneViewModel {
   }
 
   // What follows are "systems".
-
-  /** Updates {@link #isUsingGdxRenderer}. */
-  private void updateIsUsingGdxRenderer() {
-    isUsingGdxRenderer = false;
-  }
 
   /**
    * If the zone is not already loaded, updates the {@link #loadingProgress} and emits {@link

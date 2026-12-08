@@ -22,9 +22,9 @@ import java.util.List;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.functions.json.JSONMacroFunctions;
 import net.rptools.maptool.client.ui.zone.PlayerView;
-import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.Token;
+import net.rptools.maptool.model.Zone;
 import net.rptools.maptool.util.FunctionUtil;
 import net.rptools.parser.Parser;
 import net.rptools.parser.ParserException;
@@ -62,8 +62,15 @@ public class IlluminationFunctions extends AbstractFunction {
     final var y = FunctionUtil.paramAsInteger(functionName, parameters, 1, false);
     final var point = new Point2D.Double(x, y);
 
-    final var renderer = FunctionUtil.getZoneRendererFromParam(functionName, parameters, 2);
-    final var playerView = getPlayerView(functionName, renderer, parameters, 3);
+    final var zone = FunctionUtil.getZoneFromParam(functionName, parameters, 2);
+    final var renderer = MapTool.getFrame().getZoneRenderer(zone.getId());
+    if (renderer == null) {
+      // Shouldn't happen, but handle it just in case.
+      return 0;
+    }
+
+    final var defaultView = renderer.getPlayerView();
+    final var playerView = getPlayerView(functionName, zone, defaultView, parameters, 3);
 
     for (final var lumensLevel :
         renderer.getZoneView().getDisjointObscuredLumensLevels(playerView)) {
@@ -81,7 +88,8 @@ public class IlluminationFunctions extends AbstractFunction {
    * Builds a player view for `getIllumination()`
    *
    * @param functionName
-   * @param renderer
+   * @param zone
+   * @param defaultPlayerView
    * @param parameters
    * @param tokenListIndex
    * @return If the token list is not provided, the current view for the zone. If `json.null` is
@@ -90,10 +98,14 @@ public class IlluminationFunctions extends AbstractFunction {
    * @throws ParserException
    */
   private PlayerView getPlayerView(
-      String functionName, ZoneRenderer renderer, List<Object> parameters, int tokenListIndex)
+      String functionName,
+      Zone zone,
+      PlayerView defaultPlayerView,
+      List<Object> parameters,
+      int tokenListIndex)
       throws ParserException {
     if (parameters.size() <= tokenListIndex) {
-      return renderer.getPlayerView();
+      return defaultPlayerView;
     }
 
     final var parameter = parameters.get(tokenListIndex);
@@ -114,7 +126,7 @@ public class IlluminationFunctions extends AbstractFunction {
     final var tokens = new ArrayList<Token>();
     for (final var element : jsonArray) {
       final var identifier = JSONMacroFunctions.getInstance().jsonToScriptString(element);
-      final var token = renderer.getZone().resolveToken(identifier);
+      final var token = zone.resolveToken(identifier);
       if (token == null) {
         throw new ParserException(
             I18N.getText("macro.function.general.unknownToken", functionName, identifier));
