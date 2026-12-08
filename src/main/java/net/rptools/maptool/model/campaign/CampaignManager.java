@@ -30,14 +30,17 @@ public class CampaignManager {
 
   /**
    * Clears campaign data that is not stored in the {@link Campaign} object, and tells the server to
-   * remove the campaign's add-on libraries.
+   * remove the campaign's game data and add-on libraries.
    *
    * <p>Use this when the campaign in a running game is being replaced, such as by opening a
-   * campaign or starting a new one. The new campaign publishes the add-on libraries it brings, but
-   * without this the server and the other players would keep the old campaign's.
+   * campaign or starting a new one. The new campaign publishes the game data and add-on libraries
+   * it brings, but without this the server and the other players would keep the old campaign's.
    */
   public void replaceCampaignData() {
     clearCampaignData();
+    // clearCampaignData() clears this client's game data only. The new campaign's game data is sent
+    // to the server and the other players as it is loaded, so they must clear theirs first.
+    new DataStoreManager().getDefaultDataStore().clear();
     new LibraryManager().deregisterAddOnLibraries();
   }
 
