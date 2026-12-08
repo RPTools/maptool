@@ -176,11 +176,6 @@ message RemoveLabelMsg {
   string label_guid = 2;
 }
 
-message RemoveTokenMsg {
-  string zone_guid = 1;
-  string token_guid = 2;
-}
-
 message RemoveTokensMsg {
   string zone_guid = 1;
   repeated string token_guid = 2;
@@ -237,12 +232,6 @@ message SetLiveTypingLabelMsg {
 
 message SetServerPolicyMsg {
   ServerPolicyDto policy = 1;
-}
-
-message SetTokenLocationMsg {
-  string zone_guid = 1;
-  string token_guid = 2;
-  IntPointDto location = 3;
 }
 
 message SetVisionTypeMsg {

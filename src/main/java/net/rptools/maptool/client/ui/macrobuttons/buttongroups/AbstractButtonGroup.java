@@ -280,7 +280,7 @@ public abstract class AbstractButtonGroup extends JPanel
               && !SwingUtil.isShiftDown(event)) {
             // open edit token dialog
             MapTool.getFrame()
-                .showTokenPropertiesDialog(token, MapTool.getFrame().getCurrentZoneRenderer());
+                .showTokenPropertiesDialog(token, MapTool.getClient().getCurrentZone());
           } else if (SwingUtilities.isRightMouseButton(event)) {
             if (!MapTool.getPlayer().isGM() && MapTool.getServerPolicy().isTokenContextLocked()) {
               return;
