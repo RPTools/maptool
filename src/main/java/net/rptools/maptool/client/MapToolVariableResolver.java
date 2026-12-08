@@ -446,6 +446,10 @@ public class MapToolVariableResolver implements VariableResolver {
       updateTokenProperty(tokenInContext, varname, value.toString());
     }
 
+    if (tokenInContext == null && isTokenSpecificVariable(varname)) {
+      throw new ParserException(I18N.getText("lineParser.noTokenToSet", varname));
+    }
+
     // Check to see if it is a token state.
     if (varname.startsWith(STATE_PREFIX)) {
       String stateName = varname.substring(STATE_PREFIX.length());
@@ -492,6 +496,25 @@ public class MapToolVariableResolver implements VariableResolver {
       return;
     }
     variables.put(varname, value);
+  }
+
+  /**
+   * Checks to see if the specified variable name refers to a value that is stored on the token in
+   * context.
+   *
+   * @param varname The name of the variable to check.
+   * @return <code>true</code> if setting the variable requires a token in context.
+   */
+  private static boolean isTokenSpecificVariable(String varname) {
+    return varname.startsWith(STATE_PREFIX)
+        || varname.startsWith(BAR_PREFIX)
+        || varname.equals(TOKEN_HALO)
+        || varname.equals(TOKEN_NAME)
+        || varname.equals(TOKEN_GMNAME)
+        || varname.equals(TOKEN_LABEL)
+        || varname.endsWith(TOKEN_VISIBLE)
+        || varname.equals(TOKEN_INITIATIVE)
+        || varname.equals(TOKEN_INITIATIVE_HOLD);
   }
 
   /**
