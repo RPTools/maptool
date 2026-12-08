@@ -2381,8 +2381,8 @@ public class Zone {
         .forEach(
             entry ->
                 zone.exposedAreaMeta.put(
-                    GUID.valueOf(entry.getKey()),
-                    new ExposedAreaMetaData(Mapper.map(entry.getValue()))));
+                    GUID.fromDto(entry.getTokenId()),
+                    new ExposedAreaMetaData(Mapper.map(entry.getArea()))));
     zone.initiativeList = InitiativeList.fromDto(dto.getInitiative());
     zone.exposedArea = Mapper.map(dto.getExposedArea());
     zone.hasFog = dto.getHasFog();
@@ -2443,8 +2443,8 @@ public class Zone {
           }
           dto.addExposedAreaMeta(
               ZoneDto.ExposedAreaMetaEntry.newBuilder()
-                  .setKey(id.toString())
-                  .setValue(Mapper.map(area.getExposedAreaHistory()))
+                  .setTokenId(id.toDto())
+                  .setArea(Mapper.map(area.getExposedAreaHistory()))
                   .build());
         });
     dto.setInitiative(initiativeList.toDto());

@@ -643,8 +643,8 @@ message ZoneDto {
     SHOW_COORDS_TO_NONE = 2;
   }
   message ExposedAreaMetaEntry {
-    string key = 1;
-    AreaDto value = 2;
+    GuidDto token_id = 1;
+    AreaDto area = 2;
   }
 
   int64 creation_time = 1;
