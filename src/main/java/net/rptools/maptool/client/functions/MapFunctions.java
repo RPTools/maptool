@@ -120,28 +120,27 @@ public class MapFunctions extends AbstractFunction {
     } else if (functionName.equalsIgnoreCase("getMapDisplayName")) {
       FunctionUtil.blockUntrustedMacro(functionName);
       FunctionUtil.checkNumberParam(functionName, parameters, 0, 1);
-      final var zr = FunctionUtil.getZoneRendererFromParam(functionName, parameters, 0);
-      return zr.getZone().getDisplayName();
+      final var zone = FunctionUtil.getZoneFromParam(functionName, parameters, 0);
+      return zone.getDisplayName();
 
     } else if (functionName.equalsIgnoreCase("setCurrentMap")) {
       FunctionUtil.blockUntrustedMacro(functionName);
       FunctionUtil.checkNumberParam(functionName, parameters, 1, 1);
       String mapNameOrId = parameters.get(0).toString();
-      final var zr = FunctionUtil.getZoneRenderer(functionName, mapNameOrId);
-      MapTool.getFrame().setCurrentZoneRenderer(zr);
+      final var zone = FunctionUtil.getZone(functionName, mapNameOrId);
+      MapTool.getClient().setCurrentZone(zone);
       return mapNameOrId;
 
     } else if ("getMapVisible".equalsIgnoreCase(functionName)) {
       FunctionUtil.checkNumberParam(functionName, parameters, 0, 1);
-      final var zr = FunctionUtil.getZoneRendererFromParam(functionName, parameters, 0);
-      return zr.getZone().isVisible() ? BigDecimal.ONE : BigDecimal.ZERO;
+      final var zone = FunctionUtil.getZoneFromParam(functionName, parameters, 0);
+      return zone.isVisible() ? BigDecimal.ONE : BigDecimal.ZERO;
 
     } else if ("setMapVisible".equalsIgnoreCase(functionName)) {
       FunctionUtil.blockUntrustedMacro(functionName);
       FunctionUtil.checkNumberParam(functionName, parameters, 1, 2);
       boolean visible = FunctionUtil.getBooleanValue(parameters.get(0).toString());
-      final var zr = FunctionUtil.getZoneRendererFromParam(functionName, parameters, 1);
-      final var zone = zr.getZone();
+      final var zone = FunctionUtil.getZoneFromParam(functionName, parameters, 1);
       // Set the zone and return the visibility of the current map/zone
       zone.setVisible(visible);
       MapTool.serverCommand().setZoneVisibility(zone.getId(), zone.isVisible());
@@ -154,7 +153,7 @@ public class MapFunctions extends AbstractFunction {
       FunctionUtil.checkNumberParam(functionName, parameters, 2, 2);
       String mapNameOrId = parameters.get(0).toString();
       String newMapName = parameters.get(1).toString();
-      Zone zone = FunctionUtil.getZoneRenderer(functionName, mapNameOrId).getZone();
+      Zone zone = FunctionUtil.getZone(functionName, mapNameOrId);
       zone.setName(newMapName);
       MapTool.serverCommand().renameZone(zone.getId(), newMapName);
       if (zone == MapTool.getFrame().getCurrentZoneRenderer().getZone()) {
@@ -168,7 +167,7 @@ public class MapFunctions extends AbstractFunction {
       String mapNameOrId = parameters.get(0).toString();
       String newMapDisplayName = parameters.get(1).toString();
 
-      Zone zone = FunctionUtil.getZoneRenderer(functionName, mapNameOrId).getZone();
+      Zone zone = FunctionUtil.getZone(functionName, mapNameOrId);
       if (newMapDisplayName.equals(zone.getDisplayName())) {
         // The name is the same, so nothing to do.
         return newMapDisplayName;
@@ -187,7 +186,7 @@ public class MapFunctions extends AbstractFunction {
       FunctionUtil.checkNumberParam(functionName, parameters, 2, 2);
       String oldMapNameOrId = parameters.get(0).toString();
       String newName = parameters.get(1).toString();
-      Zone oldMap = FunctionUtil.getZoneRenderer(functionName, oldMapNameOrId).getZone();
+      Zone oldMap = FunctionUtil.getZone(functionName, oldMapNameOrId);
       Zone newMap = new Zone(oldMap);
       newMap.setName(newName);
       MapTool.addZone(newMap, false);
@@ -336,9 +335,9 @@ public class MapFunctions extends AbstractFunction {
       }
 
       List<String> mapIds = new LinkedList<>();
-      for (ZoneRenderer zr : MapTool.getFrame().getZoneRenderers()) {
-        if (allMaps || zr.getZone().isVisible()) {
-          mapIds.add(zr.getZone().getId().toString());
+      for (Zone zone : MapTool.getClient().getCampaign().getZones()) {
+        if (allMaps || zone.isVisible()) {
+          mapIds.add(zone.getId().toString());
         }
       }
 
@@ -353,9 +352,9 @@ public class MapFunctions extends AbstractFunction {
       }
 
       List<String> mapNames = new LinkedList<>();
-      for (ZoneRenderer zr : MapTool.getFrame().getZoneRenderers()) {
-        if (allMaps || zr.getZone().isVisible()) {
-          mapNames.add(zr.getZone().getName());
+      for (Zone zone : MapTool.getClient().getCampaign().getZones()) {
+        if (allMaps || zone.isVisible()) {
+          mapNames.add(zone.getName());
         }
       }
 
@@ -372,9 +371,9 @@ public class MapFunctions extends AbstractFunction {
       }
 
       List<String> mapNames = new LinkedList<>();
-      for (ZoneRenderer zr : MapTool.getFrame().getZoneRenderers()) {
-        if (allMaps || zr.getZone().isVisible()) {
-          mapNames.add(zr.getZone().getDisplayName());
+      for (Zone zone : MapTool.getClient().getCampaign().getZones()) {
+        if (allMaps || zone.isVisible()) {
+          mapNames.add(zone.getDisplayName());
         }
       }
 
@@ -388,10 +387,10 @@ public class MapFunctions extends AbstractFunction {
       final var map = parameters.get(0).toString();
 
       // First try treat it as a map ID.
-      ZoneRenderer match = null;
+      Zone match = null;
       if (!GUID.isNotGUID(map)) {
         try {
-          match = MapTool.getFrame().getZoneRenderer(GUID.valueOf(map));
+          match = MapTool.getClient().getCampaign().getZone(GUID.valueOf(map));
         } catch (InvalidGUIDException ignored) {
           // Wasn't a GUID after all.
         }
@@ -399,15 +398,15 @@ public class MapFunctions extends AbstractFunction {
 
       if (match == null) {
         // Fall back to look up by display name.
-        for (ZoneRenderer zr : MapTool.getFrame().getZoneRenderers()) {
-          if (map.equals(zr.getZone().getDisplayName())) {
-            match = zr;
+        for (Zone zone : MapTool.getClient().getCampaign().getZones()) {
+          if (map.equals(zone.getDisplayName())) {
+            match = zone;
             break;
           }
         }
       }
       if (match != null) {
-        return match.getZone().getName();
+        return match.getName();
       }
 
       throw new ParserException(I18N.getText("macro.function.map.notFound", functionName));
@@ -460,8 +459,7 @@ public class MapFunctions extends AbstractFunction {
                               "1",
                               optionText,
                               String.join(", ", Zone.ShowCoordinates.validOptions()))));
-      ZoneRenderer zr = FunctionUtil.getZoneRendererFromParam(functionName, parameters, 1);
-      Zone zone = zr.getZone();
+      Zone zone = FunctionUtil.getZoneFromParam(functionName, parameters, 1);
       if (zone == null) {
         throw new ParserException(I18N.getText("macro.function.map.none", functionName));
       }
@@ -474,8 +472,8 @@ public class MapFunctions extends AbstractFunction {
       return "";
     } else if ("getMapShowCoordinates".equalsIgnoreCase(functionName)) {
       FunctionUtil.checkNumberParam(functionName, parameters, 0, 1);
-      ZoneRenderer zr = FunctionUtil.getZoneRendererFromParam(functionName, parameters, 0);
-      return zr.getZone().getShowCoordinates().getOption();
+      Zone zone = FunctionUtil.getZoneFromParam(functionName, parameters, 0);
+      return zone.getShowCoordinates().getOption();
     }
 
     throw new ParserException(I18N.getText("macro.function.general.unknownFunction", functionName));

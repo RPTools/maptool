@@ -42,10 +42,8 @@ import net.rptools.maptool.model.Asset;
 import net.rptools.maptool.model.AssetManager;
 import net.rptools.maptool.model.Campaign;
 import net.rptools.maptool.model.CampaignProperties;
-import net.rptools.maptool.model.CellPoint;
 import net.rptools.maptool.model.ExposedAreaMetaData;
 import net.rptools.maptool.model.GUID;
-import net.rptools.maptool.model.Grid;
 import net.rptools.maptool.model.InitiativeList;
 import net.rptools.maptool.model.InitiativeList.TokenInitiative;
 import net.rptools.maptool.model.Label;
@@ -131,7 +129,6 @@ public class ClientMessageHandler implements MessageHandler {
         case PUT_LABEL_MSG -> handle(msg.getPutLabelMsg());
         case PUT_ZONE_MSG -> handle(msg.getPutZoneMsg());
         case REMOVE_LABEL_MSG -> handle(msg.getRemoveLabelMsg());
-        case REMOVE_TOKEN_MSG -> handle(msg.getRemoveTokenMsg());
         case REMOVE_TOKENS_MSG -> handle(msg.getRemoveTokensMsg());
         case REMOVE_ZONE_MSG -> handle(msg.getRemoveZoneMsg());
         case RENAME_ZONE_MSG -> handle(msg.getRenameZoneMsg());
@@ -142,7 +139,6 @@ public class ClientMessageHandler implements MessageHandler {
         case SET_CAMPAIGN_LANDING_MAP_MSG -> handle(msg.getSetCampaignLandingMapMsg());
         case SET_FOW_MSG -> handle(msg.getSetFowMsg());
         case SET_LIVE_TYPING_LABEL_MSG -> handle(msg.getSetLiveTypingLabelMsg());
-        case SET_TOKEN_LOCATION_MSG -> handle(msg.getSetTokenLocationMsg());
         case SET_VISION_TYPE_MSG -> handle(msg.getSetVisionTypeMsg());
         case SET_ZONE_GRID_SIZE_MSG -> handle(msg.getSetZoneGridSizeMsg());
         case SET_ZONE_HAS_FOW_MSG -> handle(msg.getSetZoneHasFowMsg());
@@ -204,8 +200,14 @@ public class ClientMessageHandler implements MessageHandler {
         () -> {
           var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           var tokenGUID = msg.hasTokenGuid() ? GUID.valueOf(msg.getTokenGuid().getValue()) : null;
-          ExposedAreaMetaData meta = new ExposedAreaMetaData(Mapper.map(msg.getArea()));
+          var area = Mapper.map(msg.getArea());
+
           var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+
+          ExposedAreaMetaData meta = new ExposedAreaMetaData(area);
           zone.setExposedAreaMetaData(tokenGUID, meta);
         });
   }
@@ -239,7 +241,12 @@ public class ClientMessageHandler implements MessageHandler {
         () -> {
           var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           var tokenGUID = GUID.valueOf(msg.getTokenGuid());
+
           var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+
           var list = zone.getInitiativeList();
           TokenInitiative ti = list.getTokenInitiative(msg.getIndex());
           if (!ti.getId().equals(tokenGUID)) {
@@ -260,8 +267,12 @@ public class ClientMessageHandler implements MessageHandler {
         () -> {
           if (msg.hasList()) {
             InitiativeList list = InitiativeList.fromDto(msg.getList());
+
             var zone = list.getZone();
-            if (zone == null) return;
+            if (zone == null) {
+              return;
+            }
+
             zone.setInitiativeList(list);
           }
           if (msg.hasOwnerPermission()) {
@@ -358,6 +369,10 @@ public class ClientMessageHandler implements MessageHandler {
           boolean visible = msg.getIsVisible();
 
           var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+
           zone.setVisible(visible);
           ZoneRenderer currentRenderer = MapTool.getFrame().getCurrentZoneRenderer();
           if (!visible
@@ -385,10 +400,12 @@ public class ClientMessageHandler implements MessageHandler {
         () -> {
           var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           GUID drawableId = GUID.valueOf(msg.getDrawableGuid());
+
           var zone = client.getCampaign().getZone(zoneGUID);
           if (zone == null) {
             return;
           }
+
           zone.removeDrawable(drawableId);
           if (MapTool.getFrame().getCurrentZoneRenderer().getZone().getId().equals(zoneGUID)) {
             MapTool.getFrame().refresh();
@@ -404,6 +421,10 @@ public class ClientMessageHandler implements MessageHandler {
           DrawnElement de = DrawnElement.fromDto(msg.getDrawing());
 
           var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+
           zone.updateDrawable(de, p);
           MapTool.getFrame().refresh();
         });
@@ -543,8 +564,11 @@ public class ClientMessageHandler implements MessageHandler {
           boolean hasFog = msg.getHasFow();
 
           var zone = client.getCampaign().getZone(zoneGUID);
-          zone.setHasFog(hasFog);
+          if (zone == null) {
+            return;
+          }
 
+          zone.setHasFog(hasFog);
           // In case we're looking at the zone
           MapTool.getFrame().refresh();
         });
@@ -560,14 +584,13 @@ public class ClientMessageHandler implements MessageHandler {
           int color = msg.getColor();
 
           var zone = client.getCampaign().getZone(zoneGUID);
-          // Sometimes these messages can come in as a zone is being removed, so we can't rely on
-          // its existence
-          if (zone != null) {
-            zone.getGrid().setSize(size);
-            zone.getGrid().setOffset(xOffset, yOffset);
-            zone.setGridColor(color);
+          if (zone == null) {
+            return;
           }
 
+          zone.getGrid().setSize(size);
+          zone.getGrid().setOffset(xOffset, yOffset);
+          zone.setGridColor(color);
           MapTool.getFrame().refresh();
         });
   }
@@ -577,48 +600,18 @@ public class ClientMessageHandler implements MessageHandler {
         () -> {
           var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           VisionType visionType = VisionType.valueOf(msg.getVision().name());
+
           var zone = client.getCampaign().getZone(zoneGUID);
-          if (zone != null) {
-            zone.setVisionType(visionType);
-            if (MapTool.getFrame().getCurrentZoneRenderer() != null) {
-              MapTool.getFrame().getCurrentZoneRenderer().flushFog();
-              MapTool.getFrame().getCurrentZoneRenderer().getZoneView().flush();
-            }
-            MapTool.getFrame().refresh();
+          if (zone == null) {
+            return;
           }
-        });
-  }
 
-  private void handle(SetTokenLocationMsg msg) {
-    EventQueue.invokeLater(
-        () -> {
-          // Only the table should process this
-          if (client.getPlayer().getName().equalsIgnoreCase("Table")) {
-            var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-            var keyToken = GUID.valueOf(msg.getTokenGuid());
-
-            // This X,Y is the where the center of the token needs to be placed in
-            // relation to the screen. So 0,0 would be top left which means only 1/4
-            // of token would be drawn. 1024,768 would be lower right (on my table).
-            var x = msg.getLocation().getX();
-            var y = msg.getLocation().getY();
-
-            // Get the zone
-            var zone = client.getCampaign().getZone(zoneGUID);
-            // Get the token
-            var token = zone.getToken(keyToken);
-
-            Grid grid = zone.getGrid();
-            // Convert the X/Y to the screen point
-            var renderer = MapTool.getFrame().getZoneRenderer(zone);
-            CellPoint newPoint = renderer.getCellAt(new ScreenPoint(x, y));
-            ZonePoint zp2 = grid.convert(newPoint);
-
-            token.setX(zp2.x);
-            token.setY(zp2.y);
-
-            client.getServerCommand().putToken(zoneGUID, token);
+          zone.setVisionType(visionType);
+          if (MapTool.getFrame().getCurrentZoneRenderer() != null) {
+            MapTool.getFrame().getCurrentZoneRenderer().flushFog();
+            MapTool.getFrame().getCurrentZoneRenderer().getZoneView().flush();
           }
+          MapTool.getFrame().refresh();
         });
   }
 
@@ -644,6 +637,10 @@ public class ClientMessageHandler implements MessageHandler {
               msg.getSelectedTokensList().stream().map(GUID::valueOf).collect(Collectors.toSet());
 
           var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+
           zone.setFogArea(area, selectedTokens);
           MapTool.getFrame().refresh();
         });
@@ -653,7 +650,7 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           client.getCampaign().setName(msg.getName());
-          MapTool.getFrame().setTitle();
+          MapTool.getFrame().updateTitle();
         });
   }
 
@@ -683,12 +680,15 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+
           var zone = client.getCampaign().getZone(zoneGUID);
-          if (zone != null) {
-            Point boardXY = Mapper.map(msg.getPoint());
-            var assetId = new MD5Key(msg.getAssetId());
-            zone.setBoard(assetId, boardXY, (float) msg.getScaleX(), (float) msg.getScaleY());
+          if (zone == null) {
+            return;
           }
+
+          Point boardXY = Mapper.map(msg.getPoint());
+          var assetId = new MD5Key(msg.getAssetId());
+          zone.setBoard(assetId, boardXY, (float) msg.getScaleX(), (float) msg.getScaleY());
         });
   }
 
@@ -707,10 +707,12 @@ public class ClientMessageHandler implements MessageHandler {
           String name = msg.getName();
 
           var zone = client.getCampaign().getZone(zoneGUID);
-          if (zone != null) {
-            zone.setName(name);
+          if (zone == null) {
+            return;
           }
-          MapTool.getFrame().setTitleViaRenderer(MapTool.getFrame().getCurrentZoneRenderer());
+
+          zone.setName(name);
+          MapTool.getFrame().updateTitle();
         });
   }
 
@@ -718,10 +720,16 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          final var renderer = MapTool.getFrame().getZoneRenderer(zoneGUID);
-          final var zone = renderer.getZone();
-          client.getCampaign().removeZone(zoneGUID);
-          MapTool.getFrame().removeZoneRenderer(renderer);
+
+          var zone = client.getCampaign().removeZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+
+          var renderer = MapTool.getFrame().getZoneRenderer(zone.getId());
+          if (renderer != null) {
+            MapTool.getFrame().removeZoneRenderer(renderer);
+          }
 
           // Now we have fire off adding the tokens in the zone
           new MapToolEventBus()
@@ -735,21 +743,15 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          var zone = client.getCampaign().getZone(zoneGUID);
           var tokenGUIDs =
               msg.getTokenGuidList().stream().map(GUID::valueOf).collect(Collectors.toList());
-          zone.removeTokens(tokenGUIDs);
-          MapTool.getFrame().refresh();
-        });
-  }
 
-  private void handle(RemoveTokenMsg msg) {
-    EventQueue.invokeLater(
-        () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           var zone = client.getCampaign().getZone(zoneGUID);
-          var tokenGUID = GUID.valueOf(msg.getTokenGuid());
-          zone.removeToken(tokenGUID);
+          if (zone == null) {
+            return;
+          }
+
+          zone.removeTokens(tokenGUIDs);
           MapTool.getFrame().refresh();
         });
   }
@@ -758,8 +760,13 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          var zone = client.getCampaign().getZone(zoneGUID);
           GUID labelGUID = GUID.valueOf(msg.getLabelGuid());
+
+          var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+
           zone.removeLabel(labelGUID);
           MapTool.getFrame().refresh();
         });
@@ -787,8 +794,13 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          var zone = client.getCampaign().getZone(zoneGUID);
           Label label = Label.fromDto(msg.getLabel());
+
+          var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+
           zone.putLabel(label);
           MapTool.getFrame().refresh();
         });
@@ -876,6 +888,10 @@ public class ClientMessageHandler implements MessageHandler {
               msg.getTokenGuidList().stream().map(GUID::valueOf).collect(Collectors.toSet());
 
           var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+
           zone.hideArea(area, selectedTokens);
           MapTool.getFrame().refresh();
         });
@@ -884,8 +900,8 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(ExposePcAreaMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(msg.getZoneGuid());
-          var renderer = MapTool.getFrame().getZoneRenderer(zoneGuid);
+          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var renderer = MapTool.getFrame().getZoneRenderer(zoneGUID);
           FogUtil.exposePCArea(renderer);
         });
   }
@@ -897,7 +913,12 @@ public class ClientMessageHandler implements MessageHandler {
           Area area = Mapper.map(msg.getArea());
           var selectedTokens =
               msg.getTokenGuidList().stream().map(GUID::valueOf).collect(Collectors.toSet());
+
           var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+
           zone.exposeArea(area, selectedTokens);
           MapTool.getFrame().refresh();
         });
@@ -944,12 +965,17 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          ZoneRenderer renderer = MapTool.getFrame().getZoneRenderer(zoneGUID);
 
-          if (renderer != null
-              && renderer != MapTool.getFrame().getCurrentZoneRenderer()
-              && (renderer.getZone().isVisible() || client.getPlayer().isGM())) {
-            MapTool.getFrame().setCurrentZoneRenderer(renderer);
+          var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+          if (!client.getPlayer().isGM() && !zone.isVisible()) {
+            return;
+          }
+
+          if (zone != client.getCurrentZone()) {
+            client.setCurrentZone(zone);
           }
         });
   }
@@ -963,8 +989,13 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           var zoneGUID = GUID.valueOf(putTokenMsg.getZoneGuid());
-          var zone = client.getCampaign().getZone(zoneGUID);
           var token = Token.fromDto(putTokenMsg.getToken());
+
+          var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+
           zone.putToken(token);
           MapTool.getFrame().refresh();
         });
@@ -974,8 +1005,13 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           var zoneGUID = GUID.valueOf(editTokenMsg.getZoneGuid());
-          var zone = client.getCampaign().getZone(zoneGUID);
           var token = Token.fromDto(editTokenMsg.getToken());
+
+          var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+
           zone.editToken(token);
           MapTool.getFrame().refresh();
         });
@@ -984,11 +1020,15 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(DrawMsg drawMsg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGuid = GUID.valueOf(drawMsg.getZoneGuid());
+          var zoneGUID = GUID.valueOf(drawMsg.getZoneGuid());
           Pen pen = Pen.fromDto(drawMsg.getPen());
           Drawable drawable = Drawable.fromDto(drawMsg.getDrawable());
 
-          var zone = client.getCampaign().getZone(zoneGuid);
+          var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+
           zone.addDrawable(new DrawnElement(drawable, pen));
           MapTool.getFrame().refresh();
         });
@@ -998,8 +1038,14 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           var zoneGUID = GUID.valueOf(clearExposedAreaMsg.getZoneGuid());
+          var globalOnly = clearExposedAreaMsg.getGlobalOnly();
+
           var zone = client.getCampaign().getZone(zoneGUID);
-          zone.clearExposedArea(clearExposedAreaMsg.getGlobalOnly());
+          if (zone == null) {
+            return;
+          }
+
+          zone.clearExposedArea(globalOnly);
         });
   }
 
@@ -1008,7 +1054,12 @@ public class ClientMessageHandler implements MessageHandler {
         () -> {
           var zoneGUID = GUID.valueOf(clearAllDrawingsMsg.getZoneGuid());
           var layer = Zone.Layer.valueOf(clearAllDrawingsMsg.getLayer());
+
           var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+
           zone.clearDrawables(layer);
           MapTool.getFrame().refresh();
         });
@@ -1021,14 +1072,12 @@ public class ClientMessageHandler implements MessageHandler {
           String displayName = changeZoneDisplayNameMsg.getName();
 
           var zone = client.getCampaign().getZone(zoneGUID);
-          if (zone != null) {
-            zone.setPlayerAlias(displayName);
+          if (zone == null) {
+            return;
           }
-          MapTool.getFrame()
-              .setTitleViaRenderer(
-                  MapTool.getFrame()
-                      .getCurrentZoneRenderer()); // fixes a bug where the display name at the
-          // program title was not updating
+
+          zone.setPlayerAlias(displayName);
+          MapTool.getFrame().updateTitle();
         });
   }
 
@@ -1041,6 +1090,10 @@ public class ClientMessageHandler implements MessageHandler {
           var topologyType = Zone.TopologyType.valueOf(updateMaskTopologyMsg.getType().name());
 
           var zone = client.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
+
           zone.updateMaskTopology(area, erase, topologyType);
         });
   }
@@ -1082,12 +1135,13 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           var zoneId = new GUID(setWallTopologyMsg.getZoneGuid());
+          var topology = WallTopology.fromDto(setWallTopologyMsg.getTopology());
+
           var zone = client.getCampaign().getZone(zoneId);
           if (zone == null) {
             log.warn("Failed to find zone with id {}", zoneId);
             return;
           }
-          var topology = WallTopology.fromDto(setWallTopologyMsg.getTopology());
 
           zone.replaceWalls(topology);
         });
@@ -1097,12 +1151,13 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           var zoneId = new GUID(updateWallDataMsg.getZoneGuid());
+          var wall = Wall.fromDto(updateWallDataMsg.getWall());
+
           var zone = client.getCampaign().getZone(zoneId);
           if (zone == null) {
             log.warn("Failed to find zone with id {}", zoneId);
             return;
           }
-          var wall = Wall.fromDto(updateWallDataMsg.getWall());
 
           zone.updateWall(wall);
         });
@@ -1131,12 +1186,15 @@ public class ClientMessageHandler implements MessageHandler {
           var zoneGUID = GUID.valueOf(msg.getZoneGuid());
           ShowCoordinates showCoordinates =
               ShowCoordinates.valueOf(msg.getShowCoordinates().name());
+
           var zone = client.getCampaign().getZone(zoneGUID);
-          if (zone != null) {
-            zone.setShowCoordinates(showCoordinates);
-            MapTool.getFrame().getCoordinateStatusBar().reset();
-            MapTool.getFrame().refresh();
+          if (zone == null) {
+            return;
           }
+
+          zone.setShowCoordinates(showCoordinates);
+          MapTool.getFrame().getCoordinateStatusBar().reset();
+          MapTool.getFrame().refresh();
         });
   }
 }
