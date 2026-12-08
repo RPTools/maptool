@@ -132,7 +132,6 @@ public class ServerMessageHandler implements MessageHandler {
           handle(msg.getExposeFowMsg());
           sendToClients(id, msg);
         }
-        case EXPOSE_PC_AREA_MSG -> sendToAllClients(msg);
         case GET_ASSET_MSG -> handle(id, msg.getGetAssetMsg());
         case GET_ZONE_MSG -> handle(id, msg.getGetZoneMsg());
         case HEARTBEAT_MSG -> {

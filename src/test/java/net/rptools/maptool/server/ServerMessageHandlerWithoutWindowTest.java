@@ -20,11 +20,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.rptools.maptool.model.Campaign;
-import net.rptools.maptool.model.GUID;
 import net.rptools.maptool.model.ModelThread;
 import net.rptools.maptool.model.ModelThreadTestAccess;
 import net.rptools.maptool.model.player.PlayerDatabaseFactory;
-import net.rptools.maptool.server.proto.ExposePcAreaMsg;
 import net.rptools.maptool.server.proto.Message;
 import net.rptools.maptool.server.proto.SetServerPolicyMsg;
 import org.apache.logging.log4j.Level;
@@ -77,7 +75,7 @@ public class ServerMessageHandlerWithoutWindowTest {
   }
 
   @Test
-  void policyAndPcAreaMessagesNeedNoWindow() throws Exception {
+  void aPolicyMessageNeedsNoWindow() throws Exception {
     ModelThread.useDedicatedThread();
     var server =
         new MapToolServer(
@@ -95,10 +93,6 @@ public class ServerMessageHandlerWithoutWindowTest {
         handler,
         Message.newBuilder()
             .setSetServerPolicyMsg(SetServerPolicyMsg.newBuilder().setPolicy(policy.toDto())));
-    send(
-        handler,
-        Message.newBuilder()
-            .setExposePcAreaMsg(ExposePcAreaMsg.newBuilder().setZoneGuid(new GUID().toString())));
 
     // Everything queued on the model thread before this has run once it returns.
     assertTrue(ModelThread.invokeAndWait(() -> server.getPolicy().isMovementLocked()));
