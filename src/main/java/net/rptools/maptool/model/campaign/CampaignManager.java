@@ -38,8 +38,9 @@ public class CampaignManager {
    */
   public void replaceCampaignData() {
     clearCampaignData();
-    // clearCampaignData() clears this client's game data only. The new campaign's game data is sent
-    // to the server and the other players as it is loaded, so they must clear theirs first.
+    // clearCampaignData() clears this client's game data only, using the local-only data store.
+    // getDefaultDataStore() also sends the clear to the server, which relays it to the other
+    // players, so their old game data is gone before the new campaign's game data is sent.
     new DataStoreManager().getDefaultDataStore().clear();
     new LibraryManager().deregisterAddOnLibraries();
   }
