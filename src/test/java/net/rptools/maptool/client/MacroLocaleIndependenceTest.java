@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Locale;
 import net.rptools.maptool.client.macro.MacroLocationFactory;
+import net.rptools.maptool.model.Token;
 import net.rptools.parser.ParserException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,9 +46,13 @@ class MacroLocaleIndependenceTest {
   }
 
   private String parseLine(String line) throws ParserException {
+    return parseLine(line, new MapToolVariableResolver(null));
+  }
+
+  private String parseLine(String line, MapToolVariableResolver resolver) throws ParserException {
     var loc = MacroLocationFactory.getInstance().createChatLocation();
     var context = new MapToolMacroContext("test", loc, true);
-    return parser.parseLine(new MapToolVariableResolver(null), line, context);
+    return parser.parseLine(resolver, line, context);
   }
 
   @Test
@@ -71,5 +76,26 @@ class MacroLocaleIndependenceTest {
     assertEquals("5", parseLine("[h: ITEM = 5][r: item]"));
     assertEquals("5", parseLine("[h: item = 5][r: ITEM]"));
     assertEquals("5", parseLine("[h: Item = 5][r: iTEM]"));
+  }
+
+  @Test
+  void rollOptionsCarryTurkishCharactersInTheirBodies() throws ParserException {
+    // Roll option names are matched with ASCII case-insensitive patterns, so their upper-case
+    // spelling must also work here. The bodies exercise every Turkish letter that differs from
+    // its ASCII counterpart (İ, Ğ, Ö, Ş, Ü).
+    assertEquals("İĞÖŞÜ, İĞÖŞÜ", parseLine("[r, COUNT(2): 'İĞÖŞÜ']"));
+    assertEquals("İĞÖŞÜ", parseLine("[r, IF('İĞÖŞÜ' == 'İĞÖŞÜ'): 'İĞÖŞÜ'; 'no']"));
+    assertEquals("İĞÖŞÜ", parseLine("[r, FOREACH(part, 'İĞÖŞÜ'): part]"));
+  }
+
+  @Test
+  void specialVariablesAndTokenNamesCarryTurkishCharacters() throws ParserException {
+    // roll.count is maintained by the COUNT roll option.
+    assertEquals("1, 2", parseLine("[r, COUNT(2): roll.count]"));
+
+    // token.name is a special variable; its value keeps the Turkish letters unchanged.
+    Token token = new Token();
+    token.setName("İĞÖŞÜ");
+    assertEquals("İĞÖŞÜ", parseLine("[r: token.name]", new MapToolVariableResolver(token)));
   }
 }
