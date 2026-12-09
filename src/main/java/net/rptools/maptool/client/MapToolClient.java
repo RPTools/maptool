@@ -272,6 +272,22 @@ public class MapToolClient {
     return renderer == null ? null : renderer.getZone();
   }
 
+  public void setCurrentZone(@Nullable Zone zone) {
+    var frame = MapTool.getFrame();
+    if (frame == null) {
+      // One day, when MapToolClient manages the current zone itself, there won't be a need for this
+      // case.
+      return;
+    }
+
+    if (zone == null) {
+      frame.setCurrentZoneRenderer(null);
+    } else {
+      var renderer = frame.getZoneRenderer(zone.getId());
+      frame.setCurrentZoneRenderer(renderer);
+    }
+  }
+
   public LocalPlayer getPlayer() {
     return player;
   }

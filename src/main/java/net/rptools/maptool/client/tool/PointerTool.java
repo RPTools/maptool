@@ -188,6 +188,7 @@ public class PointerTool extends DefaultTool {
 
   @Override
   protected void detachFrom(ZoneRenderer renderer) {
+    stopTokenDrag();
     super.detachFrom(renderer);
     MapTool.getFrame().removeControlPanel();
     htmlRenderer.detach(renderer);
@@ -226,7 +227,7 @@ public class PointerTool extends DefaultTool {
   }
 
   /** Complete the drag of the token, and expose FOW */
-  public void stopTokenDrag() {
+  private void stopTokenDrag() {
     if (tokenDragOp != null) {
       tokenDragOp.finish();
       tokenDragOp = null;
@@ -277,7 +278,7 @@ public class PointerTool extends DefaultTool {
           return;
         }
         tokenUnderMouse = token;
-        MapTool.getFrame().showTokenPropertiesDialog(tokenUnderMouse, renderer);
+        MapTool.getFrame().showTokenPropertiesDialog(tokenUnderMouse, getZone());
       }
       if (SwingUtilities.isRightMouseButton(event)) {
         Token token = getTokenAt(event.getX(), event.getY());
@@ -441,7 +442,7 @@ public class PointerTool extends DefaultTool {
           if (!AppUtil.playerOwns(token)) {
             return;
           }
-          MapTool.getFrame().showTokenPropertiesDialog(token, renderer);
+          MapTool.getFrame().showTokenPropertiesDialog(token, getZone());
         }
       }
       return;
@@ -1694,23 +1695,26 @@ public class PointerTool extends DefaultTool {
       builder.append("<table><tr><td valign=top>");
     }
     if (showGMNotes || showNotes) {
-      builder.append("<b><span class='title'>").append(marker.name());
+      builder.append("<span class='title'>").append(marker.name());
       if (marker.gmName() != null && !marker.name().equals(marker.gmName())) {
         builder.append(" (").append(marker.gmName()).append(")");
       }
-      builder.append("</span></b><br>");
+      builder.append("</span>");
     }
 
     if (showNotes) {
-      builder.append(
-          HTMLUtil.htmlize(marker.playerNotes().note(), marker.playerNotes().mimeType()));
+      builder
+          .append("<hr>")
+          .append(HTMLUtil.htmlize(marker.playerNotes().note(), marker.playerNotes().mimeType()));
     }
     if (showGMNotes) {
       if (showNotes) {
         // add a gap and heading between player and gmNotes
-        builder.append("<br><br><b><span class='title'>GM Notes</span></b><br>");
+        builder.append("<br><br><span class='title'>GM Notes</span><br>");
       }
-      builder.append(HTMLUtil.htmlize(marker.gmNotes().note(), marker.gmNotes().mimeType()));
+      builder
+          .append("<hr>")
+          .append(HTMLUtil.htmlize(marker.gmNotes().note(), marker.gmNotes().mimeType()));
     }
     if (marker.imageKey() != null) {
       BufferedImage image = ImageManager.getImageAndWait(marker.imageKey());

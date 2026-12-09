@@ -27,7 +27,6 @@ import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.functions.json.JSONMacroFunctions;
 import net.rptools.maptool.client.tool.drawing.DrawingPointerTool;
 import net.rptools.maptool.client.tool.drawing.TemplatePointerTool;
-import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.*;
 import net.rptools.maptool.model.drawing.*;
@@ -80,14 +79,12 @@ public class DrawingMiscFunctions extends DrawingFunctions {
       // [drawingRef [, mapRef]]
       FunctionUtil.checkNumberParam(FUNC_DUPLICATE_DRAWABLE, parameters, 0, 2);
 
-      ZoneRenderer renderer =
-          FunctionUtil.getZoneRendererFromParam(FUNC_DUPLICATE_DRAWABLE, parameters, 1);
-      Zone zone = renderer.getZone();
+      Zone zone = FunctionUtil.getZoneFromParam(FUNC_DUPLICATE_DRAWABLE, parameters, 1);
       DrawnElement de =
           !parameters.isEmpty()
               ? findDrawnElement(FUNC_DUPLICATE_DRAWABLE, zone, parameters.getFirst().toString())
               : getSingleSelectedDrawnElement(FUNC_DUPLICATE_DRAWABLE, zone);
-      return duplicateDrawnElement(renderer, de);
+      return duplicateDrawnElement(zone, de);
 
     } else if (FUNC_GET_SELECTED_DRAWABLES.equalsIgnoreCase(functionName)) {
       // [delim]
@@ -125,7 +122,7 @@ public class DrawingMiscFunctions extends DrawingFunctions {
       }
 
       // (optional) mapRef - defaults to current zone/map
-      Zone zone = FunctionUtil.getZoneRendererFromParam(functionName, parameters, 4).getZone();
+      Zone zone = FunctionUtil.getZoneFromParam(functionName, parameters, 4);
 
       if (FUNC_GET_DRAWABLES_UNDER_TOKEN.equalsIgnoreCase(functionName)) {
         // (optional) tokenRef - defaults to current token
@@ -169,9 +166,7 @@ public class DrawingMiscFunctions extends DrawingFunctions {
       }
 
       // (optional) renderer & zone/map - defaults to the current
-      ZoneRenderer renderer =
-          FunctionUtil.getZoneRendererFromParam(FUNC_MOVE_DRAWABLE, parameters, 4);
-      Zone zone = renderer.getZone();
+      Zone zone = FunctionUtil.getZoneFromParam(FUNC_MOVE_DRAWABLE, parameters, 4);
 
       // (optional) drawn element - defaults to the drawable selected by the respective pointer tool
       DrawnElement de =
@@ -179,13 +174,13 @@ public class DrawingMiscFunctions extends DrawingFunctions {
               ? findDrawnElement(FUNC_MOVE_DRAWABLE, zone, parameters.get(3).toString())
               : getSingleSelectedDrawnElement(FUNC_MOVE_DRAWABLE, zone);
 
-      moveDrawable(renderer, de, x, y, drawableUnit);
+      moveDrawable(zone, de, x, y, drawableUnit);
       return "";
 
     } else {
       String mapName = parameters.get(0).toString();
       String drawing = parameters.get(1).toString();
-      Zone map = FunctionUtil.getZoneRenderer(functionName, mapName).getZone();
+      Zone map = FunctionUtil.getZone(functionName, mapName);
       if ("movedOverDrawing".equalsIgnoreCase(functionName)) {
         FunctionUtil.checkNumberParam(functionName, parameters, 3, 3);
         String jsonPath = parameters.get(2).toString();
@@ -319,19 +314,22 @@ public class DrawingMiscFunctions extends DrawingFunctions {
   /**
    * Duplicates a drawing or template in place.
    *
-   * @param renderer where to draw
+   * @param zone where to draw
    * @param de the drawn element to duplicate
    * @return the id of the new duplicate drawn element
    */
-  public GUID duplicateDrawnElement(ZoneRenderer renderer, DrawnElement de) {
+  private GUID duplicateDrawnElement(Zone zone, DrawnElement de) {
     Drawable d = de.getDrawable();
     AbstractDrawing ad = (AbstractDrawing) d.copy();
     ad.setId(new GUID());
     // Draw it
-    MapTool.serverCommand().draw(renderer.getZone().getId(), de.getPen(), ad);
+    MapTool.serverCommand().draw(zone.getId(), de.getPen(), ad);
     // Allow it to be undone
-    renderer.getZone().addDrawable(de.getPen(), ad);
-    renderer.repaint();
+    zone.addDrawable(de.getPen(), ad);
+    var renderer = MapTool.getFrame().getZoneRenderer(zone.getId());
+    if (renderer != null) {
+      renderer.repaint();
+    }
     MapTool.getFrame().updateDrawTree();
     MapTool.getFrame().refresh();
     return ad.getId();
@@ -340,16 +338,13 @@ public class DrawingMiscFunctions extends DrawingFunctions {
   /**
    * Move a drawable to position x, y on a map
    *
-   * @param renderer where to draw
+   * @param zone where to draw
    * @param de the drawn element to move
    * @param x where to move to on the x-axis
    * @param y where to move to on the y-axis
    * @param drawableUnit CELLS, DISTANCE, or PIXELS
    */
-  private void moveDrawable(
-      ZoneRenderer renderer, DrawnElement de, int x, int y, DrawableUnit drawableUnit) {
-
-    Zone zone = renderer.getZone();
+  private void moveDrawable(Zone zone, DrawnElement de, int x, int y, DrawableUnit drawableUnit) {
 
     // determine the drawable type and hand off moving it
     switch (de.getDrawable()) {
@@ -376,7 +371,10 @@ public class DrawingMiscFunctions extends DrawingFunctions {
 
     MapTool.serverCommand().updateDrawing(zone.getId(), de.getPen(), de);
     zone.updateDrawable(de, de.getPen());
-    renderer.repaint();
+    var renderer = MapTool.getFrame().getZoneRenderer(zone.getId());
+    if (renderer != null) {
+      renderer.repaint();
+    }
     MapTool.getFrame().updateDrawTree();
     MapTool.getFrame().refresh();
   }

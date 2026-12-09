@@ -575,7 +575,7 @@ public class InitiativeList implements Serializable {
     if (zoneId == null) return;
     LOGGER.debug("Full update");
     // if (AppPreferences.getInitEnableServerSync())
-    MapTool.serverCommand().updateInitiative(this, null);
+    MapTool.serverCommand().updateInitiative(this);
   }
 
   /**

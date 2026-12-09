@@ -180,17 +180,10 @@ public class TemplateFunctions extends DrawingFunctions {
               : new JsonObject();
 
       // (optional) mapRef, defaulting to the current map
-      ZoneRenderer zoneRenderer =
-          FunctionUtil.getZoneRendererFromParam(FUNC_CREATE_TEMPLATE, parameters, 5);
+      Zone zone = FunctionUtil.getZoneFromParam(FUNC_CREATE_TEMPLATE, parameters, 5);
 
       return createTemplate(
-          FUNC_CREATE_TEMPLATE,
-          abstractTemplate,
-          radius,
-          wallPath,
-          drawableUnit,
-          options,
-          zoneRenderer);
+          FUNC_CREATE_TEMPLATE, abstractTemplate, radius, wallPath, drawableUnit, options, zone);
 
     } else if (FUNC_GET_TEMPLATE_RADIUS.equalsIgnoreCase(functionName)) {
       // [units, [templateRef [, mapRef]]]
@@ -211,8 +204,7 @@ public class TemplateFunctions extends DrawingFunctions {
       }
 
       // (optional) mapRef, defaulting to the current map
-      Zone zone =
-          FunctionUtil.getZoneRendererFromParam(FUNC_GET_TEMPLATE_RADIUS, parameters, 2).getZone();
+      Zone zone = FunctionUtil.getZoneFromParam(FUNC_GET_TEMPLATE_RADIUS, parameters, 2);
 
       // (optional) templateRef - defaults to the drawable selected by the respective pointer tool
       DrawnElement de =
@@ -257,7 +249,7 @@ public class TemplateFunctions extends DrawingFunctions {
       }
 
       // zone/map
-      Zone zone = FunctionUtil.getZoneRendererFromParam(functionName, parameters, 2).getZone();
+      Zone zone = FunctionUtil.getZoneFromParam(functionName, parameters, 2);
 
       // (optional) templateRef - defaults to the drawable selected by the respective pointer tool
       DrawnElement de =
@@ -317,9 +309,7 @@ public class TemplateFunctions extends DrawingFunctions {
       }
 
       // (optional) renderer & zone/map - defaults to the current
-      ZoneRenderer renderer =
-          FunctionUtil.getZoneRendererFromParam(FUNC_MOVE_TEMPLATE, parameters, 4);
-      Zone zone = renderer.getZone();
+      Zone zone = FunctionUtil.getZoneFromParam(FUNC_MOVE_TEMPLATE, parameters, 4);
 
       // (optional) drawn element - defaults to the drawable selected by the respective pointer tool
       DrawnElement de =
@@ -332,7 +322,7 @@ public class TemplateFunctions extends DrawingFunctions {
                 "macro.function.template.unknownTemplate", functionName, de.getDrawable().getId()));
       }
 
-      moveTemplate(renderer, de, x, y, drawableUnit);
+      moveTemplate(zone, de, x, y, drawableUnit);
       return "";
     }
 
@@ -352,7 +342,7 @@ public class TemplateFunctions extends DrawingFunctions {
    * @param wallPath XnYnZnNnEnSnWn path notation for wall templates
    * @param drawableUnit which drawableUnits to use
    * @param options template and pen options as a JsonObject
-   * @param renderer the zone renderer
+   * @param zone the zone
    * @return the drawingId of the created template
    * @throws ParserException parser exception
    */
@@ -363,10 +353,10 @@ public class TemplateFunctions extends DrawingFunctions {
       String wallPath,
       DrawableUnit drawableUnit,
       JsonObject options,
-      ZoneRenderer renderer)
+      Zone zone)
       throws ParserException {
 
-    Zone zone = renderer.getZone();
+    ZoneRenderer renderer = MapTool.getFrame().getZoneRenderer(zone);
 
     // template radius to be in CELLS
     int convertedRadius =
@@ -386,7 +376,7 @@ public class TemplateFunctions extends DrawingFunctions {
         options.has("layer") ? options.get("layer").getAsString().toUpperCase(Locale.ROOT) : "";
     Zone.Layer zoneLayer;
     if (layer.isEmpty()) {
-      if (MapTool.getPlayer().isGM()) {
+      if (MapTool.getPlayer().isGM() && renderer != null) {
         zoneLayer = renderer.getActiveLayer();
       } else {
         zoneLayer = Zone.Layer.getDefaultPlayerLayer();
@@ -715,16 +705,13 @@ public class TemplateFunctions extends DrawingFunctions {
    * Moves an {@link AbstractTemplate}'s vertex to position x, y on a map, and if applicable the
    * pathVertex to a related position.
    *
-   * @param renderer where to draw
+   * @param zone where to draw
    * @param de the drawn element
    * @param x where to move to on the x-axis
    * @param y where to move to on the y-axis
    * @param drawableUnit whether x & y are given in CELLS, DISTANCE, or PIXELS
    */
-  private void moveTemplate(
-      ZoneRenderer renderer, DrawnElement de, int x, int y, DrawableUnit drawableUnit) {
-
-    Zone zone = renderer.getZone();
+  private void moveTemplate(Zone zone, DrawnElement de, int x, int y, DrawableUnit drawableUnit) {
     AbstractTemplate at = (AbstractTemplate) de.getDrawable();
 
     CellPoint cp;
@@ -764,7 +751,10 @@ public class TemplateFunctions extends DrawingFunctions {
 
     MapTool.serverCommand().updateDrawing(zone.getId(), de.getPen(), de);
     zone.updateDrawable(de, de.getPen());
-    renderer.repaint();
+    var renderer = MapTool.getFrame().getZoneRenderer(zone);
+    if (renderer != null) {
+      renderer.repaint();
+    }
     MapTool.getFrame().updateDrawTree();
     MapTool.getFrame().refresh();
   }
