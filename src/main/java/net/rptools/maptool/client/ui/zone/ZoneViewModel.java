@@ -15,6 +15,7 @@
 package net.rptools.maptool.client.ui.zone;
 
 import java.awt.Image;
+import java.awt.Rectangle;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Point2D;
@@ -35,6 +36,7 @@ import javax.annotation.Nullable;
 import net.rptools.lib.CollectionUtil;
 import net.rptools.lib.MD5Key;
 import net.rptools.lib.StringUtil;
+import net.rptools.maptool.client.AppPreferences;
 import net.rptools.maptool.client.AppState;
 import net.rptools.maptool.client.AppUtil;
 import net.rptools.maptool.client.MapTool;
@@ -70,9 +72,14 @@ public class ZoneViewModel {
    */
   public record TokenPosition(Token token, Rectangle2D footprintBounds, Area transformedBounds) {
     public static TokenPosition fromToken(Token token, Zone zone) {
-      Rectangle2D footprintBounds = token.getFootprintBounds(zone);
+      Rectangle footprintBounds = token.getFootprintBounds(zone);
+      Area transformedBounds;
+      if (AppPreferences.selectMarqueeAlignToImage.get()) {
+        transformedBounds = new Area(token.getImageBounds(zone));
+      } else {
+        transformedBounds = new Area(footprintBounds);
+      }
 
-      final Area transformedBounds = new Area(footprintBounds);
       if (token.hasFacing() && token.getShape() == Token.TokenShape.TOP_DOWN) {
         // facing defaults to down or -90 degrees
         double centerX = footprintBounds.getCenterX() - token.getAnchorX();
