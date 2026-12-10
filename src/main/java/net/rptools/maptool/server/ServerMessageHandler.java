@@ -638,15 +638,18 @@ public class ServerMessageHandler implements MessageHandler {
   }
 
   private void handle(RemoveLabelMsg msg) {
-    var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-    var labelGUID = GUID.valueOf(msg.getLabelGuid());
+    ModelThread.invokeLater(
+        () -> {
+          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var labelGUID = GUID.valueOf(msg.getLabelGuid());
 
-    var zone = server.getCampaign().getZone(zoneGUID);
-    if (zone == null) {
-      return;
-    }
+          var zone = server.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
 
-    zone.removeLabel(labelGUID);
+          zone.removeLabel(labelGUID);
+        });
   }
 
   private void handle(RemoveAssetMsg msg) {
