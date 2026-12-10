@@ -980,10 +980,14 @@ public class ServerMessageHandler implements MessageHandler {
       server.addAssetProducer(id, producer);
 
     } catch (IllegalArgumentException iae) {
-      // Sending an empty asset will cause a failure of the image to load on the client side,
-      // showing a broken
-      // image instead of blowing up
-      Asset asset = Asset.createBrokenImageAsset(assetID);
+      // No cache file. An asset added in this process is written to the cache in the
+      // background, so a client asking for it straight away (an add-on the host has just
+      // imported) can get here first: send it from memory if it is there. Otherwise send an
+      // empty asset, which shows as a broken image on the client side instead of blowing up.
+      Asset asset = AssetManager.getAsset(assetID);
+      if (asset == null || asset.getData() == null || asset.getData().length == 0) {
+        asset = Asset.createBrokenImageAsset(assetID);
+      }
       var msg = PutAssetMsg.newBuilder().setAsset(asset.toDto());
       server.sendMessage(id, Message.newBuilder().setPutAssetMsg(msg).build());
     }
