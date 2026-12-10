@@ -106,8 +106,7 @@ public class PreferencesDialog extends AbeillePanel {
       getCheckBox("hideMousePointerWhileDragging");
 
   /** Represents a checkbox indicating whether to hide the token stack indicator. */
-  private final JCheckBox hideTokenStackIndicatorCheckBox =
-      getCheckBox("hideMousePointerWhileDragging");
+  private final JCheckBox hideTokenStackIndicatorCheckBox = getCheckBox("hideTokenStackIndicator");
 
   /** A checkbox indicating whether to align the selection marquee with the token layout offset. */
   private final JCheckBox selectionMarqueeAlignToImage =
