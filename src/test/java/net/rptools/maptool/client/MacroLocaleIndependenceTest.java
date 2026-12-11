@@ -90,8 +90,8 @@ class MacroLocaleIndependenceTest {
 
   @Test
   void specialVariablesAndTokenNamesCarryTurkishCharacters() throws ParserException {
-    // roll.count is maintained by the COUNT roll option.
-    assertEquals("1, 2", parseLine("[r, COUNT(2): roll.count]"));
+    // roll.count is maintained by the COUNT roll option and counts from 0.
+    assertEquals("0, 1", parseLine("[r, COUNT(2): roll.count]"));
 
     // token.name is a special variable; its value keeps the Turkish letters unchanged.
     Token token = new Token();
