@@ -114,7 +114,7 @@ public class DrawingMiscFunctions extends DrawingFunctions {
       // (optional) layer, defaults to null, i.e. all layers
       Zone.Layer layer = null;
       if (parameters.size() > 2) {
-        String argLayer = parameters.get(2).toString().toUpperCase();
+        String argLayer = parameters.get(2).toString().toUpperCase(Locale.ROOT);
         if (!argLayer.equals("*")) {
           // getByName also handles turning HIDDEN -> GM
           layer = Zone.Layer.getByName(argLayer);

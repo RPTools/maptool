@@ -35,6 +35,7 @@ import com.vladsch.flexmark.util.misc.Extension;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.util.FunctionUtil;
 import net.rptools.parser.Parser;
@@ -116,7 +117,8 @@ public class MarkDownFunctions extends AbstractFunction {
 
     // Cleanse optionalExtensions into an array to allow exact matches later on.
     List<String> optionalExtensionsList =
-        new ArrayList<>(Arrays.asList(optionalExtensions.toUpperCase().trim().split("\\s*,\\s*")));
+        new ArrayList<>(
+            Arrays.asList(optionalExtensions.toUpperCase(Locale.ROOT).trim().split("\\s*,\\s*")));
 
     if (!optionalExtensionsList.isEmpty()) {
       if (optionalExtensionsList.contains("*")) {

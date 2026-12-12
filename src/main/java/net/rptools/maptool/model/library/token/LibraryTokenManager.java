@@ -177,7 +177,7 @@ public class LibraryTokenManager {
    * @return if the library at the path is handled by the LibraryToken class.
    */
   public boolean handles(URL path) {
-    if (path.getProtocol().toLowerCase().startsWith(LIBRARY_PROTOCOL)) {
+    if (path.getProtocol().toLowerCase(Locale.ROOT).startsWith(LIBRARY_PROTOCOL)) {
       return !new LibraryManager().usesReservedPrefix(path.getHost());
     } else {
       return false;

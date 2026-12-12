@@ -16,6 +16,7 @@ package net.rptools.maptool.client.macro.impl;
 
 import java.awt.Color;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.MapToolMacroContext;
@@ -86,7 +87,7 @@ public class AddTokenStateMacro implements Macro {
       return;
     } // endif
     String name = tokens[NAME];
-    String overlay = tokens[OVERLAY].toLowerCase();
+    String overlay = tokens[OVERLAY].toLowerCase(Locale.ROOT);
     String param1 = tokens.length > 2 ? tokens[PARAM_1] : null;
     String param2 = tokens.length > 3 ? tokens[PARAM_2] : null;
 
@@ -255,7 +256,7 @@ public class AddTokenStateMacro implements Macro {
     try {
       return Color.decode(name);
     } catch (NumberFormatException e) {
-      if (!MapToolUtil.isValidColor(name.toLowerCase())) {
+      if (!MapToolUtil.isValidColor(name.toLowerCase(Locale.ROOT))) {
         throw new IllegalArgumentException(I18N.getText("addtokenstate.invalidColor", name), e);
       } // endif
       return MapToolUtil.getColor(name);
@@ -289,9 +290,9 @@ public class AddTokenStateMacro implements Macro {
   private Quadrant findCorner(String name) {
     try {
       if (name == null) return Quadrant.SOUTH_EAST;
-      return Quadrant.valueOf(name.toUpperCase());
+      return Quadrant.valueOf(name.toUpperCase(Locale.ROOT));
     } catch (IllegalArgumentException e) {
-      if (!CORNER_MAP.containsKey(name.toLowerCase())) {
+      if (!CORNER_MAP.containsKey(name.toLowerCase(Locale.ROOT))) {
         throw new IllegalArgumentException(I18N.getText("addtokenstate.invalidCorner", name), e);
       } // endif
       return CORNER_MAP.get(name);

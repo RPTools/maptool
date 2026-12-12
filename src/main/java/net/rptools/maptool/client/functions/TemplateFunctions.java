@@ -18,6 +18,7 @@ import com.google.gson.JsonObject;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -133,7 +134,7 @@ public class TemplateFunctions extends DrawingFunctions {
       FunctionUtil.checkNumberParam(FUNC_CREATE_TEMPLATE, parameters, 2, 6);
 
       // template type, determine by name (i.e. enum value)
-      String templateType = parameters.getFirst().toString().toUpperCase().trim();
+      String templateType = parameters.getFirst().toString().toUpperCase(Locale.ROOT).trim();
       TemplateType tt;
       try {
         tt = TemplateType.valueOf(templateType);
@@ -371,7 +372,8 @@ public class TemplateFunctions extends DrawingFunctions {
 
     // layer to draw the template on, defaults to token layer for a player or the active layer for
     // the GM
-    String layer = options.has("layer") ? options.get("layer").getAsString().toUpperCase() : "";
+    String layer =
+        options.has("layer") ? options.get("layer").getAsString().toUpperCase(Locale.ROOT) : "";
     Zone.Layer zoneLayer;
     if (layer.isEmpty()) {
       if (MapTool.getPlayer().isGM() && renderer != null) {
@@ -424,7 +426,9 @@ public class TemplateFunctions extends DrawingFunctions {
       case BlastTemplate bt -> {
         // blast direction & placement around vertex
         String optionDirection =
-            options.has("direction") ? options.get("direction").getAsString().toUpperCase() : "";
+            options.has("direction")
+                ? options.get("direction").getAsString().toUpperCase(Locale.ROOT)
+                : "";
         if (!Objects.equals(optionDirection, "")) {
           try {
             BlastTemplate.Direction direction = BlastTemplate.Direction.valueOf(optionDirection);
@@ -442,7 +446,9 @@ public class TemplateFunctions extends DrawingFunctions {
       case ConeTemplate ct -> {
         // direction & placement around vertex
         String optionDirection =
-            options.has("direction") ? options.get("direction").getAsString().toUpperCase() : "";
+            options.has("direction")
+                ? options.get("direction").getAsString().toUpperCase(Locale.ROOT)
+                : "";
         ConeTemplate.Direction direction;
         if (!Objects.equals(optionDirection, "")) {
           try {
@@ -585,7 +591,7 @@ public class TemplateFunctions extends DrawingFunctions {
     Matcher m = p.matcher(wallPath);
 
     while (m.find()) {
-      String wallDirection = m.group(1).toLowerCase();
+      String wallDirection = m.group(1).toLowerCase(Locale.ROOT);
       int wallDistance =
           DrawableUnit.convert(
               zone, Integer.parseInt(m.group(2)), drawableUnit, DrawableUnit.CELLS);

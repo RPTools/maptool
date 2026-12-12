@@ -27,6 +27,7 @@ import java.awt.geom.PathIterator;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BiConsumer;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.MapToolVariableResolver;
@@ -266,7 +267,8 @@ public class Topology_Functions extends AbstractFunction {
     for (int i = 0; i < topologyArray.size(); i++) {
       JsonObject topologyObject = topologyArray.get(i).getAsJsonObject();
 
-      Shape topologyShape = Shape.valueOf(topologyObject.get("shape").getAsString().toUpperCase());
+      Shape topologyShape =
+          Shape.valueOf(topologyObject.get("shape").getAsString().toUpperCase(Locale.ROOT));
 
       Zone.TopologyType topologyType;
       if (functionName.equalsIgnoreCase("drawVBL") || functionName.equalsIgnoreCase("eraseVBL")) {
@@ -480,7 +482,8 @@ public class Topology_Functions extends AbstractFunction {
     for (int i = 0; i < topologyArray.size(); i++) {
       JsonObject topologyObject = topologyArray.get(i).getAsJsonObject();
 
-      Shape topologyShape = Shape.valueOf(topologyObject.get("shape").getAsString().toUpperCase());
+      Shape topologyShape =
+          Shape.valueOf(topologyObject.get("shape").getAsString().toUpperCase(Locale.ROOT));
       switch (topologyShape) {
         case RECTANGLE:
           tokenTopology.add(makeRectangle(topologyObject, functionName));

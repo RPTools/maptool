@@ -239,7 +239,7 @@ public class AddOnLibrary implements Library {
       if (path.startsWith(URL_PUBLIC_DIR)) {
         urlsMap.put(path.substring(URL_PUBLIC_DIR.length()), entry.getValue());
       } else if (path.startsWith(MTSCRIPT_DIR)) {
-        if (path.toLowerCase().endsWith(".mts")) {
+        if (path.toLowerCase(Locale.ROOT).endsWith(".mts")) {
           String name = path.substring(MTSCRIPT_DIR.length(), path.length() - 4);
           mtsMap.put(
               name,

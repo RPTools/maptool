@@ -25,6 +25,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.List;
+import java.util.Locale;
 import javax.imageio.ImageIO;
 import net.rptools.lib.MD5Key;
 import net.rptools.maptool.client.MapTool;
@@ -160,7 +161,7 @@ public class TokenImage extends AbstractFunction {
         return "";
       } else {
         JsonObject properties = new JsonObject();
-        properties.addProperty("type", asset.getType().toString().toLowerCase());
+        properties.addProperty("type", asset.getType().toString().toLowerCase(Locale.ROOT));
         properties.addProperty("subtype", asset.getExtension());
         properties.addProperty("id", asset.getMD5Key().toString());
         properties.addProperty("name", asset.getName());
@@ -308,7 +309,7 @@ public class TokenImage extends AbstractFunction {
    */
   public static MD5Key getMD5Key(String assetName, String functionName) throws ParserException {
     String assetId = null;
-    if (assetName.toLowerCase().startsWith("image:")) {
+    if (assetName.toLowerCase(Locale.ROOT).startsWith("image:")) {
       Token imageToken = findImageToken(assetName, functionName);
       if (imageToken == null) {
         throw new ParserException(

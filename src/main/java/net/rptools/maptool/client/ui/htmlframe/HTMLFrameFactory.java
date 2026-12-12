@@ -16,6 +16,7 @@ package net.rptools.maptool.client.ui.htmlframe;
 
 import com.google.common.eventbus.Subscribe;
 import java.awt.*;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.swing.*;
@@ -83,7 +84,7 @@ public class HTMLFrameFactory {
         String[] vals = opt.split("=");
         String key = vals[0].trim();
         String value = vals.length > 1 ? vals[1].trim() : "";
-        String keyLC = key.toLowerCase();
+        String keyLC = key.toLowerCase(Locale.ROOT);
         if (keyLC.equals("input")) {
           try {
             int v = Integer.parseInt(value);
@@ -121,7 +122,7 @@ public class HTMLFrameFactory {
           try {
             zOrder = Integer.parseInt(value);
           } catch (NumberFormatException e) {
-            String funcName = frameType.toString().toLowerCase();
+            String funcName = frameType.toString().toLowerCase(Locale.ROOT);
             String msg = I18N.getText("macro.function.general.argumentKeyTypeI", funcName, keyLC);
             throw new ParserException(msg);
           }

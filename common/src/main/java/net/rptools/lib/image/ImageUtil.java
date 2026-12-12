@@ -23,6 +23,7 @@ import java.awt.image.ImageObserver;
 import java.awt.image.PixelGrabber;
 import java.io.*;
 import java.util.Arrays;
+import java.util.Locale;
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import net.rptools.lib.MathUtil;
@@ -36,7 +37,7 @@ import org.apache.logging.log4j.Logger;
 public class ImageUtil {
   public static final FilenameFilter SUPPORTED_IMAGE_FILE_FILTER =
       (dir, name) -> {
-        name = name.toLowerCase();
+        name = name.toLowerCase(Locale.ROOT);
         return Arrays.asList(ImageIO.getReaderFileSuffixes()).contains(name);
       };
 

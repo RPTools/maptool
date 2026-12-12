@@ -23,6 +23,7 @@ import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 import net.rptools.lib.StringUtil;
 import net.rptools.maptool.client.MapTool;
@@ -76,7 +77,7 @@ public class SightSyntax {
         for (String arg : args) {
           assert !arg.isEmpty(); // The split() uses "one or more spaces", removing empty strings
           try {
-            shape = ShapeType.valueOf(arg.toUpperCase());
+            shape = ShapeType.valueOf(arg.toUpperCase(Locale.ROOT));
             continue;
           } catch (IllegalArgumentException iae) {
             // Expected when not defining a shape
@@ -199,7 +200,7 @@ public class SightSyntax {
     for (SightType sight : sightTypeMap) {
       builder.append(sight.getName()).append(": ");
 
-      builder.append(sight.getShape().name().toLowerCase()).append(" ");
+      builder.append(sight.getShape().name().toLowerCase(Locale.ROOT)).append(" ");
 
       switch (sight.getShape()) {
         case SQUARE, CIRCLE, GRID, HEX:

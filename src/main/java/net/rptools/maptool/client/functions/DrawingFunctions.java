@@ -22,6 +22,7 @@ import java.awt.geom.PathIterator;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.tool.drawing.DrawingPointerTool;
 import net.rptools.maptool.client.tool.drawing.TemplatePointerTool;
@@ -296,7 +297,7 @@ public class DrawingFunctions extends AbstractFunction {
    */
   protected Layer getLayer(String layer) {
     try {
-      return Layer.valueOf(layer.toUpperCase());
+      return Layer.valueOf(layer.toUpperCase(Locale.ROOT));
     } catch (IllegalArgumentException e) {
       return Layer.getDefaultPlayerLayer();
     }

@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -189,7 +190,7 @@ public class SoundFunctions extends AbstractFunction {
    * @param strUri the String uri of the stream or clip. Can also be "*", "streams", or "clips".
    */
   private static Object getSoundProperties(String strUri) {
-    switch (strUri.toLowerCase()) {
+    switch (strUri.toLowerCase(Locale.ROOT)) {
       case "streams":
         return MediaPlayerAdapter.getStreamProperties("*");
       case "clips":
@@ -214,7 +215,7 @@ public class SoundFunctions extends AbstractFunction {
    * @param strUri the String uri of the stream or clip. Can also be "*", "streams", or "clips".
    */
   private static void stopSound(String strUri, boolean remove, double fadeout) {
-    switch (strUri.toLowerCase()) {
+    switch (strUri.toLowerCase(Locale.ROOT)) {
       case "streams":
         MediaPlayerAdapter.stopStream("*", remove, fadeout);
         break;
@@ -247,7 +248,7 @@ public class SoundFunctions extends AbstractFunction {
       return mapSounds.get(strUri);
     }
 
-    if (!isWeb(strUri) && !strUri.toUpperCase().startsWith("FILE")) {
+    if (!isWeb(strUri) && !strUri.toUpperCase(Locale.ROOT).startsWith("FILE")) {
       strUri = "FILE:/" + strUri;
     }
 
@@ -288,7 +289,7 @@ public class SoundFunctions extends AbstractFunction {
    * @return true if String uri is URL, false otherwise
    */
   private static boolean isWeb(String strUri) {
-    String s = strUri.trim().toLowerCase();
+    String s = strUri.trim().toLowerCase(Locale.ROOT);
     return s.startsWith("http://") || s.startsWith("https://");
   }
 

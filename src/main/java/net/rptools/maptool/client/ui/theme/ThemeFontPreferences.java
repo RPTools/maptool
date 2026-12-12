@@ -125,7 +125,8 @@ public class ThemeFontPreferences extends AbeillePanel {
       } else {
         // all the generic sizes plus headings
         label.setLabelType(
-            FlatLabel.LabelType.valueOf(key.substring(0, key.indexOf(".")).toLowerCase()));
+            FlatLabel.LabelType.valueOf(
+                key.substring(0, key.indexOf(".")).toLowerCase(Locale.ROOT)));
       }
 
       Component placeHolder = getLabel(key + ".chooser");

@@ -247,7 +247,7 @@ public class JsonHtmlFunctions {
       throws ParserException {
     String sort = getAsString(functionName, json, key, "n");
     if (sort.isEmpty()) return SortMethod.NONE;
-    switch (sort.toLowerCase().charAt(0)) {
+    switch (sort.toLowerCase(Locale.ROOT).charAt(0)) {
       case 'a':
         return SortMethod.ASCENDING;
       case 'd':
@@ -331,7 +331,8 @@ public class JsonHtmlFunctions {
               .append(htmlAttr("data-json-path", jsonPath))
               .append(">");
         } else {
-          if (optionAssetImage && jsonValue.trim().toLowerCase().matches("^asset://.*")) {
+          if (optionAssetImage
+              && jsonValue.trim().toLowerCase(Locale.ROOT).matches("^asset://.*")) {
             // return asset values as a html img
             html.append("<img")
                 .append(htmlAttr("class", "asset"))

@@ -47,7 +47,7 @@ public class EventMacroUtil {
     List<Token> found = new ArrayList<>();
     for (Zone zone : MapTool.getClient().getCampaign().getZones()) {
       List<Token> tokenList =
-          zone.getTokensFiltered(t -> t.getName().toLowerCase().startsWith("lib:"));
+          zone.getTokensFiltered(t -> t.getName().toLowerCase(Locale.ROOT).startsWith("lib:"));
       var nonGms = MapTool.getNonGMs();
       for (Token token : tokenList) {
         // If the token is not owned by everyone and all owners are GMs then we are in

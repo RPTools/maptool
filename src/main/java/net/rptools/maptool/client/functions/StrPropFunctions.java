@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -115,9 +116,9 @@ public class StrPropFunctions extends AbstractFunction {
         if (keyValueMatcher.find()) {
           String propKey = keyValueMatcher.group(1).trim();
           String propValue = keyValueMatcher.group(2).trim();
-          map.put(propKey.toUpperCase(), propValue);
+          map.put(propKey.toUpperCase(Locale.ROOT), propValue);
           oldKeys.add(propKey);
-          oldKeysNormalized.add(propKey.toUpperCase());
+          oldKeysNormalized.add(propKey.toUpperCase(Locale.ROOT));
         }
       }
     }
@@ -219,7 +220,7 @@ public class StrPropFunctions extends AbstractFunction {
     parse(props, map, oldKeys, oldKeysNormalized, delim);
 
     userKey = parameters.get(1).toString(); // the key being passed in
-    String value = map.get(userKey.toUpperCase());
+    String value = map.get(userKey.toUpperCase(Locale.ROOT));
     if (value != null) {
       Integer intval = strToInt(value);
       retval = (intval == null) ? value : new BigDecimal(intval);
@@ -265,17 +266,17 @@ public class StrPropFunctions extends AbstractFunction {
 
     userKey = parameters.get(1).toString(); // the key being passed in
     userValue = parameters.get(2).toString();
-    map.put(userKey.toUpperCase(), userValue);
+    map.put(userKey.toUpperCase(Locale.ROOT), userValue);
     // Reconstruct the property string, in the same order as the original.
     // If the key already existed, preserve the case of the original key string.
     StringBuilder sb = new StringBuilder();
-    if (!oldKeysNormalized.contains(userKey.toUpperCase())) {
+    if (!oldKeysNormalized.contains(userKey.toUpperCase(Locale.ROOT))) {
       oldKeys.add(userKey);
     }
     int size = oldKeys.size();
     delim = " " + delim + " ";
     for (String k : oldKeys) {
-      String v = map.get(k.toUpperCase());
+      String v = map.get(k.toUpperCase(Locale.ROOT));
       sb.append(k);
       sb.append("=");
       sb.append(v);
@@ -328,7 +329,7 @@ public class StrPropFunctions extends AbstractFunction {
     delim = " " + delim + " ";
     for (String k : oldKeys) {
       if (k.compareToIgnoreCase(userKey) == 0) continue;
-      String v = map.get(k.toUpperCase());
+      String v = map.get(k.toUpperCase(Locale.ROOT));
       sb.append(k);
       sb.append("=");
       sb.append(v);
@@ -429,7 +430,7 @@ public class StrPropFunctions extends AbstractFunction {
       // with spaces in their names though (well, we could, but the script could never access them)
       // so filter out names with spaces.
       if (!k.contains(" ")) {
-        String v = map.get(k.toUpperCase());
+        String v = map.get(k.toUpperCase(Locale.ROOT));
         if (v != null) {
           count++;
           switch (option) {
@@ -633,7 +634,7 @@ public class StrPropFunctions extends AbstractFunction {
     if (index < 0 || index >= oldKeys.size()) {
       value = "";
     } else {
-      value = map.get(oldKeys.get(index).toUpperCase());
+      value = map.get(oldKeys.get(index).toUpperCase(Locale.ROOT));
     }
 
     if (value != null) {
@@ -697,7 +698,7 @@ public class StrPropFunctions extends AbstractFunction {
       }
       String entry = entryFormat;
       entry = entry.replaceAll("\\%key", key);
-      String value = map.get(key.toUpperCase());
+      String value = map.get(key.toUpperCase(Locale.ROOT));
       value = fullyQuoteString(value);
       entry = entry.replaceAll("\\%value", value);
       sb.append(entry);

@@ -27,6 +27,7 @@ import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedList;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -563,7 +564,7 @@ public class HTMLWebViewManager {
    * @return {@code true} if the WebView should handle it/
    */
   private boolean webViewHandledHref(String href) {
-    String href2 = href.toLowerCase();
+    String href2 = href.toLowerCase(Locale.ROOT);
     if (href.startsWith("lib://")) {
       return true;
     } else if (href.startsWith("./")) {
@@ -586,7 +587,7 @@ public class HTMLWebViewManager {
 
     final String href = ((Element) event.getCurrentTarget()).getAttribute("href");
     if (href != null && !href.equals("")) {
-      String href2 = href.trim().toLowerCase();
+      String href2 = href.trim().toLowerCase(Locale.ROOT);
       if (!webViewHandledHref(href2)) {
         if (href2.startsWith("macro")) {
           // ran as macroLink;
@@ -704,7 +705,7 @@ public class HTMLWebViewManager {
       String name, value;
       if (collection.item(i) instanceof HTMLInputElement) {
         HTMLInputElement element = (HTMLInputElement) collection.item(i);
-        String type = element.getType().toLowerCase();
+        String type = element.getType().toLowerCase(Locale.ROOT);
         if (type.equals("checkbox") || type.equals("radio")) {
           if (element.getChecked()) {
             name = element.getName();

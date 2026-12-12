@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import javax.annotation.Nullable;
 import javax.imageio.ImageIO;
@@ -415,7 +416,7 @@ public class ExportDialog extends JDialog {
         if (file.getName().endsWith("/")) {
           MapTool.showError("Filename must not end with a slash ('/')");
           return;
-        } else if (!file.getName().toLowerCase().endsWith(".png")) {
+        } else if (!file.getName().toLowerCase(Locale.ROOT).endsWith(".png")) {
           file = new File(file.getAbsolutePath() + ".png");
         }
         exportLocation = new LocalLocation(file);
@@ -430,7 +431,7 @@ public class ExportDialog extends JDialog {
         if (path.endsWith("/")) {
           MapTool.showError("Path must not end with a slash ('/')");
           return;
-        } else if (!path.toLowerCase().endsWith(".png")) {
+        } else if (!path.toLowerCase(Locale.ROOT).endsWith(".png")) {
           path += ".png";
         }
         exportLocation = new FTPLocation(username, password, host, path);

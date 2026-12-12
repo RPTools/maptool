@@ -25,6 +25,7 @@ import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -98,7 +99,7 @@ public class TokenTerrainModifierFunctions extends AbstractFunction {
       firstParameter = FunctionUtil.paramAsString("getTerrainModifier", args, 0, false);
     }
 
-    if ("json".equals(firstParameter.toLowerCase())) {
+    if ("json".equals(firstParameter.toLowerCase(Locale.ROOT))) {
       Token token = FunctionUtil.getTokenFromParam(resolver, "getTerrainModifier", args, 1, 2);
       return getTerrainModifierInfo(token);
     } else {

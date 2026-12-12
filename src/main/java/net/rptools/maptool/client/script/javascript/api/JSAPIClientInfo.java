@@ -73,7 +73,7 @@ public class JSAPIClientInfo implements MapToolJSAPIInterface {
     Map<String, Object> libInfo = new HashMap<>();
     for (Zone zone : MapTool.getClient().getCampaign().getZones()) {
       for (Token token : zone.getAllTokens()) {
-        if (token.getName().toLowerCase().startsWith("lib:")) {
+        if (token.getName().toLowerCase(Locale.ROOT).startsWith("lib:")) {
           if (token.getProperty("libversion") != null) {
             libInfo.put(token.getName(), token.getProperty("libversion").toString());
           } else {
