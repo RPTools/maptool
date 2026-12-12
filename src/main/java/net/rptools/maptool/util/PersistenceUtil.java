@@ -860,8 +860,13 @@ public class PersistenceUtil {
       if (!AssetManager.hasAsset(asset)) {
         AssetManager.putAsset(asset);
       }
-      AddOnLibrary addOnLibrary = new AddOnLibraryImporter().importFromAsset(asset);
-      libraryManager.registerAddOnLibrary(addOnLibrary);
+      try {
+        AddOnLibrary addOnLibrary = new AddOnLibraryImporter().importFromAsset(asset);
+        libraryManager.registerAddOnLibrary(addOnLibrary);
+      } catch (IOException e) {
+        // One broken add-on must not stop the rest of the campaign from loading.
+        MapTool.showError(I18N.getText("library.import.error", libraryNamespace), e);
+      }
     }
   }
 

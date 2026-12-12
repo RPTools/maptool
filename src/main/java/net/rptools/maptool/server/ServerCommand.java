@@ -244,7 +244,7 @@ public interface ServerCommand {
 
   void setTokenMaskTopology(Token token, @Nullable Area area, Zone.TopologyType topologyType);
 
-  void setTokenFootprint(Zone zone, Token token, GridType gridType, GUID footprintId);
+  void setTokenFootprint(Token token, GridType gridType, GUID footprintId);
 
   void setTokenXY(Token token, int x, int y);
 

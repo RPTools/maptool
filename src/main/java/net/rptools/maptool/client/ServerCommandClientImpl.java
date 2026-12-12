@@ -235,7 +235,7 @@ public class ServerCommandClientImpl implements ServerCommand {
    * @param token the token to be updated
    */
   private void updateTokenProperty(Token token, List<TokenUpdateDto> updates) {
-    updateTokenProperty(token.getZoneRenderer().getZone(), token, updates);
+    updateTokenProperty(token.getZone(), token, updates);
   }
 
   /**
@@ -243,18 +243,20 @@ public class ServerCommandClientImpl implements ServerCommand {
    *
    * @param token the token to be updated
    */
-  private void updateTokenProperty(Zone zone, Token token, List<TokenUpdateDto> updates) {
+  private void updateTokenProperty(@Nullable Zone zone, Token token, List<TokenUpdateDto> updates) {
     // Update locally right away.
-    token.updateProperties(zone, updates);
-
+    token.updateProperties(updates);
     // And then update remotely.
-    var msg =
-        UpdateTokenMsg.newBuilder()
-            .setTokenGuid(token.getId().toDto())
-            .setZoneGuid(zone.getId().toDto())
-            .addAllUpdate(updates)
-            .build();
-    makeServerCall(Message.newBuilder().setUpdateTokenPropertyMsg(msg).build());
+    // But if we don't have a zone, then there's no way to identify the token remotely.
+    if (zone != null) {
+      var msg =
+          UpdateTokenMsg.newBuilder()
+              .setTokenGuid(token.getId().toDto())
+              .setZoneGuid(zone.getId().toDto())
+              .addAllUpdate(updates)
+              .build();
+      makeServerCall(Message.newBuilder().setUpdateTokenPropertyMsg(msg).build());
+    }
   }
 
   public void putLabel(GUID zoneGUID, Label label) {
@@ -768,9 +770,8 @@ public class ServerCommandClientImpl implements ServerCommand {
   }
 
   @Override
-  public void setTokenFootprint(Zone zone, Token token, GridType gridType, GUID footprintId) {
+  public void setTokenFootprint(Token token, GridType gridType, GUID footprintId) {
     updateTokenProperty(
-        zone,
         token,
         List.of(
             TokenUpdateDto.newBuilder()

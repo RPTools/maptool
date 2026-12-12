@@ -35,7 +35,6 @@ import net.rptools.lib.MD5Key;
 import net.rptools.maptool.client.AppUtil;
 import net.rptools.maptool.client.ClientMessageHandler;
 import net.rptools.maptool.client.MapTool;
-import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.sheet.stats.StatSheetProperties;
 import net.rptools.maptool.server.Mapper;
@@ -392,6 +391,9 @@ public class Token implements Cloneable {
 
   private boolean allowURIAccess = false;
 
+  /** The {@link Zone} that owns the token. */
+  private transient @Nullable Zone zone;
+
   /**
    * Constructor from another token, with the option to keep the token id
    *
@@ -412,6 +414,8 @@ public class Token implements Cloneable {
    */
   public Token(Token token) {
     this(token.name, token.getImageAssetId());
+
+    // Intentionally does not copy the Zone.
 
     x = token.x;
     y = token.y;
@@ -531,6 +535,8 @@ public class Token implements Cloneable {
    * token/map was imported.
    */
   public void imported() {
+    zone = null;
+
     // anchorX, anchorY?
     beingImpersonated = false;
     // hasSight?
@@ -549,6 +555,14 @@ public class Token implements Cloneable {
       log.error("Error while defaulting sight type", e);
       sightType = MapTool.getCampaign().getCampaignProperties().getDefaultSightType();
     }
+  }
+
+  public @Nullable Zone getZone() {
+    return this.zone;
+  }
+
+  public void setZone(@Nullable Zone zone) {
+    this.zone = zone;
   }
 
   public void setHasSight(boolean hasSight) {
@@ -1177,30 +1191,6 @@ public class Token implements Cloneable {
     this.name = name;
   }
 
-  /**
-   * Validate a token name by testing for duplicates. There is a potential exposure of information
-   * to the player in this method: through repeated attempts to name a token they own to another
-   * name, they could determine which token names the GM is already using. Fortunately, the
-   * showError() call makes this extremely unlikely due to the interactive nature of a failure.
-   *
-   * @param name the new name of the token
-   * @throws ParserException thrown if a token has the same name
-   */
-  public void validateName(String name) throws ParserException {
-    if (!MapTool.getPlayer().isGM() && !MapTool.getParser().isMacroTrusted()) {
-      Zone curZone = getZoneRenderer().getZone();
-      List<Token> tokensList = curZone.getAllTokens();
-
-      for (Token token : tokensList) {
-        String curTokenName = token.getName();
-        if (curTokenName.equalsIgnoreCase(name) && !(token.equals(this))) {
-          MapTool.showError(I18N.getText("Token.error.unableToRename", name));
-          throw new ParserException(I18N.getText("Token.error.unableToRename", name));
-        }
-      }
-    }
-  }
-
   public MD5Key getImageAssetId() {
     return image;
   }
@@ -1294,22 +1284,6 @@ public class Token implements Cloneable {
 
   public GUID getId() {
     return id;
-  }
-
-  public ZoneRenderer getZoneRenderer() { // Returns the ZoneRenderer the token is on
-    ZoneRenderer zoneRenderer = MapTool.getFrame().getCurrentZoneRenderer();
-    Token token = zoneRenderer.getZone().getToken(getId());
-
-    if (token == null) {
-      List<ZoneRenderer> zrenderers = MapTool.getFrame().getZoneRenderers();
-      for (ZoneRenderer zr : zrenderers) {
-        token = zr.getZone().getToken(getId());
-        if (token != null) {
-          return zr;
-        }
-      }
-    }
-    return zoneRenderer;
   }
 
   public void setId(GUID id) {
@@ -2213,7 +2187,10 @@ public class Token implements Cloneable {
    * @return The List of initiative
    */
   public List<InitiativeList.TokenInitiative> getInitiatives() {
-    Zone zone = getZoneRenderer().getZone();
+    if (zone == null) {
+      return Collections.emptyList();
+    }
+
     List<Integer> list = zone.getInitiativeList().indexOf(this);
     if (list.isEmpty()) {
       return Collections.emptyList();
@@ -2231,7 +2208,10 @@ public class Token implements Cloneable {
    * @return The first token initiative value for the token
    */
   public InitiativeList.TokenInitiative getInitiative() {
-    Zone zone = getZoneRenderer().getZone();
+    if (zone == null) {
+      return null;
+    }
+
     List<Integer> list = zone.getInitiativeList().indexOf(this);
     if (list.isEmpty()) {
       return null;
@@ -2265,9 +2245,6 @@ public class Token implements Cloneable {
         getMacroPropertiesMap(secure).remove(nextProp.getIndex());
       }
     }
-    MapTool.serverCommand()
-        .putToken(MapTool.getFrame().getCurrentZoneRenderer().getZone().getId(), this);
-    MapTool.getFrame().resetTokenPanels();
   }
 
   public void deleteAllMacros(Boolean secure) {
@@ -2275,14 +2252,9 @@ public class Token implements Cloneable {
     for (MacroButtonProperties nextProp : tempMacros) {
       // Lee: maybe erasing the command will suffice to fix the hotkey bug.
       nextProp.setCommand("");
-      getMacroPropertiesMap(secure).remove(nextProp.getIndex()); // switched with above line
-      // to resolve panel render
-      // timing problem.
+      // switched with above line to resolve panel render timing problem.
+      getMacroPropertiesMap(secure).remove(nextProp.getIndex());
     }
-
-    MapTool.serverCommand()
-        .putToken(MapTool.getFrame().getCurrentZoneRenderer().getZone().getId(), this);
-    MapTool.getFrame().resetTokenPanels();
   }
 
   public void renameMacroGroup(String oldMacroGroup, String newMacroGroup) {
@@ -2293,9 +2265,6 @@ public class Token implements Cloneable {
         nextProp.setGroup(newMacroGroup);
       }
     }
-    MapTool.serverCommand()
-        .putToken(MapTool.getFrame().getCurrentZoneRenderer().getZone().getId(), this);
-    MapTool.getFrame().resetTokenPanels();
   }
 
   public static final Comparator<Token> COMPARE_BY_NAME =
@@ -2492,10 +2461,9 @@ public class Token implements Cloneable {
    *
    * <p>Called by {@link ClientMessageHandler} to deal with sent change to token.
    *
-   * @param zone The zone where the token is.
    * @param updates The list of updates to apply to the token.
    */
-  public void updateProperties(Zone zone, List<TokenUpdateDto> updates) {
+  public void updateProperties(List<TokenUpdateDto> updates) {
     var lightChanged = false;
     var topologyTypesChanged = EnumSet.noneOf(Zone.TopologyType.class);
     var macroChanged = false;
@@ -2741,20 +2709,22 @@ public class Token implements Cloneable {
       }
     }
 
-    if (lightChanged) {
-      getZoneRenderer().flushLight();
+    if (zone != null) {
+      if (lightChanged) {
+        zone.lightsChanged();
+      }
+      if (macroChanged) {
+        zone.tokenMacroChanged(this);
+      }
+      if (panelLookChanged) {
+        zone.tokenPanelChanged(this);
+      }
+      if (!topologyTypesChanged.isEmpty()) {
+        zone.tokenMaskTopologyChanged(topologyTypesChanged);
+      }
+      // fire Event.TOKEN_CHANGED, which updates topology if token has VBL
+      zone.tokenChanged(this);
     }
-    if (macroChanged) {
-      zone.tokenMacroChanged(this);
-    }
-    if (panelLookChanged) {
-      zone.tokenPanelChanged(this);
-    }
-    if (!topologyTypesChanged.isEmpty()) {
-      zone.tokenMaskTopologyChanged(topologyTypesChanged);
-    }
-    // fire Event.TOKEN_CHANGED, which updates topology if token has VBL
-    zone.tokenChanged(this);
   }
 
   public static Token fromDto(TokenDto dto) {
