@@ -116,14 +116,37 @@ public class ServerMessageHandler implements MessageHandler {
                 UPDATE_TOKEN_MOVE_MSG,
                 ADD_ADD_ON_LIBRARY_MSG,
                 REMOVE_ADD_ON_LIBRARY_MSG,
-                REMOVE_ALL_ADD_ON_LIBRARIES_MSG,
-                UPDATE_DATA_STORE_MSG,
-                UPDATE_DATA_NAMESPACE_MSG,
-                UPDATE_DATA_MSG,
-                REMOVE_DATA_MSG,
-                REMOVE_DATA_NAMESPACE_MSG,
-                REMOVE_DATA_STORE_MSG ->
+                REMOVE_ALL_ADD_ON_LIBRARIES_MSG ->
             sendToClients(id, msg);
+        // Game data is applied to the server's own copy straight away, not on the model thread:
+        // it is not part of the campaign, and a player joining next must get it.
+        case UPDATE_DATA_STORE_MSG -> {
+          server.getGameData().add(msg.getUpdateDataStoreMsg().getStore());
+          sendToClients(id, msg);
+        }
+        case UPDATE_DATA_NAMESPACE_MSG -> {
+          server.getGameData().add(msg.getUpdateDataNamespaceMsg().getData());
+          sendToClients(id, msg);
+        }
+        case UPDATE_DATA_MSG -> {
+          var dataMsg = msg.getUpdateDataMsg();
+          server.getGameData().set(dataMsg.getType(), dataMsg.getNamespace(), dataMsg.getValue());
+          sendToClients(id, msg);
+        }
+        case REMOVE_DATA_MSG -> {
+          var dataMsg = msg.getRemoveDataMsg();
+          server.getGameData().remove(dataMsg.getType(), dataMsg.getNamespace(), dataMsg.getName());
+          sendToClients(id, msg);
+        }
+        case REMOVE_DATA_NAMESPACE_MSG -> {
+          var dataMsg = msg.getRemoveDataNamespaceMsg();
+          server.getGameData().clearNamespace(dataMsg.getType(), dataMsg.getNamespace());
+          sendToClients(id, msg);
+        }
+        case REMOVE_DATA_STORE_MSG -> {
+          server.getGameData().clear();
+          sendToClients(id, msg);
+        }
         case SET_BOARD_MSG -> {
           handle(msg.getSetBoardMsg());
           sendToClients(id, msg);

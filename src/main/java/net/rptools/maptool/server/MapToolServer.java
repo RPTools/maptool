@@ -97,6 +97,9 @@ public class MapToolServer {
 
   private State currentState;
 
+  /** The server's own copy of the game data, sent to each player who joins. */
+  private final ServerGameData gameData = new ServerGameData();
+
   public MapToolServer(
       @Nullable String id,
       Campaign campaign,
@@ -346,6 +349,15 @@ public class MapToolServer {
       campaign = new Campaign();
     }
     this.campaign = campaign;
+  }
+
+  /**
+   * Returns the server's own copy of the game data.
+   *
+   * @return the server's game data.
+   */
+  public ServerGameData getGameData() {
+    return gameData;
   }
 
   public Campaign getCampaign() {

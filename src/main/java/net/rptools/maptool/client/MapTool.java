@@ -98,6 +98,7 @@ import net.rptools.maptool.model.GUID;
 import net.rptools.maptool.model.TextMessage;
 import net.rptools.maptool.model.Zone;
 import net.rptools.maptool.model.ZoneFactory;
+import net.rptools.maptool.model.gamedata.DataStoreManager;
 import net.rptools.maptool.model.library.LibraryManager;
 import net.rptools.maptool.model.library.url.LibraryURLStreamHandler;
 import net.rptools.maptool.model.player.LocalPlayer;
@@ -1027,6 +1028,8 @@ public class MapTool {
 
     var connections = DirectConnection.create("local");
     server = new MapToolServer(id, new Campaign(campaign), config, useUPnP, policy, playerDatabase);
+    // Like the campaign, the server starts with a copy of this client's game data.
+    server.getGameData().replace(new DataStoreManager().toDto().join());
     client = new MapToolClient(server, campaign, player, connections.clientSide(), keyStore);
 
     if (!server.isPersonalServer()) {
