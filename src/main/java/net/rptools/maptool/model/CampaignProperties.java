@@ -595,6 +595,7 @@ public class CampaignProperties implements Serializable {
           "wisdom",
           "charisma",
           "hp",
+          "maxHp",
           "ac",
           "defense",
           "movement",
@@ -604,7 +605,7 @@ public class CampaignProperties implements Serializable {
     for (String propName : basicPropNames) {
       Permissions visibility =
           switch (propName) {
-            case "hp", "ac" -> Permissions.OWNER;
+            case "hp", "maxHp", "ac" -> Permissions.OWNER;
             case "elevation", "description" -> Permissions.ALL;
             default -> Permissions.NONE;
           };
