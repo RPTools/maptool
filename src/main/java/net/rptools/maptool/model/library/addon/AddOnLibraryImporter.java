@@ -21,7 +21,10 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -62,6 +65,9 @@ public class AddOnLibraryImporter {
 
   /** The name of the file with the slash commands. */
   public static final String SLASH_COMMAND_FILE = "slash_commands.json";
+
+  /** The directory within the content directory where MT MacroScripts are stored. */
+  private static final String MACROSCRIPT_DIRECTORY = "mtscript/";
 
   /** The directory where metadata from the root dir of the zip directory is copied to. */
   public static final String METADATA_DIR = "metadata/";
@@ -156,7 +162,6 @@ public class AddOnLibraryImporter {
           .merge(new InputStreamReader(zip.getInputStream(entry)), builder);
 
       // MT MacroScript properties
-      var pathAssetMap = processAssets(builder.getNamespace(), zip);
       var mtsPropBuilder = MTScriptPropertiesDto.newBuilder();
       ZipEntry mtsPropsZipEntry = zip.getEntry(MACROSCRIPT_PROPERTY_FILE);
       if (mtsPropsZipEntry != null) {
@@ -173,6 +178,10 @@ public class AddOnLibraryImporter {
             .ignoringUnknownFields()
             .merge(new InputStreamReader(zip.getInputStream(eventsZipEntry)), eventPropBuilder);
       }
+
+      // Nothing has been added to MapTool yet, so a broken add-on can still be rejected cleanly.
+      validateEvents(builder.getNamespace(), eventPropBuilder.build(), zip);
+      var pathAssetMap = processAssets(builder.getNamespace(), zip);
 
       // Stat Sheets
       var statSheetsBuilder = AddOnStatSheetsDto.newBuilder();
@@ -230,6 +239,53 @@ public class AddOnLibraryImporter {
     }
 
     return importFromFile(tempFile);
+  }
+
+  /**
+   * Checks that every script named by an event is in the add-on.
+   *
+   * @param namespace namespace of the add-on library.
+   * @param events the events defined by the add-on library.
+   * @param zip the zipfile containing the add-on library.
+   * @throws IOException if an event refers to a file that is not in the add-on.
+   */
+  private void validateEvents(String namespace, AddOnLibraryEventsDto events, ZipFile zip)
+      throws IOException {
+    var files = new HashSet<String>();
+    var macros = new HashSet<String>();
+    for (var entry : zip.stream().filter(e -> !e.isDirectory()).toList()) {
+      String name = entry.getName();
+      if (!name.contains("/")) {
+        files.add(METADATA_DIR + name);
+      } else if (name.startsWith(CONTENT_DIRECTORY)) {
+        String path = name.substring(CONTENT_DIRECTORY.length());
+        files.add(path);
+        if (path.startsWith(MACROSCRIPT_DIRECTORY)
+            && path.toLowerCase(Locale.ROOT).endsWith(".mts")) {
+          macros.add(path.substring(MACROSCRIPT_DIRECTORY.length(), path.length() - 4));
+        }
+      }
+    }
+
+    for (var event : events.getEventsList()) {
+      if (!event.getJs().isEmpty() && !files.contains(event.getJs().replaceFirst("^/", ""))) {
+        throw missingEventFile(namespace, event.getName(), event.getJs());
+      }
+    }
+
+    var mtsEvents = new ArrayList<>(events.getEventsList());
+    mtsEvents.addAll(events.getLegacyEventsList());
+    for (var event : mtsEvents) {
+      String macro = event.getMts();
+      if (!macro.isEmpty() && !macros.contains(macro) && !macros.contains("public/" + macro)) {
+        throw missingEventFile(namespace, event.getName(), macro);
+      }
+    }
+  }
+
+  private static IOException missingEventFile(String namespace, String event, String file) {
+    return new IOException(
+        I18N.getText("library.error.addOn.missingEventFile", namespace, event, file));
   }
 
   /**
