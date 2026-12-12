@@ -31,7 +31,6 @@ import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.GUID;
 import net.rptools.maptool.model.ModelThread;
 import net.rptools.maptool.model.Token;
-import net.rptools.maptool.model.library.Library;
 import net.rptools.maptool.model.library.LibraryManager;
 import net.rptools.maptool.model.library.LibraryNotValidException;
 import net.rptools.maptool.model.library.LibraryNotValidException.Reason;
@@ -189,7 +188,7 @@ public class LibraryTokenManager {
    *
    * @return list of library tokens
    */
-  public CompletableFuture<List<Library>> getLibraries() {
+  public CompletableFuture<List<LibraryToken>> getLibraries() {
     return getMatchingLibraryList(null, null);
   }
 
@@ -202,11 +201,12 @@ public class LibraryTokenManager {
    * @param macro the name of the macro to match or null to ignore
    * @return list of library tokens that match the filters.
    */
-  private CompletableFuture<List<Library>> getMatchingLibraryList(String property, String macro) {
-    return new ThreadExecutionHelper<List<Library>>()
+  private CompletableFuture<List<LibraryToken>> getMatchingLibraryList(
+      String property, String macro) {
+    return new ThreadExecutionHelper<List<LibraryToken>>()
         .runOnSwingThread(
             () -> {
-              List<Library> tokenList = new ArrayList<>();
+              List<LibraryToken> tokenList = new ArrayList<>();
               for (var zone : MapTool.getCampaign().getZones()) {
                 tokenList.addAll(
                     zone
@@ -228,8 +228,8 @@ public class LibraryTokenManager {
    * @param namespace the namespace to return the library for.
    * @return the library for the namespace.
    */
-  public CompletableFuture<Library> getLibrary(String namespace) {
-    return new ThreadExecutionHelper<Library>()
+  public CompletableFuture<LibraryToken> getLibrary(String namespace) {
+    return new ThreadExecutionHelper<LibraryToken>()
         .runOnSwingThread(
             () -> {
               var tokenList = getTokensWithName("lib:" + namespace);
@@ -242,17 +242,17 @@ public class LibraryTokenManager {
   }
 
   /**
-   * Returns the {@link Library} representing the lib:token.
+   * Returns the {@link LibraryToken} representing the lib:token.
    *
    * @param path the path of the lib:token.
-   * @return the {@link Library} representing the lib:token.
+   * @return the {@link LibraryToken} representing the lib:token.
    */
-  public CompletableFuture<Optional<Library>> getLibrary(URL path) {
+  public CompletableFuture<Optional<LibraryToken>> getLibrary(URL path) {
     if (!handles(path)) {
       return CompletableFuture.completedFuture(Optional.empty());
     }
 
-    return new ThreadExecutionHelper<Optional<Library>>()
+    return new ThreadExecutionHelper<Optional<LibraryToken>>()
         .runOnSwingThread(() -> Optional.ofNullable(findLibrary(path)));
   }
 
@@ -262,7 +262,7 @@ public class LibraryTokenManager {
    * @param path the path of the token to find.
    * @return the library token or {@code null} if it can not be found.
    */
-  private static Library findLibrary(URL path) {
+  private static LibraryToken findLibrary(URL path) {
     String name = "lib:" + path.getHost();
     List<Token> tokenList = getTokensWithName(name);
     if (tokenList.size() > 0) {
@@ -316,9 +316,9 @@ public class LibraryTokenManager {
    * @param eventName the name of the event to match.
    * @return the list of tokens that have handlers for the specified legacy token events.
    */
-  public CompletableFuture<List<Library>> getLegacyEventTargets(String eventName) {
+  public CompletableFuture<List<LibraryToken>> getLegacyEventTargets(String eventName) {
     var libs =
-        new ArrayList<Library>(
+        new ArrayList<>(
             libraryTokens.values().stream().filter(l -> l.hasMacro(eventName)).toList());
     return CompletableFuture.completedFuture(libs);
   }

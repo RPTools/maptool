@@ -153,7 +153,7 @@ public class ClassPathAddOnLibrary implements BuiltInLibrary {
   }
 
   @Override
-  public CompletableFuture<LibraryData> getLibraryData() {
+  public LibraryData getLibraryData() {
     return addOnLibrary.getLibraryData();
   }
 
