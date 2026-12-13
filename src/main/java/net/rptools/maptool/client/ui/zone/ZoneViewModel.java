@@ -400,20 +400,34 @@ public class ZoneViewModel {
    * {@link #visibleTokensByLayer}
    */
   private void updateMarkerList() {
-    var isGM = playerView.isGMView();
-
     markerList.clear();
+    markerList.addAll(
+        buildMarkers(tokenPositionsByLayer, visibleTokensByLayer, playerView.isGMView()));
+  }
 
-    for (var entry : tokenPositionsByLayer.entrySet()) {
-      var layer = entry.getKey();
+  /**
+   * Builds the markers for the given token positions.
+   *
+   * <p>The result is ordered bottom to top, matching the render order of the layers (background
+   * first, token layer last), so that searching it in reverse finds the top-most marker first.
+   */
+  static List<Marker> buildMarkers(
+      Map<Zone.Layer, List<TokenPosition>> positionsByLayer,
+      Map<Zone.Layer, Set<GUID>> visibleByLayer,
+      boolean isGM) {
+    var markers = new ArrayList<Marker>();
+
+    var layers = Zone.Layer.values();
+    for (int i = layers.length - 1; i >= 0; --i) {
+      var layer = layers[i];
       if (!layer.isMarkerLayer()) {
         // No markers in this layer, so don't bother iterating over them.
         continue;
       }
 
-      for (var tokenPosition : entry.getValue()) {
+      for (var tokenPosition : positionsByLayer.getOrDefault(layer, List.of())) {
         var token = tokenPosition.token();
-        if (!visibleTokensByLayer.get(layer).contains(token.getId())) {
+        if (!visibleByLayer.getOrDefault(layer, Set.of()).contains(token.getId())) {
           // No value in storing markers the player can't see.
           continue;
         }
@@ -436,10 +450,11 @@ public class ZoneViewModel {
         if (marker.playerNotes() != null
             || marker.imageKey() != null
             || (isGM && marker.gmNotes() != null)) {
-          markerList.add(marker);
+          markers.add(marker);
         }
       }
     }
+    return markers;
   }
 
   /** Updates {@link #tokenStackMap} based on {@link #tokenPositionsByLayer}. */
