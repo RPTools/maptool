@@ -1077,8 +1077,10 @@ public class ServerCommandClientImpl implements ServerCommand {
     var msg =
         UpdatePlayerStatusMsg.newBuilder()
             .setPlayer(player.getName())
-            .setZoneGuid(player.getZoneId().toDto())
             .setLoaded(player.getLoaded());
+    if (player.getZoneId() != null) {
+      msg.setZoneGuid(player.getZoneId().toDto());
+    }
     makeServerCall(Message.newBuilder().setUpdatePlayerStatusMsg(msg).build());
   }
 

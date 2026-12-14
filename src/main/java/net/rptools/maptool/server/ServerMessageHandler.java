@@ -902,9 +902,9 @@ public class ServerMessageHandler implements MessageHandler {
   private void handle(String id, UpdatePlayerStatusMsg updatePlayerStatusMsg) {
     var playerName = updatePlayerStatusMsg.getPlayer();
     var zoneId =
-        updatePlayerStatusMsg.getZoneGuid().equals("")
-            ? null
-            : GUID.fromDto(updatePlayerStatusMsg.getZoneGuid());
+        updatePlayerStatusMsg.hasZoneGuid()
+            ? GUID.fromDto(updatePlayerStatusMsg.getZoneGuid())
+            : null;
     var loaded = updatePlayerStatusMsg.getLoaded();
     server.updatePlayerStatus(playerName, zoneId, loaded);
   }

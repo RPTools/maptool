@@ -14,6 +14,7 @@
  */
 package net.rptools.maptool.model.player;
 
+import javax.annotation.Nullable;
 import net.rptools.lib.cipher.CipherUtil;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.GUID;
@@ -65,7 +66,7 @@ public class Player {
     actualRole = role;
   }
 
-  public GUID getZoneId() {
+  public @Nullable GUID getZoneId() {
     return zoneId;
   }
 

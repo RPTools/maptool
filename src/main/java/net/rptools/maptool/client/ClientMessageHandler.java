@@ -1110,7 +1110,10 @@ public class ClientMessageHandler implements MessageHandler {
 
   private void handle(UpdatePlayerStatusMsg updatePlayerStatusMsg) {
     var playerName = updatePlayerStatusMsg.getPlayer();
-    var zoneGUID = GUID.fromDto(updatePlayerStatusMsg.getZoneGuid());
+    var zoneGUID =
+        updatePlayerStatusMsg.hasZoneGuid()
+            ? GUID.fromDto(updatePlayerStatusMsg.getZoneGuid())
+            : null;
     var loaded = updatePlayerStatusMsg.getLoaded();
 
     Player player =

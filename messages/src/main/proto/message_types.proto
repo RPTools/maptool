@@ -380,7 +380,7 @@ message RemoveDataMsg {
 
 message UpdatePlayerStatusMsg {
   string player = 1;
-  GuidDto zone_guid = 2;
+  optional GuidDto zone_guid = 2;
   bool loaded = 3;
 }
 
