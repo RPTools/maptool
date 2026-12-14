@@ -20,6 +20,7 @@ import java.util.*;
 import java.util.List;
 import net.rptools.lib.ColorUtil;
 import net.rptools.lib.image.ImageUtil;
+import net.rptools.maptool.client.AppPreferences;
 import net.rptools.maptool.client.ui.Scale;
 import net.rptools.maptool.client.ui.zone.ZoneViewModel;
 import net.rptools.maptool.model.*;
@@ -28,42 +29,49 @@ import org.jspecify.annotations.NonNull;
 public class FootprintRenderer {
   private static final double SHRINK = 0.94;
   private static final CellPoint ORIGIN = new CellPoint(0, 0);
-  private static final Map<TokenFootprint, List<CellPoint>> FOOTPRINT_CELLS =
-      new HashMap<>() {
-        {
-          for (GridType gt : GridType.values()) {
-            gt.getFootprints()
-                .forEach(
-                    entry ->
-                        put(
-                            entry.getValue(),
-                            new ArrayList<>(
-                                entry
-                                    .getValue()
-                                    .getOccupiedCells(ORIGIN, gt.getOffsetTranslator()))));
-          }
-        }
-      };
+  private static final Map<TokenFootprint, List<CellPoint>> FOOTPRINT_CELLS = new HashMap<>();
+  private static TokenFootprint hexLarge = null;
+
+  static {
+    try {
+      hexLarge =
+          GridType.HexHorizontal.getFootprints().getEntryByName("Large").orElseThrow().getValue();
+    } catch (NoSuchElementException ignored) {
+    }
+    for (GridType gt : GridType.values()) {
+      gt.getFootprints()
+          .forEach(
+              entry ->
+                  FOOTPRINT_CELLS.put(
+                      entry.getValue(),
+                      new ArrayList<>(
+                          entry.getValue().getOccupiedCells(ORIGIN, gt.getOffsetTranslator()))));
+    }
+  }
 
   public static void paint(
       Graphics g, ZoneViewModel viewModel, ZoneViewModel.TokenPosition position) {
     final Graphics2D g2d = (Graphics2D) g.create();
-    final Token token = position.token();
     final Scale zoneScale = viewModel.getZoneScale();
-    final Rectangle2D footprintBounds = zoneScale.toScreenSpace(position.footprintBounds());
-    final double cx = footprintBounds.getCenterX();
-    final double cy = footprintBounds.getCenterY();
     final Grid grid = viewModel.zone.getGrid();
+    final Token token = position.token();
+    final TokenFootprint footprint = token.getFootprint(grid);
+    final Rectangle2D footprintBounds = zoneScale.toScreenSpace(position.footprintBounds());
+    double cx = footprintBounds.getCenterX();
+    double cy = footprintBounds.getCenterY();
+    final boolean faceEdges = AppPreferences.faceEdge.get();
+    final boolean faceVertices = AppPreferences.faceVertex.get();
     final Area fpArea = new Area();
+
     if (grid.getType().isIsometric()
         && token.getShape().equals(Token.TokenShape.TOP_DOWN)
         && token.hasFacing()) {
       // iso footprints rotate poorly so we build the representation separately
-      fpArea.add(new Area(getGridCellShape(grid, token.getFootprint(grid), token)));
+      fpArea.add(new Area(getGridCellShape(grid, footprint, token)));
     } else {
       // stack cells into area
-      final Shape cellShape = getGridCellShape(grid, token.getFootprint(grid), token);
-      final List<CellPoint> cells = getFootprintCells(token.getFootprint(grid), grid.getType());
+      final Shape cellShape = getGridCellShape(grid, footprint, token);
+      final List<CellPoint> cells = getFootprintCells(footprint, grid.getType());
       cells.forEach(
           cp -> {
             Point2D pt = grid.getCellCenter(cp);
@@ -79,6 +87,16 @@ public class FootprintRenderer {
     fpArea.transform(
         AffineTransform.getTranslateInstance(
             cx - fpArea.getBounds2D().getCenterX(), cy - fpArea.getBounds2D().getCenterY()));
+    // correct centre for lop-sided hex footprints
+    if (footprint.equals(hexLarge)
+        && token.getShape().equals(Token.TokenShape.TOP_DOWN)
+        && token.hasFacing()) {
+      if (grid.getType().isHexHorizontal()) {
+        cy -= zoneScale.getScale() * grid.getCellHeight() / 8d;
+      } else {
+        cx -= zoneScale.getScale() * grid.getCellWidth() / 8d;
+      }
+    }
     // set up the strokes - one for contrasting background, one for the outline
     BasicStroke[] strokes =
         new BasicStroke[] {
@@ -104,11 +122,15 @@ public class FootprintRenderer {
       g2d.draw(new Ellipse2D.Double(cx - diam / 2, cy - diam / 2, diam, diam));
     } else {
       if (token.getShape().equals(Token.TokenShape.TOP_DOWN) && token.hasFacing()) {
-        // align surface with token rotation
-        g2d.rotate(
-            Math.toRadians(token.getFacingInDegrees()),
-            footprintBounds.getCenterX(),
-            footprintBounds.getCenterY());
+        // footprints are axially symmetrical only rotate unsnapped or vertex
+        if (!token.isSnapToGrid() || faceVertices) {
+          // align surface with token rotation
+          int facing = token.getFacingInDegrees();
+          if (faceEdges || faceVertices) {
+            facing = grid.nearestFacing(facing, faceEdges, faceVertices);
+          }
+          g2d.rotate(Math.toRadians(facing), cx, cy);
+        }
       }
       // contrast stroke
       g2d.setStroke(strokes[0]);
@@ -192,21 +214,30 @@ public class FootprintRenderer {
             AffineTransform.getScaleInstance(footprint.getScale(), footprint.getScale())
                 .createTransformedShape(shape);
       } else {
-        // make it a little smaller
+        // make it a little smaller for a gap between cells
         shape = AffineTransform.getScaleInstance(SHRINK, SHRINK).createTransformedShape(shape);
       }
     }
     return shape;
   }
 
-  /** build a rectangle inscribed within an ellipse based on the grid */
+  /**
+   * For single cells, build a rectangle inscribed within an ellipse based on the grid, otherwise a
+   * scaled collection of cells
+   */
   private static @NonNull Shape createIsoShape(Grid grid, TokenFootprint footprint, Token token) {
-    Set<CellPoint> cellPointSet =
-        footprint.getOccupiedCells(new CellPoint(0, 0), grid.getType().getOffsetTranslator());
-    final double rotation = Math.toRadians(token.getFacingInDegrees());
+    List<CellPoint> cellPointSet = getFootprintCells(footprint, grid.getType());
+    int facing = token.getFacingInDegrees();
+    if (AppPreferences.faceEdge.get() || AppPreferences.faceVertex.get()) {
+      facing =
+          grid.nearestFacing(
+              facing, AppPreferences.faceEdge.get(), AppPreferences.faceVertex.get());
+    } else if (token.isSnapToGrid()) {
+      facing = 0;
+    }
+    final double rotation = Math.toRadians(facing);
     double size = grid.getSize();
-    double fpScale = footprint.getScale();
-    fpScale = fpScale == 1 ? SHRINK : fpScale;
+
     if (cellPointSet.size() > 1) {
       List<Point2D.Double> points = cellPointSet.stream().map(grid::getCellCenter).toList();
       final Shape s =
@@ -227,6 +258,8 @@ public class FootprintRenderer {
       a.transform(AffineTransform.getScaleInstance(scaleX, scaleY));
       return a;
     } else {
+      double fpScale = footprint.getScale();
+      fpScale = fpScale == 1 ? SHRINK : fpScale;
       Path2D p = new Path2D.Double();
       size *= fpScale;
       // corner point on ellipse

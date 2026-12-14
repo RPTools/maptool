@@ -277,11 +277,9 @@ public class FogUtil {
 
   /**
    * This function is called by Meta-Shift-O, the token right-click, Expose {@code ->} only
-   * Currently visible menu, from the Client/Server methods calls from
-   * net.rptools.maptool.server.ServerMethodHandler.exposePCArea(GUID), and the macro
-   * exposePCOnlyArea(). It takes the list of all PC tokens with sight and clear their exposed area,
-   * clear the general exposed area, and expose the currently visible area. The server and other
-   * clients are also updated.
+   * Currently visible menu, and the macro exposePCOnlyArea(). It takes the list of all PC tokens
+   * with sight and clear their exposed area, clear the general exposed area, and expose the
+   * currently visible area. The server and other clients are also updated.
    *
    * @author updated Jamz, Merudo
    * @since updated 1.5.8

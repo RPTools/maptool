@@ -14,7 +14,6 @@
  */
 package net.rptools.maptool.client;
 
-import com.google.protobuf.BoolValue;
 import com.google.protobuf.Empty;
 import com.google.protobuf.StringValue;
 import java.awt.Color;
@@ -235,7 +234,7 @@ public class ServerCommandClientImpl implements ServerCommand {
    * @param token the token to be updated
    */
   private void updateTokenProperty(Token token, List<TokenUpdateDto> updates) {
-    updateTokenProperty(token.getZoneRenderer().getZone(), token, updates);
+    updateTokenProperty(token.getZone(), token, updates);
   }
 
   /**
@@ -243,18 +242,20 @@ public class ServerCommandClientImpl implements ServerCommand {
    *
    * @param token the token to be updated
    */
-  private void updateTokenProperty(Zone zone, Token token, List<TokenUpdateDto> updates) {
+  private void updateTokenProperty(@Nullable Zone zone, Token token, List<TokenUpdateDto> updates) {
     // Update locally right away.
-    token.updateProperties(zone, updates);
-
+    token.updateProperties(updates);
     // And then update remotely.
-    var msg =
-        UpdateTokenMsg.newBuilder()
-            .setTokenGuid(token.getId().toDto())
-            .setZoneGuid(zone.getId().toDto())
-            .addAllUpdate(updates)
-            .build();
-    makeServerCall(Message.newBuilder().setUpdateTokenPropertyMsg(msg).build());
+    // But if we don't have a zone, then there's no way to identify the token remotely.
+    if (zone != null) {
+      var msg =
+          UpdateTokenMsg.newBuilder()
+              .setTokenGuid(token.getId().toDto())
+              .setZoneGuid(zone.getId().toDto())
+              .addAllUpdate(updates)
+              .build();
+      makeServerCall(Message.newBuilder().setUpdateTokenPropertyMsg(msg).build());
+    }
   }
 
   public void putLabel(GUID zoneGUID, Label label) {
@@ -439,11 +440,6 @@ public class ServerCommandClientImpl implements ServerCommand {
     makeServerCall(Message.newBuilder().setUpdateMaskTopologyMsg(msg).build());
   }
 
-  public void exposePCArea(GUID zoneGUID) {
-    var msg = ExposePcAreaMsg.newBuilder().setZoneGuid(zoneGUID.toDto());
-    makeServerCall(Message.newBuilder().setExposePcAreaMsg(msg).build());
-  }
-
   public void exposeFoW(GUID zoneGUID, Area area, Set<GUID> selectedToks) {
     // Expose locally right away.
     client.getCampaign().getZone(zoneGUID).exposeArea(area, selectedToks);
@@ -495,10 +491,9 @@ public class ServerCommandClientImpl implements ServerCommand {
     makeServerCall(Message.newBuilder().setSetServerPolicyMsg(msg).build());
   }
 
-  public void updateInitiative(InitiativeList list, Boolean ownerPermission) {
+  public void updateInitiative(InitiativeList list) {
     var msg = UpdateInitiativeMsg.newBuilder();
     if (list != null) msg.setList(list.toDto());
-    if (ownerPermission != null) msg.setOwnerPermission(BoolValue.of(ownerPermission));
     makeServerCall(Message.newBuilder().setUpdateInitiativeMsg(msg).build());
   }
 
@@ -644,12 +639,6 @@ public class ServerCommandClientImpl implements ServerCommand {
   }
 
   @Override
-  public void removeDataNamespace(String type, String namespace) {
-    var msg = RemoveDataNamespaceMsg.newBuilder().setType(type).setNamespace(namespace);
-    makeServerCall(Message.newBuilder().setRemoveDataNamespaceMsg(msg).build());
-  }
-
-  @Override
   public void removeData(String type, String namespace, String name) {
     var msg = RemoveDataMsg.newBuilder().setType(type).setNamespace(namespace).setName(name);
     makeServerCall(Message.newBuilder().setRemoveDataMsg(msg).build());
@@ -769,9 +758,8 @@ public class ServerCommandClientImpl implements ServerCommand {
   }
 
   @Override
-  public void setTokenFootprint(Zone zone, Token token, GridType gridType, GUID footprintId) {
+  public void setTokenFootprint(Token token, GridType gridType, GUID footprintId) {
     updateTokenProperty(
-        zone,
         token,
         List.of(
             TokenUpdateDto.newBuilder()

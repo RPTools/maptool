@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.MapToolMacroContext;
@@ -31,7 +32,6 @@ import net.rptools.maptool.events.MapToolEventBus;
 import net.rptools.maptool.model.Asset;
 import net.rptools.maptool.model.AssetManager;
 import net.rptools.maptool.model.library.addon.AddOnLibrary;
-import net.rptools.maptool.model.library.addon.AddOnLibraryData;
 import net.rptools.maptool.model.library.addon.AddOnLibraryManager;
 import net.rptools.maptool.model.library.addon.AddOnSlashCommandManager;
 import net.rptools.maptool.model.library.addon.TransferableAddOnLibrary;
@@ -132,7 +132,7 @@ public class LibraryManager {
       return CompletableFuture.completedFuture(
           Optional.ofNullable(addOnLibraryManager.getLibrary(path)));
     } else if (libraryTokenManager.handles(path)) {
-      return libraryTokenManager.getLibrary(path);
+      return libraryTokenManager.getLibrary(path).thenApply(o -> o.map(Function.identity()));
     } else {
       return CompletableFuture.completedFuture(Optional.empty());
     }
@@ -295,7 +295,7 @@ public class LibraryManager {
    */
   public List<LibraryInfo> getLibraries(LibraryType libraryType)
       throws ExecutionException, InterruptedException {
-    List<Library> libraries =
+    List<? extends Library> libraries =
         switch (libraryType) {
           case TOKEN -> libraryTokenManager.getLibraries().get();
           case ADD_ON -> addOnLibraryManager.getLibraries();
@@ -419,15 +419,6 @@ public class LibraryManager {
   public void removeAddOnLibrary(String namespace) {
     var library = addOnLibraryManager.getLibrary(namespace);
     if (library != null) {
-      library
-          .getLibraryData()
-          .thenAccept(
-              data -> {
-                if (data instanceof AddOnLibraryData ald) {
-                  ald.setNeedsToBeInitialized(true);
-                }
-              })
-          .join();
       deregisterAddOnLibrary(namespace);
     }
   }
@@ -439,14 +430,7 @@ public class LibraryManager {
    */
   public void removeAddOnLibraries() {
     for (var lib : addOnLibraryManager.getLibraries()) {
-      lib.getLibraryData()
-          .thenAccept(
-              data -> {
-                if (data instanceof AddOnLibraryData ald) {
-                  ald.setNeedsToBeInitialized(true);
-                }
-              })
-          .join();
+      lib.getLibraryData().setNeedsToBeInitialized(true);
     }
     deregisterAddOnLibraries();
   }

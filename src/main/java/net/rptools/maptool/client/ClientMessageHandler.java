@@ -23,7 +23,6 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 import javax.swing.SwingUtilities;
 import net.rptools.clientserver.simple.MessageHandler;
@@ -33,7 +32,6 @@ import net.rptools.maptool.client.functions.ExecFunction;
 import net.rptools.maptool.client.functions.MacroLinkFunction;
 import net.rptools.maptool.client.ui.MapToolFrame;
 import net.rptools.maptool.client.ui.tokenpanel.InitiativePanel;
-import net.rptools.maptool.client.ui.zone.FogUtil;
 import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
 import net.rptools.maptool.client.ui.zone.renderer.ZoneRendererFactory;
 import net.rptools.maptool.events.MapToolEventBus;
@@ -118,7 +116,6 @@ public class ClientMessageHandler implements MessageHandler {
         case EXEC_FUNCTION_MSG -> handle(msg.getExecFunctionMsg());
         case EXEC_LINK_MSG -> handle(msg.getExecLinkMsg());
         case EXPOSE_FOW_MSG -> handle(msg.getExposeFowMsg());
-        case EXPOSE_PC_AREA_MSG -> handle(msg.getExposePcAreaMsg());
         case HIDE_FOW_MSG -> handle(msg.getHideFowMsg());
         case HIDE_POINTER_MSG -> handle(msg.getHidePointerMsg());
         case MESSAGE_MSG -> handle(msg.getMessageMsg());
@@ -151,7 +148,6 @@ public class ClientMessageHandler implements MessageHandler {
         case UPDATE_DATA_NAMESPACE_MSG -> handle(msg.getUpdateDataNamespaceMsg());
         case UPDATE_DATA_MSG -> handle(msg.getUpdateDataMsg());
         case REMOVE_DATA_STORE_MSG -> handle(msg.getRemoveDataStoreMsg());
-        case REMOVE_DATA_NAMESPACE_MSG -> handle(msg.getRemoveDataNamespaceMsg());
         case REMOVE_DATA_MSG -> handle(msg.getRemoveDataMsg());
         case UPDATE_TOKEN_PROPERTY_MSG -> handle(msg.getUpdateTokenPropertyMsg());
         case UPDATE_DRAWING_MSG -> handle(msg.getUpdateDrawingMsg());
@@ -274,10 +270,6 @@ public class ClientMessageHandler implements MessageHandler {
             }
 
             zone.setInitiativeList(list);
-          }
-          if (msg.hasOwnerPermission()) {
-            var ownerPermission = msg.getOwnerPermission();
-            MapTool.getFrame().getInitiativePanel().setOwnerPermissions(ownerPermission.getValue());
           }
         });
   }
@@ -448,7 +440,7 @@ public class ClientMessageHandler implements MessageHandler {
             return;
           }
 
-          token.updateProperties(zone, msg.getUpdateList());
+          token.updateProperties(msg.getUpdateList());
         });
   }
 
@@ -456,26 +448,10 @@ public class ClientMessageHandler implements MessageHandler {
     String removeDType = msg.getType();
     String removeDNamespace = msg.getNamespace();
     String removeDName = msg.getName();
-    try {
-      new DataStoreManager()
-          .getDefaultDataStoreForRemoteUpdate()
-          .removeProperty(removeDType, removeDNamespace, removeDName)
-          .get();
-    } catch (InterruptedException | ExecutionException e) {
-      log.error(
-          I18N.getText("data.error.removingData", removeDType, removeDNamespace, removeDName), e);
-    }
-  }
-
-  private void handle(RemoveDataNamespaceMsg msg) {
-    try {
-      new DataStoreManager()
-          .getDefaultDataStoreForRemoteUpdate()
-          .clearNamespace(msg.getType(), msg.getNamespace())
-          .get();
-    } catch (InterruptedException | ExecutionException e) {
-      log.error(I18N.getText("data.error.clearingNamespace", msg.getType(), msg.getNamespace()), e);
-    }
+    new DataStoreManager()
+        .getDefaultDataStore()
+        .getNamespace(removeDType, removeDNamespace)
+        .ifPresent(ns -> ns.removeProperty(removeDName));
   }
 
   private void handle(RemoveDataStoreMsg msg) {
@@ -483,30 +459,19 @@ public class ClientMessageHandler implements MessageHandler {
   }
 
   private void handle(UpdateDataMsg msg) {
-    try {
-      var dataStore = new DataStoreManager().getDefaultDataStoreForRemoteUpdate();
-      new GameDataImporter(dataStore).importData(msg.getType(), msg.getNamespace(), msg.getValue());
-    } catch (ExecutionException | InterruptedException e) {
-      MapTool.showError("data.error.receivingUpdate", e);
-    }
+    var dataStore = new DataStoreManager().getDefaultDataStoreForRemoteUpdate();
+    var namespace = dataStore.ensureNamespace(msg.getType(), msg.getNamespace());
+    new GameDataImporter(dataStore).importData(namespace, msg.getValue());
   }
 
   private void handle(UpdateDataNamespaceMsg msg) {
-    try {
-      var dataStore = new DataStoreManager().getDefaultDataStoreForRemoteUpdate();
-      new GameDataImporter(dataStore).importData(msg.getData());
-    } catch (ExecutionException | InterruptedException e) {
-      MapTool.showError("data.error.receivingUpdate", e);
-    }
+    var dataStore = new DataStoreManager().getDefaultDataStoreForRemoteUpdate();
+    new GameDataImporter(dataStore).importData(msg.getData());
   }
 
   private void handle(UpdateDataStoreMsg msg) {
-    try {
-      var dataStore = new DataStoreManager().getDefaultDataStoreForRemoteUpdate();
-      new GameDataImporter(dataStore).importData(msg.getStore());
-    } catch (ExecutionException | InterruptedException e) {
-      MapTool.showError("data.error.receivingUpdate", e);
-    }
+    var dataStore = new DataStoreManager().getDefaultDataStoreForRemoteUpdate();
+    new GameDataImporter(dataStore).importData(msg.getStore());
   }
 
   private void handle(RemoveAllAddOnLibrariesMsg msg) {
@@ -894,15 +859,6 @@ public class ClientMessageHandler implements MessageHandler {
 
           zone.hideArea(area, selectedTokens);
           MapTool.getFrame().refresh();
-        });
-  }
-
-  private void handle(ExposePcAreaMsg msg) {
-    EventQueue.invokeLater(
-        () -> {
-          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
-          var renderer = MapTool.getFrame().getZoneRenderer(zoneGUID);
-          FogUtil.exposePCArea(renderer);
         });
   }
 

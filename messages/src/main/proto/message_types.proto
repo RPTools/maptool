@@ -110,10 +110,6 @@ message ExposeFowMsg {
   repeated GuidDto token_guid = 3;
 }
 
-message ExposePcAreaMsg {
-  GuidDto zone_guid = 1;
-}
-
 message GetAssetMsg {
   string asset_id = 1;
 }
@@ -319,7 +315,6 @@ message UpdateGmMacrosMsg {
 
 message UpdateInitiativeMsg {
   InitiativeListDto list = 1;
-  google.protobuf.BoolValue owner_permission = 2;
 }
 
 message UpdateTokenInitiativeMsg {
@@ -366,11 +361,6 @@ message UpdateDataNamespaceMsg {
 }
 
 message RemoveDataStoreMsg { /* empty */ }
-
-message RemoveDataNamespaceMsg {
-  string type = 1;
-  string namespace = 2;
-}
 
 message RemoveDataMsg {
   string type = 1;

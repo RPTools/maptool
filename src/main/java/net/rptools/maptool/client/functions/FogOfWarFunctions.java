@@ -65,7 +65,14 @@ public class FogOfWarFunctions extends AbstractFunction {
       throw new ParserException(I18N.getText("macro.function.general.noPerm", functionName));
     }
 
-    int maxParamSize = functionName.equalsIgnoreCase("exposeFOW") ? 3 : 1;
+    // toggleFoW and exposeFogAtWaypoints act on the current map only, so they take no map
+    // parameter.
+    int maxParamSize =
+        switch (functionName.toLowerCase()) {
+          case "exposefow" -> 3;
+          case "togglefow", "exposefogatwaypoints" -> 0;
+          default -> 1;
+        };
 
     if (parameters.size() > maxParamSize) {
       throw new ParserException(
@@ -76,6 +83,30 @@ public class FogOfWarFunctions extends AbstractFunction {
               parameters.size()));
     }
 
+    /*
+     * Lee: String empty = toggleFoW()
+     */
+    if (functionName.equalsIgnoreCase("toggleFoW")) {
+      AppActions.TOGGLE_FOG.execute(null);
+      return AppActions.TOGGLE_FOG.isSelected()
+          ? I18N.getText("msg.info.action.enableFoW")
+          : I18N.getText("msg.info.action.disableFoW");
+    }
+    /*
+     * Lee: String empty = exposeFogAtWaypoints()
+     */
+    if (functionName.equalsIgnoreCase("exposeFogAtWaypoints")) {
+
+      if (AppActions.TOGGLE_WAYPOINT_FOG_REVEAL.isAvailable()) {
+        AppActions.TOGGLE_WAYPOINT_FOG_REVEAL.execute(null);
+
+        return AppActions.TOGGLE_WAYPOINT_FOG_REVEAL.isSelected()
+            ? I18N.getText("msg.info.action.enableRevealFogAtWaypoints")
+            : I18N.getText("msg.info.action.disableRevealFogAtWaypoints");
+      } else {
+        return I18N.getText("msg.info.action.FoWDisabled");
+      }
+    }
     final var zone = FunctionUtil.getZoneFromParam(functionName, parameters, 0);
     final var zoneRenderer = MapTool.getFrame().getZoneRenderer(zone.getId());
 
@@ -124,30 +155,6 @@ public class FogOfWarFunctions extends AbstractFunction {
         FogUtil.restoreFoW(zoneRenderer);
       }
       return "<!---->";
-    }
-    /*
-     * Lee: String empty = toggleFoW()
-     */
-    if (functionName.equalsIgnoreCase("toggleFoW")) {
-      AppActions.TOGGLE_FOG.execute(null);
-      return AppActions.TOGGLE_FOG.isSelected()
-          ? I18N.getText("msg.info.action.enableFoW")
-          : I18N.getText("msg.info.action.disableFoW");
-    }
-    /*
-     * Lee: String empty = exposeFogAtWaypoints()
-     */
-    if (functionName.equalsIgnoreCase("exposeFogAtWaypoints")) {
-
-      if (AppActions.TOGGLE_WAYPOINT_FOG_REVEAL.isAvailable()) {
-        AppActions.TOGGLE_WAYPOINT_FOG_REVEAL.execute(null);
-
-        return AppActions.TOGGLE_WAYPOINT_FOG_REVEAL.isSelected()
-            ? I18N.getText("msg.info.action.enableRevealFogAtWaypoints")
-            : I18N.getText("msg.info.action.disableRevealFogAtWaypoints");
-      } else {
-        return I18N.getText("msg.info.action.FoWDisabled");
-      }
     }
     throw new ParserException(I18N.getText("macro.function.general.unknownFunction", functionName));
   }

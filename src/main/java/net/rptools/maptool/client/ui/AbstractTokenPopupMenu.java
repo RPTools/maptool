@@ -571,8 +571,7 @@ public abstract class AbstractTokenPopupMenu extends JPopupMenu {
           continue;
         }
         MapTool.serverCommand()
-            .setTokenFootprint(
-                renderer.getZone(), token, gridType, gridType.getFootprints().getDefaultId());
+            .setTokenFootprint(token, gridType, gridType.getFootprints().getDefaultId());
         renderer.flush(token);
       }
       renderer.repaint();
@@ -1136,7 +1135,7 @@ public abstract class AbstractTokenPopupMenu extends JPopupMenu {
         if (token == null) {
           continue;
         }
-        MapTool.serverCommand().setTokenFootprint(renderer.getZone(), token, gridType, id);
+        MapTool.serverCommand().setTokenFootprint(token, gridType, id);
         renderer.flush(token);
       }
       renderer.repaint();

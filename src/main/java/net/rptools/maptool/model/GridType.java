@@ -500,6 +500,10 @@ public enum GridType {
     return this == HexVertical || this == HexHorizontal;
   }
 
+  public boolean isHexHorizontal() {
+    return this == HexHorizontal;
+  }
+
   public boolean isSquare() {
     return this == Square;
   }

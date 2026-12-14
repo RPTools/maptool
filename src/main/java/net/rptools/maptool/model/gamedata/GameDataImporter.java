@@ -15,7 +15,6 @@
 package net.rptools.maptool.model.gamedata;
 
 import com.google.gson.JsonParser;
-import java.util.concurrent.ExecutionException;
 import net.rptools.lib.MD5Key;
 import net.rptools.maptool.model.AssetManager;
 import net.rptools.maptool.model.gamedata.data.DataType;
@@ -39,28 +38,24 @@ public class GameDataImporter {
    */
   public GameDataImporter(DataStore dataStore) {
     this.dataStore = dataStore;
-    ;
   }
 
-  public void importData(DataStoreDto dataStoreDto)
-      throws ExecutionException, InterruptedException {
-    var datStore = new DataStoreManager().getDefaultDataStore();
+  public void importData(DataStoreDto dataStoreDto) {
     for (var data : dataStoreDto.getDataList()) {
       importData(data);
     }
   }
 
-  public void importData(GameDataDto data) throws ExecutionException, InterruptedException {
+  public void importData(GameDataDto data) {
     String type = data.getType();
     String namespace = data.getNamespace();
-    dataStore.createNamespace(type, namespace).get();
+    var ns = dataStore.ensureNamespace(type, namespace);
     for (var value : data.getValuesList()) {
-      importData(type, namespace, value);
+      importData(ns, value);
     }
   }
 
-  public void importData(String type, String namespace, GameDataValueDto value)
-      throws ExecutionException, InterruptedException {
+  public void importData(Namespace namespace, GameDataValueDto value) {
     var dataValue =
         switch (value.getValueCase()) {
           case STRING_VALUE -> DataValueFactory.fromString(value.getName(), value.getStringValue());
@@ -94,6 +89,7 @@ public class GameDataImporter {
           case UNDEFINED_ASSET_VALUE -> DataValueFactory.undefined(value.getName(), DataType.ASSET);
           case UNDEFINED_VALUE, VALUE_NOT_SET -> DataValueFactory.undefined(value.getName());
         };
-    dataStore.setProperty(type, namespace, dataValue).get();
+
+    namespace.setProperty(dataValue);
   }
 }
