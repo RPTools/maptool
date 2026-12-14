@@ -52,10 +52,10 @@ class ServerGameDataMatchesClientsTest {
   /** Every namespace, and every value as text, of a client's store. */
   private Set<String> contents(MemoryDataStore store) {
     var out = new TreeSet<String>();
-    for (var type : store.getPropertyTypes().join()) {
-      for (var ns : store.getPropertyNamespaces(type).join()) {
+    for (var type : store.getPropertyTypes()) {
+      for (var ns : store.getPropertyNamespaces(type)) {
         out.add(type + "/" + ns);
-        for (var value : store.toDto(type, ns).join().getValuesList()) {
+        for (var value : store.getNamespace(type, ns).orElseThrow().toDto().getValuesList()) {
           out.add(type + "/" + ns + ": " + value.toString().replace('\n', ' '));
         }
       }
@@ -109,18 +109,17 @@ class ServerGameDataMatchesClientsTest {
         new GameDataValueDto[] {
           string("title", "Ein"), string("later", "now"), json("other", "{\"b\":[true,null]}")
         }) {
-      importer.importData("addon", "net.example.one", value);
+      importer.importData(client.ensureNamespace("addon", "net.example.one"), value);
       server.set("addon", "net.example.one", value);
     }
 
-    client.removeProperty("addon", "net.example.one", "ratio").join();
+    client.getNamespace("addon", "net.example.one").orElseThrow().removeProperty("ratio");
     server.remove("addon", "net.example.one", "ratio");
 
-    var second = namespace("campaign", "notes", string("a", "x"), string("b", "y"));
-    importer.importData(second);
-    server.add(second);
-    client.clearNamespace("campaign", "notes").join();
-    server.clearNamespace("campaign", "notes");
+    // A single value for a namespace that doesn't exist yet creates it, as a client applies an
+    // UPDATE_DATA_MSG.
+    importer.importData(client.ensureNamespace("campaign", "notes"), string("a", "x"));
+    server.set("campaign", "notes", string("a", "x"));
 
     assertEquals(contents(client), contents(server.toDto()));
   }

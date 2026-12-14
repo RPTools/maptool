@@ -138,11 +138,6 @@ public class ServerMessageHandler implements MessageHandler {
           server.getGameData().remove(dataMsg.getType(), dataMsg.getNamespace(), dataMsg.getName());
           sendToClients(id, msg);
         }
-        case REMOVE_DATA_NAMESPACE_MSG -> {
-          var dataMsg = msg.getRemoveDataNamespaceMsg();
-          server.getGameData().clearNamespace(dataMsg.getType(), dataMsg.getNamespace());
-          sendToClients(id, msg);
-        }
         case REMOVE_DATA_STORE_MSG -> {
           server.getGameData().clear();
           sendToClients(id, msg);

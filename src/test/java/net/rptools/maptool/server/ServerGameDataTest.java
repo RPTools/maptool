@@ -87,10 +87,12 @@ class ServerGameDataTest {
   }
 
   @Test
-  void aValueForANamespaceThatDoesNotExistIsIgnored() {
-    data.set("addon", "net.example.missing", string("a", "b"));
+  void aValueForANamespaceThatDoesNotExistCreatesIt() {
+    data.set("addon", "net.example.new", string("a", "b"));
 
-    assertEquals(0, data.toDto().getDataCount());
+    assertEquals(1, data.toDto().getDataCount());
+    assertEquals("net.example.new", data.toDto().getData(0).getNamespace());
+    assertEquals(List.of(string("a", "b")), data.toDto().getData(0).getValuesList());
   }
 
   @Test

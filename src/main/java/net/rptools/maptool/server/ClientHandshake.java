@@ -354,12 +354,7 @@ public class ClientHandshake implements Handshake<Void>, MessageHandler {
         new CampaignManager().clearCampaignData();
         if (connectionSuccessfulMsg.hasGameDataDto()) {
           var dataStore = new DataStoreManager().getDefaultDataStoreForRemoteUpdate();
-          try {
-            new GameDataImporter(dataStore).importData(connectionSuccessfulMsg.getGameDataDto());
-          } catch (ExecutionException | InterruptedException e) {
-            log.error(I18N.getText("data.error.importGameData"), e);
-            throw new IOException(e.getCause());
-          }
+          new GameDataImporter(dataStore).importData(connectionSuccessfulMsg.getGameDataDto());
         }
         if (!policy.isUseIndividualViews()) {
           MapTool.getFrame().getToolbarPanel().setTokenSelectionGroupEnabled(false);
