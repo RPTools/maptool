@@ -121,7 +121,6 @@ public class ServerMessageHandler implements MessageHandler {
                 UPDATE_DATA_NAMESPACE_MSG,
                 UPDATE_DATA_MSG,
                 REMOVE_DATA_MSG,
-                REMOVE_DATA_NAMESPACE_MSG,
                 REMOVE_DATA_STORE_MSG ->
             sendToClients(id, msg);
         case SET_BOARD_MSG -> {

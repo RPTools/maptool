@@ -43,11 +43,10 @@ import net.rptools.maptool.model.library.LibraryManager;
 import net.rptools.maptool.model.library.LibraryNotValidException;
 import net.rptools.maptool.model.library.LibraryNotValidException.Reason;
 import net.rptools.maptool.model.library.MTScriptMacroInfo;
-import net.rptools.maptool.model.library.data.LibraryData;
 import net.rptools.maptool.util.threads.ThreadExecutionHelper;
 
 /** Class that represents Lib:Token libraries. */
-class LibraryToken implements Library {
+public class LibraryToken implements Library {
 
   /** Name of macro to divert calls to unknown macros on a lib macro to. */
   private static final String UNKNOWN_LIB_MACRO = "!!unknown-macro!!";
@@ -354,8 +353,8 @@ class LibraryToken implements Library {
   }
 
   @Override
-  public CompletableFuture<LibraryData> getLibraryData() {
-    return CompletableFuture.completedFuture(new TokenLibraryData(this));
+  public TokenLibraryData getLibraryData() {
+    return new TokenLibraryData(this);
   }
 
   @Override
