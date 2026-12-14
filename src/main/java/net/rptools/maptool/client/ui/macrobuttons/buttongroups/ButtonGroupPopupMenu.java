@@ -790,6 +790,17 @@ public class ButtonGroupPopupMenu extends JPopupMenu {
           }
         } else if (tokenId != null) {
           getToken().renameMacroGroup(macroGroup, newMacroGroupName);
+
+          var zone = MapTool.getClient().getCurrentZone();
+          if (zone != null) {
+            var token = zone.getToken(tokenId);
+            if (token != null) {
+              token.renameMacroGroup(macroGroup, newMacroGroupName);
+
+              MapTool.serverCommand().putToken(zone.getId(), token);
+              MapTool.getFrame().resetTokenPanels();
+            }
+          }
         }
       }
     }
@@ -809,11 +820,16 @@ public class ButtonGroupPopupMenu extends JPopupMenu {
         } else if (panelClass.equals("GmPanel")) {
           GmPanel.deleteButtonGroup(macroGroup);
         } else if (tokenId != null) {
-          MapTool.getFrame()
-              .getCurrentZoneRenderer()
-              .getZone()
-              .getToken(tokenId)
-              .deleteMacroGroup(macroGroup, true);
+          var zone = MapTool.getClient().getCurrentZone();
+          if (zone != null) {
+            var token = zone.getToken(tokenId);
+            if (token != null) {
+              token.deleteMacroGroup(macroGroup, true);
+
+              MapTool.serverCommand().putToken(zone.getId(), token);
+              MapTool.getFrame().resetTokenPanels();
+            }
+          }
         }
       }
     }
@@ -842,11 +858,17 @@ public class ButtonGroupPopupMenu extends JPopupMenu {
       } else if (tokenId != null && "ImpersonatePanel".equals(panelClass)) {
         if (MapTool.confirm(
             I18N.getText("confirm.macro.clearPanel", I18N.getText("panel.Impersonate")))) {
-          MapTool.getFrame()
-              .getCurrentZoneRenderer()
-              .getZone()
-              .getToken(tokenId)
-              .deleteAllMacros(true);
+
+          var zone = MapTool.getClient().getCurrentZone();
+          if (zone != null) {
+            var token = zone.getToken(tokenId);
+            if (token != null) {
+              token.deleteAllMacros(true);
+
+              MapTool.serverCommand().putToken(zone.getId(), token);
+              MapTool.getFrame().resetTokenPanels();
+            }
+          }
         }
       }
     }

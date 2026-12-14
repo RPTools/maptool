@@ -35,7 +35,6 @@ import net.rptools.lib.StringUtil;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.MapToolVariableResolver;
 import net.rptools.maptool.client.functions.json.JSONMacroFunctions;
-import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.GUID;
 import net.rptools.maptool.model.GridType;
@@ -44,7 +43,6 @@ import net.rptools.maptool.model.TokenProperty;
 import net.rptools.maptool.model.Zone;
 import net.rptools.maptool.model.gamedata.MTScriptDataConversion;
 import net.rptools.maptool.model.library.LibraryManager;
-import net.rptools.maptool.model.library.data.LibraryData;
 import net.rptools.maptool.util.FunctionUtil;
 import net.rptools.parser.Parser;
 import net.rptools.parser.ParserException;
@@ -263,8 +261,10 @@ public class TokenPropertyFunctions extends AbstractFunction {
      */
     if (functionName.equalsIgnoreCase("getSize")) {
       FunctionUtil.checkNumberParam(functionName, parameters, 0, 2);
-      Token token = FunctionUtil.getTokenFromParam(resolver, functionName, parameters, 0, 1);
-      Zone zone = token.getZoneRenderer().getZone();
+      var tokenAndZone =
+          FunctionUtil.getTokenAndZoneFromParam(resolver, functionName, parameters, 0, 1);
+      Zone zone = tokenAndZone.getValue0();
+      Token token = tokenAndZone.getValue1();
       return getSize(zone, token);
     }
 
@@ -273,16 +273,17 @@ public class TokenPropertyFunctions extends AbstractFunction {
      */
     if (functionName.equalsIgnoreCase("setSize")) {
       FunctionUtil.checkNumberParam(functionName, parameters, 1, 3);
-      Token token = FunctionUtil.getTokenFromParam(resolver, functionName, parameters, 1, 2);
-      Zone zone = token.getZoneRenderer().getZone();
-      return setSize(zone, token, parameters.get(0).toString());
+      var tokenAndZone =
+          FunctionUtil.getTokenAndZoneFromParam(resolver, functionName, parameters, 1, 2);
+      return setSize(
+          tokenAndZone.getValue0(), tokenAndZone.getValue1(), parameters.get(0).toString());
     }
 
     if (functionName.equalsIgnoreCase("resetSize")) {
       FunctionUtil.checkNumberParam(functionName, parameters, 0, 2);
-      Token token = FunctionUtil.getTokenFromParam(resolver, functionName, parameters, 0, 1);
-      Zone zone = token.getZoneRenderer().getZone();
-      resetSize(zone, token);
+      var tokenAndZone =
+          FunctionUtil.getTokenAndZoneFromParam(resolver, functionName, parameters, 0, 1);
+      resetSize(tokenAndZone.getValue0(), tokenAndZone.getValue1());
 
       return "";
     }
@@ -488,8 +489,10 @@ public class TokenPropertyFunctions extends AbstractFunction {
      */
     if (functionName.equalsIgnoreCase("bringToFront")) {
       FunctionUtil.checkNumberParam(functionName, parameters, 0, 2);
-      Token token = FunctionUtil.getTokenFromParam(resolver, functionName, parameters, 0, 1);
-      Zone zone = token.getZoneRenderer().getZone();
+      var tokenAndZone =
+          FunctionUtil.getTokenAndZoneFromParam(resolver, functionName, parameters, 0, 1);
+      Zone zone = tokenAndZone.getValue0();
+      Token token = tokenAndZone.getValue1();
       int zOrder = zone.getLargestZOrder() + 1;
       MapTool.serverCommand().setTokenZOrder(token, zOrder);
       return BigDecimal.valueOf(token.getZOrder());
@@ -500,8 +503,10 @@ public class TokenPropertyFunctions extends AbstractFunction {
      */
     if (functionName.equalsIgnoreCase("sendToBack")) {
       FunctionUtil.checkNumberParam(functionName, parameters, 0, 2);
-      Token token = FunctionUtil.getTokenFromParam(resolver, functionName, parameters, 0, 1);
-      Zone zone = token.getZoneRenderer().getZone();
+      var tokenAndZone =
+          FunctionUtil.getTokenAndZoneFromParam(resolver, functionName, parameters, 0, 1);
+      Zone zone = tokenAndZone.getValue0();
+      Token token = tokenAndZone.getValue1();
       int zOrder = zone.getSmallestZOrder() - 1;
       MapTool.serverCommand().setTokenZOrder(token, zOrder);
       return BigDecimal.valueOf(token.getZOrder());
@@ -529,7 +534,7 @@ public class TokenPropertyFunctions extends AbstractFunction {
                                 libName)));
         return library
             .getLibraryData()
-            .thenCompose(libData -> libData.getValue(propertyName))
+            .getValue(propertyName)
             .thenApply(data -> new MTScriptDataConversion().convertToMTScriptType(data))
             .get();
       } catch (ExecutionException | InterruptedException e) {
@@ -558,10 +563,7 @@ public class TokenPropertyFunctions extends AbstractFunction {
                               libName)));
       library
           .getLibraryData()
-          .thenCompose(
-              libData ->
-                  libData.setData(
-                      new MTScriptDataConversion().parseMTScriptString(property, value)));
+          .setData(new MTScriptDataConversion().parseMTScriptString(property, value));
       return "";
     }
 
@@ -673,11 +675,8 @@ public class TokenPropertyFunctions extends AbstractFunction {
       FunctionUtil.checkNumberParam(functionName, parameters, 0, 3);
       boolean trusted = MapTool.getParser().isMacroTrusted();
       Token token = FunctionUtil.getTokenFromParam(resolver, functionName, parameters, 1, 2);
-      ZoneRenderer zoneR = token.getZoneRenderer();
-      Zone zone = zoneR.getZone();
       // Remove current owners, but if this macro is untrusted and the current player is an owner,
-      // keep the
-      // ownership there.
+      // keep the ownership there.
       String myself = MapTool.getPlayer().getName();
       MapTool.serverCommand().clearTokenOwners(token);
       String s = parameters.get(0).toString();
@@ -778,9 +777,10 @@ public class TokenPropertyFunctions extends AbstractFunction {
         || functionName.equalsIgnoreCase("getTokenHeight")) {
       FunctionUtil.checkNumberParam(functionName, parameters, 0, 2);
 
-      Token token = FunctionUtil.getTokenFromParam(resolver, functionName, parameters, 0, 1);
-      ZoneRenderer zoneR = token.getZoneRenderer();
-      Zone zone = zoneR.getZone();
+      var tokenAndZone =
+          FunctionUtil.getTokenAndZoneFromParam(resolver, functionName, parameters, 0, 1);
+      Zone zone = tokenAndZone.getValue0();
+      Token token = tokenAndZone.getValue1();
 
       // Get the pixel width or height of a given token
       Rectangle tokenBounds = token.getImageBounds(zone);
@@ -802,9 +802,10 @@ public class TokenPropertyFunctions extends AbstractFunction {
     if (functionName.equalsIgnoreCase("setTokenWidth")
         || functionName.equalsIgnoreCase("setTokenHeight")) {
       FunctionUtil.checkNumberParam(functionName, parameters, 1, 3);
-      Token token = FunctionUtil.getTokenFromParam(resolver, functionName, parameters, 1, 2);
-      ZoneRenderer zoneR = token.getZoneRenderer();
-      Zone zone = zoneR.getZone();
+      var tokenAndZone =
+          FunctionUtil.getTokenAndZoneFromParam(resolver, functionName, parameters, 1, 2);
+      Zone zone = tokenAndZone.getValue0();
+      Token token = tokenAndZone.getValue1();
 
       double magnitude = getBigDecimalFromParam(functionName, parameters, 0).doubleValue();
       Rectangle tokenBounds = token.getImageBounds(zone);
@@ -1022,7 +1023,6 @@ public class TokenPropertyFunctions extends AbstractFunction {
   /**
    * Sets the size of the token.
    *
-   * @param zone The zone the token belongs to.
    * @param token The token to set the size of.
    * @param size The size to set the token to.
    * @return The new size of the token.
@@ -1037,7 +1037,7 @@ public class TokenPropertyFunctions extends AbstractFunction {
     GridType gridType = zone.getGrid().getType();
     var entry = gridType.getFootprints().getEntryByName(size);
     if (entry.isPresent()) {
-      MapTool.serverCommand().setTokenFootprint(zone, token, gridType, entry.get().getKey());
+      MapTool.serverCommand().setTokenFootprint(token, gridType, entry.get().getKey());
       return entry.get().getValue().getName();
     }
     throw new ParserException(
@@ -1047,13 +1047,12 @@ public class TokenPropertyFunctions extends AbstractFunction {
   /**
    * Resets the size of the token.
    *
-   * @param zone The zone the token belongs to.
    * @param token The token to reset the size of.
    */
   private void resetSize(Zone zone, Token token) {
     GridType gridType = zone.getGrid().getType();
     GUID footprintId = gridType.getFootprints().getDefaultId();
-    MapTool.serverCommand().setTokenFootprint(zone, token, gridType, footprintId);
+    MapTool.serverCommand().setTokenFootprint(token, gridType, footprintId);
   }
 
   /**
@@ -1187,7 +1186,7 @@ public class TokenPropertyFunctions extends AbstractFunction {
                               libName)));
       return library
           .getLibraryData()
-          .thenCompose(LibraryData::getAllKeys)
+          .getAllKeys()
           .thenApply(
               keys -> {
                 if (delim.equalsIgnoreCase("json")) {

@@ -275,7 +275,7 @@ public class RessourceManager {
           put(Images.MAPTOOL_SPLASH, IMAGE_DIR + "maptool_splash_template.png");
           put(Images.MEASURE, IMAGE_DIR + "cursor-tape-measure.png");
           put(Images.RESIZE, IMAGE_DIR + "resize.png");
-          put(Images.TEXTURE_PANEL, IMAGE_DIR + "panelTexture.jpg");
+          put(Images.TEXTURE_PANEL, IMAGE_DIR + "panelTexture.png");
           put(Images.TEXTURE_SQUARES, IMAGE_DIR + "squaresTexture.png");
           put(Images.TEXTURE_TRANSPARENT, IMAGE_DIR + "transparent.png");
           put(Images.UNKNOWN, IMAGE_DIR + "unknown.png");
