@@ -20,6 +20,7 @@ import com.google.gson.GsonBuilder;
 import java.lang.reflect.InvocationTargetException;
 import java.util.*;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -43,9 +44,11 @@ public class JSScriptEngine {
   }
 
   private final HostAccess hostAccess;
-  private final Map<String, JSAPIRegisteredMacro> macros = new HashMap<>();
-  private final Map<String, JSContext> contexts = new HashMap<>();
-  private final Map<String, JSContext> addOnContexts = new HashMap<>();
+  // Concurrent maps: add-on libraries put their contexts here from the common pool while they
+  // initialize, at the same time as macros use the engine from the thread they run on.
+  private final Map<String, JSAPIRegisteredMacro> macros = new ConcurrentHashMap<>();
+  private final Map<String, JSContext> contexts = new ConcurrentHashMap<>();
+  private final Map<String, JSContext> addOnContexts = new ConcurrentHashMap<>();
   private final Stack<JSContext> contextStack = new Stack<>();
 
   // region Cached API bindings to avoid redundant reflection.
