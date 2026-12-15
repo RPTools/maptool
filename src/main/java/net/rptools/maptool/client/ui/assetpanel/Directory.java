@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.apache.commons.io.filefilter.MagicNumberFileFilter;
 import org.apache.commons.io.monitor.FileEntry;
@@ -172,7 +173,7 @@ public class Directory {
       if (file.isDirectory()) {
         return false;
       }
-      String path = file.getAbsolutePath().toLowerCase();
+      String path = file.getAbsolutePath().toLowerCase(Locale.ROOT);
       return path.endsWith(".por") && MAGIC_NUMBER.accept(file);
     }
   }

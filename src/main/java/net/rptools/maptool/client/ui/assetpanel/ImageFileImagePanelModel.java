@@ -28,6 +28,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -175,7 +176,7 @@ public class ImageFileImagePanelModel implements ImagePanelModel {
     Asset asset = null;
 
     File file = fileList.get(index);
-    if (file.getName().toLowerCase().endsWith(Token.FILE_EXTENSION)) {
+    if (file.getName().toLowerCase(Locale.ROOT).endsWith(Token.FILE_EXTENSION)) {
       Token token = PersistenceUtil.loadToken(file);
       return new TransferableToken(token);
     }
@@ -238,8 +239,8 @@ public class ImageFileImagePanelModel implements ImagePanelModel {
     String name = FileUtil.getNameWithoutExtension(file.getName());
     String caption = "<html><b>" + name + "</b></html>";
 
-    if (!file.getName().toLowerCase().endsWith(Token.FILE_EXTENSION)
-        && !file.getName().toLowerCase().endsWith(".pdf")) {
+    if (!file.getName().toLowerCase(Locale.ROOT).endsWith(Token.FILE_EXTENSION)
+        && !file.getName().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
       try {
         Dimension imageDim = getImageDimension(fileList.get(index));
         int width = imageDim.width;

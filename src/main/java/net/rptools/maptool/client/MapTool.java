@@ -882,7 +882,7 @@ public class MapTool {
    */
   public static void addGlobalMessage(String message, List<String> targets) {
     for (String target : targets) {
-      switch (target.toLowerCase()) {
+      switch (target.toLowerCase(Locale.ROOT)) {
         case "gm-self":
           addMessage(TextMessage.gmMe(null, message));
           break;

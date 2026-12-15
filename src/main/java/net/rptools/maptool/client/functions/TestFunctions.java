@@ -19,6 +19,7 @@ import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -109,7 +110,7 @@ public class TestFunctions extends AbstractFunction {
 
     tokens =
         tokens.stream()
-            .filter(t -> t.getName().toLowerCase().startsWith("test:"))
+            .filter(t -> t.getName().toLowerCase(Locale.ROOT).startsWith("test:"))
             .collect(Collectors.toSet());
 
     return runTests(tokens);
@@ -131,7 +132,7 @@ public class TestFunctions extends AbstractFunction {
         token.getMacroPropertiesMap(MapTool.getParser().isMacroTrusted());
 
     for (MacroButtonProperties mbp : macroPropertiesMap.values()) {
-      if (mbp.getLabel().toLowerCase().startsWith("test:")) {
+      if (mbp.getLabel().toLowerCase(Locale.ROOT).startsWith("test:")) {
 
         failures = 0;
         messages.clear();

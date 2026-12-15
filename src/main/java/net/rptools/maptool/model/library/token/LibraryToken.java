@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -113,7 +114,7 @@ public class LibraryToken implements Library {
    * @return if the library at the path is handled by the LibraryToken class.
    */
   static boolean handles(URL path) {
-    if (path.getProtocol().toLowerCase().startsWith(LIBRARY_PROTOCOL)) {
+    if (path.getProtocol().toLowerCase(Locale.ROOT).startsWith(LIBRARY_PROTOCOL)) {
       return !new LibraryManager().usesReservedPrefix(path.getHost());
     } else {
       return false;
@@ -303,7 +304,7 @@ public class LibraryToken implements Library {
   public CompletableFuture<Optional<MTScriptMacroInfo>> getMTScriptMacroInfoForUriPath(
       String macroPath) {
     final var prefix = "macro/";
-    if (!macroPath.toLowerCase().startsWith(prefix)) {
+    if (!macroPath.toLowerCase(Locale.ROOT).startsWith(prefix)) {
       return CompletableFuture.completedFuture(Optional.empty());
     }
 
@@ -484,7 +485,7 @@ public class LibraryToken implements Library {
 
       LocationType locType;
       try {
-        locType = LocationType.valueOf(vals[0].toUpperCase());
+        locType = LocationType.valueOf(vals[0].toUpperCase(Locale.ROOT));
       } catch (IllegalArgumentException e) {
         throw new IOException("Invalid Location");
       }
