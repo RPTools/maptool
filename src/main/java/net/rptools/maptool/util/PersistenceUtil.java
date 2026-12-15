@@ -860,8 +860,13 @@ public class PersistenceUtil {
       if (!AssetManager.hasAsset(asset)) {
         AssetManager.putAsset(asset);
       }
-      AddOnLibrary addOnLibrary = new AddOnLibraryImporter().importFromAsset(asset);
-      libraryManager.registerAddOnLibrary(addOnLibrary);
+      try {
+        AddOnLibrary addOnLibrary = new AddOnLibraryImporter().importFromAsset(asset);
+        libraryManager.registerAddOnLibrary(addOnLibrary);
+      } catch (IOException e) {
+        // One broken add-on must not stop the rest of the campaign from loading.
+        MapTool.showError(I18N.getText("library.import.error", libraryNamespace), e);
+      }
     }
   }
 
@@ -911,13 +916,8 @@ public class PersistenceUtil {
     JsonFormat.parser()
         .merge(new InputStreamReader(packedFile.getFileAsInputStream(GAME_DATA_FILE)), builder);
     var dataStoreDto = builder.build();
-
-    try {
-      var dataStore = new DataStoreManager().getDefaultDataStore();
-      new GameDataImporter(dataStore).importData(dataStoreDto);
-    } catch (ExecutionException | InterruptedException e) {
-      throw new IOException(e);
-    }
+    var dataStore = new DataStoreManager().getDefaultDataStore();
+    new GameDataImporter(dataStore).importData(dataStoreDto);
   }
 
   /**
@@ -934,17 +934,13 @@ public class PersistenceUtil {
       }
     }
 
-    try {
-      DataStoreManager dataStoreManager = new DataStoreManager();
-      DataStoreDto dto = dataStoreManager.toDto().get();
-      packedFile.putFile(
-          GAME_DATA_FILE, JsonFormat.printer().print(dto).getBytes(StandardCharsets.UTF_8));
+    DataStoreManager dataStoreManager = new DataStoreManager();
+    DataStoreDto dto = dataStoreManager.toDto();
+    packedFile.putFile(
+        GAME_DATA_FILE, JsonFormat.printer().print(dto).getBytes(StandardCharsets.UTF_8));
 
-      Set<MD5Key> assets = dataStoreManager.getAssets().get();
-      saveAssets(dataStoreManager.getAssets().get(), packedFile);
-    } catch (ExecutionException | InterruptedException e) {
-      throw new IOException(e);
-    }
+    Set<MD5Key> assets = dataStoreManager.getAssets();
+    saveAssets(assets, packedFile);
   }
 
   /**

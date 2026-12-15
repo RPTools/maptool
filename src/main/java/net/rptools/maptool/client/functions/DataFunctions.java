@@ -19,13 +19,17 @@ import com.google.gson.JsonObject;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.gamedata.DataStore;
 import net.rptools.maptool.model.gamedata.DataStoreManager;
+import net.rptools.maptool.model.gamedata.InvalidDataOperation;
 import net.rptools.maptool.model.gamedata.MTScriptDataConversion;
+import net.rptools.maptool.model.gamedata.Namespace;
 import net.rptools.maptool.model.gamedata.data.DataValue;
+import net.rptools.maptool.model.gamedata.data.DataValueFactory;
 import net.rptools.maptool.model.library.LibraryManager;
 import net.rptools.maptool.util.FunctionUtil;
 import net.rptools.parser.Parser;
@@ -43,13 +47,10 @@ public class DataFunctions extends AbstractFunction {
         4,
         "data.listTypes",
         "data.listNamespaces",
-        /*"data.createNamespace",*/
         "data.setData",
         "data.getData",
         "data.listData",
         "data.removeData",
-        /*"data.clearNamespace",
-        "data.clearAllData",*/
         "data.getStaticData");
   }
 
@@ -69,7 +70,7 @@ public class DataFunctions extends AbstractFunction {
       switch (fName) {
         case "data.listtypes" -> {
           JsonArray json = new JsonArray();
-          for (String type : dataStore.getPropertyTypes().get()) {
+          for (String type : dataStore.getPropertyTypes()) {
             json.add(type);
           }
           return json;
@@ -77,16 +78,10 @@ public class DataFunctions extends AbstractFunction {
         case "data.listnamespaces" -> {
           FunctionUtil.checkNumberParam(functionName, parameters, 1, 1);
           JsonArray json = new JsonArray();
-          for (String namespace :
-              dataStore.getPropertyNamespaces(parameters.get(0).toString()).get()) {
+          for (String namespace : dataStore.getPropertyNamespaces(parameters.get(0).toString())) {
             json.add(namespace);
           }
           return json;
-        }
-        case "data.createnamespace" -> {
-          FunctionUtil.checkNumberParam(functionName, parameters, 2, 2);
-          dataStore.createNamespace(parameters.get(0).toString(), parameters.get(1).toString());
-          return "";
         }
         case "data.setdata" -> {
           FunctionUtil.checkNumberParam(functionName, parameters, 4, 4);
@@ -94,8 +89,15 @@ public class DataFunctions extends AbstractFunction {
           String namespace = parameters.get(1).toString();
           String name = parameters.get(2).toString();
           Object value = parameters.get(3);
-          dataStore.setProperty(
-              type, namespace, new MTScriptDataConversion().parseMTScriptString(name, value));
+
+          var convertedValue = new MTScriptDataConversion().parseMTScriptString(name, value);
+
+          var ns =
+              dataStore
+                  .getNamespace(type, namespace)
+                  .orElseThrow(
+                      () -> InvalidDataOperation.createNamespaceDoesNotExist(namespace, type));
+          ns.setProperty(convertedValue);
           return "";
         }
         case "data.listdata" -> {
@@ -110,7 +112,11 @@ public class DataFunctions extends AbstractFunction {
           String namespace = parameters.get(1).toString();
           String name = parameters.get(2).toString();
 
-          var data = dataStore.getProperty(type, namespace, name).get();
+          var data =
+              dataStore
+                  .getNamespace(type, namespace)
+                  .map(ns -> ns.getProperty(name))
+                  .orElseGet(() -> DataValueFactory.undefined(name));
           return switch (data.getDataType()) {
             case STRING -> data.asString();
             case BOOLEAN -> data.asBoolean() ? BigDecimal.ONE : BigDecimal.ZERO;
@@ -122,28 +128,15 @@ public class DataFunctions extends AbstractFunction {
             case UNDEFINED -> throw new ParserException(I18N.getText("data.error.undefined", name));
           };
         }
-        case "data.clearalldata" -> {
-          MapTool.addLocalMessage(I18N.getText("msg.warning.prerelease.only", functionName));
-          new DataStoreManager().getDefaultDataStore().clear();
-          return "";
-        }
-        case "data.clearnamespace" -> {
-          FunctionUtil.checkNumberParam(functionName, parameters, 2, 2);
-          String type = parameters.get(0).toString();
-          String namespace = parameters.get(1).toString();
-          new DataStoreManager()
-              .getDefaultDataStore()
-              .clearNamespace(parameters.get(0).toString(), parameters.get(1).toString())
-              .get();
-
-          return "";
-        }
         case "data.removedata" -> {
           FunctionUtil.checkNumberParam(functionName, parameters, 3, 3);
           String type = parameters.get(0).toString();
           String namespace = parameters.get(1).toString();
           String name = parameters.get(2).toString();
-          new DataStoreManager().getDefaultDataStore().removeProperty(type, namespace, name).get();
+          new DataStoreManager()
+              .getDefaultDataStore()
+              .getNamespace(type, namespace)
+              .ifPresent(ns -> ns.removeProperty(name));
           return "";
         }
         case "data.getstaticdata" -> {
@@ -157,10 +150,9 @@ public class DataFunctions extends AbstractFunction {
                   () -> new ParserException(I18N.getText("library.error.notFound", namespace)));
           DataValue dataValue;
           if (lib.canMTScriptAccessPrivate(context)) {
-            dataValue = lib.getLibraryData().thenCompose(data -> data.getStaticData(path)).join();
+            dataValue = lib.getLibraryData().getStaticData(path).get();
           } else {
-            dataValue =
-                lib.getLibraryData().thenCompose(data -> data.getPublicStaticData(path)).join();
+            dataValue = lib.getLibraryData().getPublicStaticData(path).get();
           }
           return new MTScriptDataConversion().convertToMTScriptDereferenceType(dataValue);
         }
@@ -168,41 +160,31 @@ public class DataFunctions extends AbstractFunction {
             throw new ParserException(
                 I18N.getText("macro.function.general.unknownFunction", functionName));
       }
-    } catch (InterruptedException | ExecutionException e) {
+    } catch (ExecutionException | InterruptedException e) {
       throw new ParserException(e);
     }
   }
 
-  private JsonArray listData(DataStore dataStore, String type, String namespace)
-      throws ParserException {
-    try {
-      var jarray = new JsonArray();
-      dataStore
-          .getProperties(type, namespace)
-          .thenAccept(
-              dataList -> {
-                for (var data : dataList) {
-                  var jobj = new JsonObject();
-                  jobj.addProperty("name", data.getName());
-                  jobj.addProperty("type", data.getDataType().name());
-                  switch (data.getDataType()) {
-                    case STRING -> jobj.addProperty("value", data.asString());
-                    case LONG -> jobj.addProperty("value", data.asLong());
-                    case DOUBLE -> jobj.addProperty("value", data.asDouble());
-                    case BOOLEAN -> jobj.addProperty("value", data.asBoolean());
-                    case JSON_OBJECT -> jobj.add("value", data.asJsonObject());
-                    case JSON_ARRAY -> jobj.add("value", data.asJsonArray());
-                    case ASSET ->
-                        jobj.addProperty(
-                            "value", "asset://" + data.asAsset().getMD5Key().toString());
-                  }
-                  jarray.add(jobj);
-                }
-              })
-          .get();
-      return jarray;
-    } catch (InterruptedException | ExecutionException e) {
-      throw new ParserException(e.getCause());
+  private JsonArray listData(DataStore dataStore, String type, String namespace) {
+    Set<DataValue> dataList =
+        dataStore.getNamespace(type, namespace).map(Namespace::getProperties).orElseGet(Set::of);
+
+    var jarray = new JsonArray();
+    for (var data : dataList) {
+      var jobj = new JsonObject();
+      jobj.addProperty("name", data.getName());
+      jobj.addProperty("type", data.getDataType().name());
+      switch (data.getDataType()) {
+        case STRING -> jobj.addProperty("value", data.asString());
+        case LONG -> jobj.addProperty("value", data.asLong());
+        case DOUBLE -> jobj.addProperty("value", data.asDouble());
+        case BOOLEAN -> jobj.addProperty("value", data.asBoolean());
+        case JSON_OBJECT -> jobj.add("value", data.asJsonObject());
+        case JSON_ARRAY -> jobj.add("value", data.asJsonArray());
+        case ASSET -> jobj.addProperty("value", "asset://" + data.asAsset().getMD5Key().toString());
+      }
+      jarray.add(jobj);
     }
+    return jarray;
   }
 }
