@@ -146,6 +146,24 @@ public class PointerOverlay implements ZoneOverlay {
     pointerList.removeIf(pair -> pair.player.equals(player));
   }
 
+  /**
+   * Moves the pointer registered under the given name.
+   *
+   * @param player the name the pointer was added with
+   * @param x the new zone x coordinate
+   * @param y the new zone y coordinate
+   * @return true if a pointer with that name exists and was moved
+   */
+  public boolean movePointer(String player, int x, int y) {
+    Pointer pointer = getPointer(player);
+    if (pointer == null) {
+      return false;
+    }
+    pointer.setX(x);
+    pointer.setY(y);
+    return true;
+  }
+
   public Pointer getPointer(String player) {
     for (PointerPair pointerPair : pointerList) {
       if (pointerPair.player.equals(player)) {

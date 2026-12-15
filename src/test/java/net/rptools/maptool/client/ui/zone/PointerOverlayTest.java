@@ -14,8 +14,11 @@
  */
 package net.rptools.maptool.client.ui.zone;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import javax.swing.SwingUtilities;
 import net.rptools.maptool.client.events.PlayerDisconnected;
@@ -49,5 +52,29 @@ class PointerOverlayTest {
 
     assertNull(overlay.getPointer("Alice"));
     assertNotNull(overlay.getPointer("Bob"));
+  }
+
+  @Test
+  void movePointerMovesPointerRegisteredUnderSpeechName() {
+    var overlay = new PointerOverlay();
+    var pointer = new Pointer(new Zone(), 10, 20, 0, Pointer.Type.SPEECH_BUBBLE);
+    overlay.addPointer("Gandalf", pointer);
+
+    assertTrue(overlay.movePointer("Gandalf", 30, 40));
+
+    assertEquals(30, pointer.getX());
+    assertEquals(40, pointer.getY());
+  }
+
+  @Test
+  void movePointerIgnoresUnknownName() {
+    var overlay = new PointerOverlay();
+    var pointer = new Pointer(new Zone(), 10, 20, 0, Pointer.Type.SPEECH_BUBBLE);
+    overlay.addPointer("Gandalf", pointer);
+
+    assertFalse(overlay.movePointer("Alice", 30, 40));
+
+    assertEquals(10, pointer.getX());
+    assertEquals(20, pointer.getY());
   }
 }
