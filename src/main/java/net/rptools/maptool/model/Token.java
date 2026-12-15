@@ -1596,33 +1596,23 @@ public class Token implements Cloneable {
   public Rectangle getImageBounds(Zone zone) {
     // start with the footprint bounds calculation
     Rectangle bounds = getFootprintBounds(zone);
+    var newBounds = new Rectangle2D.Double(bounds.x, bounds.y, bounds.width, bounds.height);
 
-    // multiply dimensions by scale values
-    double scaledW = bounds.width * sizeScale * scaleX;
-    double scaledH = bounds.height * sizeScale * scaleY;
-
-    // adjust location to anchor points and scale adjustments
-    double x = bounds.x + anchorX - (scaledW - bounds.getWidth()) / 2d;
-    double y = bounds.y + anchorY - (scaledH - bounds.getHeight()) / 2d;
-
-    if (zone.getGrid().getType().isIsometric()) {
-      // iso grid is double width with weird flipping
-      if (getIsFlippedIso()) {
-        scaledW *= 2 / 3d;
-        scaledH *= 2 / 3d;
-        x += scaledW / 4d;
-        y += scaledH / 4d;
-      } else if (getShape() == Token.TokenShape.FIGURE) {
-        if (!isFlippedY()) {
-          y -= scaledH;
-        }
-        scaledH *= 2;
-      } else {
-        scaledW /= 2;
-        x += scaledW / 2;
-      }
+    if (isSnapToScale()) {
+      // Increase the width by the scale, maintaining the center.
+      double oldW = newBounds.width;
+      double oldH = newBounds.height;
+      newBounds.width *= sizeScale;
+      newBounds.height *= sizeScale;
+      newBounds.x -= (newBounds.width - oldW) / 2.;
+      newBounds.y -= (newBounds.height - oldH) / 2.;
     }
-    return new Rectangle2D.Double(x, y, scaledW, scaledH).getBounds();
+
+    // Offset
+    newBounds.x += anchorX;
+    newBounds.y += anchorY;
+
+    return newBounds.getBounds();
   }
 
   /**
