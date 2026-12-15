@@ -449,7 +449,7 @@ public class ClientMessageHandler implements MessageHandler {
     String removeDNamespace = msg.getNamespace();
     String removeDName = msg.getName();
     new DataStoreManager()
-        .getDefaultDataStore()
+        .getDefaultDataStoreForRemoteUpdate()
         .getNamespace(removeDType, removeDNamespace)
         .ifPresent(ns -> ns.removeProperty(removeDName));
   }
