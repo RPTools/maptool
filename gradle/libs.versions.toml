@@ -152,7 +152,7 @@ miglayout-swing = { group = "com.miglayout", name = "miglayout-swing", version =
 # default resources (token, textures etc.)
 rptools-maptool-resources = { group = "com.github.RPTools", name = "maptool-resources", version = "1.6.0" }
 # parser for macros
-rptools-parser = { group = "com.github.RPTools", name = "parser", version = "2.0.0" }
+rptools-parser = { group = "com.github.RPTools", name = "parser", version = "2.0.1" }
 # Built In Add-on Libraries
 rptools-maptool-addons = { group = "com.github.RPTools", name = "maptool-builtin-addons", version = "1.3" }
 # For advanced dice roller

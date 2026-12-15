@@ -18,6 +18,7 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import net.rptools.lib.MD5Key;
@@ -63,7 +64,7 @@ public class AssetResolver {
   public Optional<MD5Key> getAssetKey(String location) {
     if (location.startsWith("asset://")) {
       return getAssetKey(location.substring(8));
-    } else if (location.toLowerCase().startsWith("lib:")) {
+    } else if (location.toLowerCase(Locale.ROOT).startsWith("lib:")) {
       try {
         return getAssetKey(new URI(location));
       } catch (URISyntaxException e) {

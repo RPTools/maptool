@@ -70,7 +70,7 @@ public class FindTokenFunctions extends AbstractFunction {
   }
 
   private static Ownership getOwnership(String strOwnership) {
-    strOwnership = strOwnership.toLowerCase().trim().replace("-", "");
+    strOwnership = strOwnership.toLowerCase(Locale.ROOT).trim().replace("-", "");
     if (strOwnership.equals("byall")) return Ownership.BYALL;
     if (strOwnership.equals("notbyall")) return Ownership.NOTBYALL;
     if (strOwnership.equals("1") || strOwnership.equals("self")) return Ownership.SELF;
@@ -248,7 +248,7 @@ public class FindTokenFunctions extends AbstractFunction {
       filterLayers = new ArrayList<>();
       for (JsonElement s : layers) {
         // Can't use .toString() as it wraps in extra quotes per JSON syntax.
-        String name = s.getAsString().toUpperCase();
+        String name = s.getAsString().toUpperCase(Locale.ROOT);
         final var layer = Zone.Layer.getByName(name);
         filterLayers.add(layer);
       }

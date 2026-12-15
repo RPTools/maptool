@@ -738,7 +738,7 @@ public class AppPreferences {
   public static final Preference.Numeric<Double> scrollStatusEndPause =
       (Preference.Numeric<Double>)
           store
-              .defineDouble("statusBarDelay", 1.8)
+              .defineDouble("statusBarEndPause", 1.8)
               .setLabel("Preferences.label.access.status.scrollEndPause");
   /* Status bar temporary notification duration */
   public static final Preference.Numeric<Double> scrollStatusTempDuration =

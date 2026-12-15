@@ -434,7 +434,8 @@ public class ShapeFunctions extends AbstractFunction {
     String name = leadParams[1].toString();
     Zone.Layer layer = (Zone.Layer) leadParams[2];
     boolean aa = (boolean) leadParams[3];
-    String shapeType = FunctionUtil.paramAsString(functionName, parameters, 3, true).toLowerCase();
+    String shapeType =
+        FunctionUtil.paramAsString(functionName, parameters, 3, true).toLowerCase(Locale.ROOT);
 
     Shape shape;
     String delimiter =
@@ -702,7 +703,7 @@ public class ShapeFunctions extends AbstractFunction {
     Zone.Layer layer = null;
     if (!layerName.isEmpty()) {
       try {
-        layer = Zone.Layer.valueOf(layerName.toUpperCase());
+        layer = Zone.Layer.valueOf(layerName.toUpperCase(Locale.ROOT));
       } catch (IllegalArgumentException iae) {
         throw new ParserException(I18N.getText(UNKNOWN_LAYER, layerName, functionName));
       }
@@ -736,7 +737,7 @@ public class ShapeFunctions extends AbstractFunction {
         shapeParameters.get("h").getAsFloat(),
         shapeParameters.get("start").getAsFloat(),
         shapeParameters.get("extent").getAsFloat(),
-        switch (shapeParameters.get("type").getAsString().toLowerCase()) {
+        switch (shapeParameters.get("type").getAsString().toLowerCase(Locale.ROOT)) {
           case "chord", "1" -> Arc2D.CHORD;
           case "pie", "2" -> Arc2D.PIE;
           default -> Arc2D.OPEN;
@@ -944,7 +945,7 @@ public class ShapeFunctions extends AbstractFunction {
 
     int i = 0;
     while (i < transforms.size()) {
-      String type = transforms.get(i).getAsString().toLowerCase();
+      String type = transforms.get(i).getAsString().toLowerCase(Locale.ROOT);
       List<Double> args = new ArrayList<>();
       i++;
       while (i < nextStringIndex.apply(transforms, i)) {
