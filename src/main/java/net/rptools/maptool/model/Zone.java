@@ -60,6 +60,7 @@ import net.rptools.maptool.model.zones.InitiativeListChanged;
 import net.rptools.maptool.model.zones.LabelAdded;
 import net.rptools.maptool.model.zones.LabelChanged;
 import net.rptools.maptool.model.zones.LabelRemoved;
+import net.rptools.maptool.model.zones.LightsChanged;
 import net.rptools.maptool.model.zones.MaskTopologyChanged;
 import net.rptools.maptool.model.zones.TokenEdited;
 import net.rptools.maptool.model.zones.TokensAdded;
@@ -467,7 +468,11 @@ public class Zone {
 
   private final Map<GUID, Label> labels = new LinkedHashMap<GUID, Label>();
 
-  /** Map each token GUID to the corresponding token. */
+  /**
+   * Map each token GUID to the corresponding token.
+   *
+   * <p>Invariant: {@code tokenMap.values().stream().allMatch(t -> t.getZone() == this)}
+   */
   private final Map<GUID, Token> tokenMap = new HashMap<GUID, Token>();
 
   /** Map each token GUID to its exposed area metadata */
@@ -588,6 +593,9 @@ public class Zone {
 
   public void setVisionType(VisionType visionType) {
     this.visionType = visionType;
+
+    fogChanged();
+    lightsChanged();
   }
 
   public LightingStyle getLightingStyle() {
@@ -926,7 +934,7 @@ public class Zone {
 
   public void setHasFog(boolean flag) {
     hasFog = flag;
-    new MapToolEventBus().getMainEventBus().post(new FogChanged(this));
+    fogChanged();
   }
 
   /**
@@ -1210,6 +1218,14 @@ public class Zone {
     new MapToolEventBus().getMainEventBus().post(new TokenPanelChanged(token));
   }
 
+  public void lightsChanged() {
+    new MapToolEventBus().getMainEventBus().post(new LightsChanged(this));
+  }
+
+  public void fogChanged() {
+    new MapToolEventBus().getMainEventBus().post(new FogChanged(this));
+  }
+
   /**
    * Clears the global exposed area. Can also clear the exposed area for ALL tokens, including NPC's
    *
@@ -1220,7 +1236,7 @@ public class Zone {
     if (!globalOnly) {
       exposedAreaMeta.clear();
     }
-    new MapToolEventBus().getMainEventBus().post(new FogChanged(this));
+    fogChanged();
   }
 
   /**
@@ -1244,7 +1260,7 @@ public class Zone {
       }
     }
 
-    new MapToolEventBus().getMainEventBus().post(new FogChanged(this));
+    fogChanged();
   }
 
   /**
@@ -1278,12 +1294,12 @@ public class Zone {
           zr.getZoneView().flush();
         }
         putToken(tok);
-        new MapToolEventBus().getMainEventBus().post(new FogChanged(this));
+        fogChanged();
         return;
       }
     }
     exposedArea.add(area);
-    new MapToolEventBus().getMainEventBus().post(new FogChanged(this));
+    fogChanged();
   }
 
   /**
@@ -1333,7 +1349,7 @@ public class Zone {
       // Not using IF so add the EA to the GEA instead of a TEA.
       exposedArea.add(area);
     }
-    new MapToolEventBus().getMainEventBus().post(new FogChanged(this));
+    fogChanged();
   }
 
   /**
@@ -1371,7 +1387,7 @@ public class Zone {
       exposedArea.reset();
       exposedArea.add(area);
     }
-    new MapToolEventBus().getMainEventBus().post(new FogChanged(this));
+    fogChanged();
   }
 
   public void hideArea(Area area, Set<GUID> selectedToks) {
@@ -1408,7 +1424,7 @@ public class Zone {
     } else {
       exposedArea.subtract(area);
     }
-    new MapToolEventBus().getMainEventBus().post(new FogChanged(this));
+    fogChanged();
   }
 
   public long getCreationTime() {
@@ -1613,6 +1629,7 @@ public class Zone {
   public void putToken(Token token) {
     boolean newToken = !tokenMap.containsKey(token.getId());
 
+    token.setZone(this);
     tokenMap.put(token.getId(), token);
 
     // LATER: optimize this
@@ -1663,6 +1680,7 @@ public class Zone {
     changedTokens.retainAll(values);
 
     for (Token t : tokens) {
+      t.setZone(this);
       tokenMap.put(t.getId(), t);
     }
     tokenOrderedList.removeAll(tokens);
@@ -1685,6 +1703,8 @@ public class Zone {
   public void removeToken(GUID id) {
     Token token = tokenMap.remove(id);
     if (token != null) {
+      token.setZone(null);
+
       tokenOrderedList.remove(token);
       new MapToolEventBus()
           .getMainEventBus()
@@ -1703,6 +1723,8 @@ public class Zone {
       for (GUID id : ids) {
         Token token = tokenMap.remove(id);
         if (token != null) {
+          token.setZone(null);
+
           tokenOrderedList.remove(token);
           removedTokens.add(token);
         }
@@ -2187,6 +2209,9 @@ public class Zone {
     }
 
     grid.setZone(this);
+    for (var token : tokenMap.values()) {
+      token.setZone(this);
+    }
 
     // 1.3b76 -> 1.3b77
     // adding the exposed area for Individual FOW
@@ -2324,7 +2349,7 @@ public class Zone {
       exposedAreaMeta = new HashMap<GUID, ExposedAreaMetaData>();
     }
     exposedAreaMeta.put(tokenExposedAreaGUID, meta);
-    new MapToolEventBus().getMainEventBus().post(new FogChanged(this));
+    fogChanged();
   }
 
   /**
@@ -2372,6 +2397,7 @@ public class Zone {
         .map(t -> Token.fromDto(t))
         .forEach(
             t -> {
+              t.setZone(zone);
               zone.tokenMap.put(t.getId(), t);
               zone.tokenOrderedList.add(t);
             });

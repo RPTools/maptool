@@ -3,12 +3,6 @@
 * user guide available at https://docs.gradle.org/4.1/userguide/tutorial_java_projects.html
 */
 
-buildscript {
-    repositories {
-        mavenCentral()
-    }
-}
-
 // Access Git info from build script
 plugins {
     id "application"

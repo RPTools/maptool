@@ -21,8 +21,6 @@ import java.util.Map;
 import net.rptools.maptool.model.gamedata.proto.DataStoreDto;
 import net.rptools.maptool.model.gamedata.proto.GameDataDto;
 import net.rptools.maptool.model.gamedata.proto.GameDataValueDto;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 /**
  * The server's own copy of the game data, which it sends to each player who joins.
@@ -33,17 +31,15 @@ import org.apache.logging.log4j.Logger;
  * compendium this is a small fraction of the memory the same data takes as {@code DataValue}s.
  *
  * <p>Updates follow {@code MemoryDataStore} as clients apply them through {@code GameDataImporter}:
- * a namespace must exist before a value is set in it, a value replaces the one of the same name,
- * and clearing a namespace removes its values but keeps the namespace. Clients convert a value to
- * the existing property's type before sending it, so the server stores what it receives.
+ * a value for a namespace that doesn't exist yet creates it, and a value replaces the one of the
+ * same name. Clients convert a value to the existing property's type before sending it, so the
+ * server stores what it receives.
  *
  * <p>Asset values are kept as their asset id; nothing here waits for an asset.
  *
  * <p>All methods are thread safe.
  */
 public final class ServerGameData {
-  private static final Logger log = LogManager.getLogger(ServerGameData.class);
-
   /** The zstd level; 3 is zstd's default, a good balance of size and speed. */
   private static final int COMPRESSION_LEVEL = 3;
 
@@ -88,24 +84,15 @@ public final class ServerGameData {
   }
 
   /**
-   * Sets a value, as a client imports an {@code UPDATE_DATA_MSG}. A value for a namespace that does
-   * not exist is ignored, as clients refuse it.
+   * Sets a value, as a client imports an {@code UPDATE_DATA_MSG}, creating its namespace if needed.
    *
    * @param type the property type.
    * @param namespace the namespace.
    * @param value the value.
    */
   public synchronized void set(String type, String namespace, GameDataValueDto value) {
-    var values = data.getOrDefault(type, Map.of()).get(namespace);
-    if (values == null) {
-      log.warn(
-          "Ignoring game data value {} for namespace {} of type {}, which does not exist",
-          value.getName(),
-          namespace,
-          type);
-      return;
-    }
-    values.put(value.getName(), Zstd.compress(value.toByteArray(), COMPRESSION_LEVEL));
+    namespace(type, namespace)
+        .put(value.getName(), Zstd.compress(value.toByteArray(), COMPRESSION_LEVEL));
   }
 
   /**
@@ -119,20 +106,6 @@ public final class ServerGameData {
     var values = data.getOrDefault(type, Map.of()).get(namespace);
     if (values != null) {
       values.remove(name);
-    }
-  }
-
-  /**
-   * Removes a namespace's values but keeps the namespace, as a client applies a {@code
-   * REMOVE_DATA_NAMESPACE_MSG}.
-   *
-   * @param type the property type.
-   * @param namespace the namespace.
-   */
-  public synchronized void clearNamespace(String type, String namespace) {
-    var values = data.getOrDefault(type, Map.of()).get(namespace);
-    if (values != null) {
-      values.clear();
     }
   }
 

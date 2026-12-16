@@ -14,214 +14,48 @@
  */
 package net.rptools.maptool.model.gamedata;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
-import java.util.Collection;
-import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import net.rptools.lib.MD5Key;
 import net.rptools.maptool.client.MapTool;
-import net.rptools.maptool.language.I18N;
-import net.rptools.maptool.model.Asset;
-import net.rptools.maptool.model.gamedata.data.DataType;
-import net.rptools.maptool.model.gamedata.data.DataValue;
-import net.rptools.maptool.model.gamedata.proto.GameDataDto;
-import net.rptools.maptool.model.gamedata.proto.GameDataValueDto;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import net.rptools.maptool.model.gamedata.proto.DataStoreDto;
 
 class DataStoreUpdateClientsProxy implements DataStore {
+  private final DataStore dataStore;
 
-  /** Class for logging. */
-  private static final Logger log = LogManager.getLogger(MemoryDataStore.class);
+  public DataStoreUpdateClientsProxy(DataStore delegate) {
+    this.dataStore = delegate;
+  }
 
   @Override
-  public CompletableFuture<Set<String>> getPropertyTypes() {
+  public Namespace ensureNamespace(String type, String namespace) {
+    var ns = dataStore.ensureNamespace(type, namespace);
+    MapTool.serverCommand().updateDataNamespace(ns.toDto());
+    return ns;
+  }
+
+  @Override
+  public Optional<Namespace> getNamespace(String type, String namespace) {
+    return dataStore.getNamespace(type, namespace).map(UpdateClientsProxyNamespace::new);
+  }
+
+  @Override
+  public Set<String> getPropertyTypes() {
     return dataStore.getPropertyTypes();
   }
 
   @Override
-  public CompletableFuture<Set<String>> getPropertyNamespaces(String type) {
+  public Set<String> getPropertyNamespaces(String type) {
     return dataStore.getPropertyNamespaces(type);
   }
 
   @Override
-  public CompletableFuture<Boolean> hasPropertyNamespace(String type, String namespace) {
-    return dataStore.hasPropertyNamespace(type, namespace);
+  public DataStoreDto toDto() {
+    return dataStore.toDto();
   }
 
   @Override
-  public CompletableFuture<DataType> getPropertyDataType(
-      String type, String namespace, String name) {
-    return dataStore.getPropertyDataType(type, namespace, name);
-  }
-
-  @Override
-  public CompletableFuture<Map<String, DataType>> getPropertyDataTypeMap(
-      String type, String namespace) {
-    return dataStore.getPropertyDataTypeMap(type, namespace);
-  }
-
-  @Override
-  public CompletableFuture<Boolean> hasProperty(String type, String namespace, String name) {
-    return dataStore.hasProperty(type, namespace, name);
-  }
-
-  @Override
-  public CompletableFuture<Boolean> isPropertyDefined(String type, String namespace, String name) {
-    return dataStore.isPropertyDefined(type, namespace, name);
-  }
-
-  @Override
-  public CompletableFuture<DataValue> getProperty(String type, String namespace, String name) {
-    return dataStore.getProperty(type, namespace, name);
-  }
-
-  @Override
-  public CompletableFuture<Set<DataValue>> getProperties(String type, String namespace) {
-    return dataStore.getProperties(type, namespace);
-  }
-
-  /**
-   * Notifies remote clients of a change to a property.
-   *
-   * @param type the type of the property
-   * @param namespace the namespace of the property
-   * @param data the data value of the property
-   */
-  private CompletableFuture<DataValue> notifyClientsOfDataUpdate(
-      String type, String namespace, DataValue data) {
-    return toDto(data)
-        .thenApply(
-            dto -> {
-              MapTool.serverCommand().updateData(type, namespace, dto);
-              return data;
-            })
-        .whenComplete(
-            (value, error) -> {
-              if (error != null) {
-                log.error(I18N.getText("data.error.sendingUpdate"), error);
-              }
-            });
-  }
-
-  /**
-   * Notifies remote clients of a new data namespace.
-   *
-   * @param propertyType the type of the property
-   * @param namespace the namespace of the property
-   */
-  private CompletableFuture<Void> updateNamespaceOnClients(String propertyType, String namespace) {
-    return toDto(propertyType, namespace)
-        .thenAccept(dto -> MapTool.serverCommand().updateDataNamespace(dto))
-        .whenComplete(
-            (value, error) -> {
-              if (error != null) {
-                log.error(I18N.getText("data.error.sendingUpdate"), error);
-              }
-            });
-  }
-
-  @Override
-  public CompletableFuture<DataValue> setProperty(String type, String namespace, DataValue value) {
-    return dataStore
-        .setProperty(type, namespace, value)
-        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
-  }
-
-  @Override
-  public CompletableFuture<DataValue> setLongProperty(
-      String type, String namespace, String name, long value) {
-    return dataStore
-        .setLongProperty(type, namespace, name, value)
-        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
-  }
-
-  @Override
-  public CompletableFuture<DataValue> setDoubleProperty(
-      String type, String namespace, String name, double value) {
-    return dataStore
-        .setDoubleProperty(type, namespace, name, value)
-        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
-  }
-
-  @Override
-  public CompletableFuture<DataValue> setStringProperty(
-      String type, String namespace, String name, String value) {
-    return dataStore
-        .setStringProperty(type, namespace, name, value)
-        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
-  }
-
-  @Override
-  public CompletableFuture<DataValue> setBooleanProperty(
-      String type, String namespace, String name, boolean value) {
-    return dataStore
-        .setBooleanProperty(type, namespace, name, value)
-        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
-  }
-
-  @Override
-  public CompletableFuture<DataValue> setJsonArrayProperty(
-      String type, String namespace, String name, JsonArray value) {
-    return dataStore
-        .setJsonArrayProperty(type, namespace, name, value)
-        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
-  }
-
-  @Override
-  public CompletableFuture<DataValue> setJsonObjectProperty(
-      String type, String namespace, String name, JsonObject value) {
-    return dataStore
-        .setJsonObjectProperty(type, namespace, name, value)
-        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
-  }
-
-  @Override
-  public CompletableFuture<DataValue> setAssetProperty(
-      String type, String namespace, String name, Asset value) {
-    return dataStore
-        .setAssetProperty(type, namespace, name, value)
-        .thenCompose(v -> notifyClientsOfDataUpdate(type, namespace, v));
-  }
-
-  @Override
-  public CompletableFuture<Void> removeProperty(String type, String namespace, String name) {
-    MapTool.serverCommand().removeData(type, namespace, name);
-    return dataStore.removeProperty(type, namespace, name);
-  }
-
-  @Override
-  public CompletableFuture<Void> createNamespace(String propertyType, String namespace) {
-    return dataStore
-        .createNamespace(propertyType, namespace)
-        .thenCompose(ignored -> updateNamespaceOnClients(propertyType, namespace));
-  }
-
-  @Override
-  public CompletableFuture<Void> createNamespaceWithInitialData(
-      String propertyType, String namespace, Collection<DataValue> initialData) {
-    return dataStore
-        .createNamespaceWithInitialData(propertyType, namespace, initialData)
-        .thenCompose(ignored -> updateNamespaceOnClients(propertyType, namespace));
-  }
-
-  @Override
-  public CompletableFuture<Void> createNamespaceWithTypes(
-      String propertyType, String namespace, Map<String, DataType> dataTypes) {
-    return dataStore
-        .createNamespaceWithTypes(propertyType, namespace, dataTypes)
-        .thenCompose(ignored -> updateNamespaceOnClients(propertyType, namespace));
-  }
-
-  @Override
-  public CompletableFuture<GameDataDto> toDto(String type, String namespace) {
-    return dataStore.toDto(type, namespace);
-  }
-
-  @Override
-  public CompletableFuture<Set<MD5Key>> getAssets() {
+  public Set<MD5Key> getAssets() {
     return dataStore.getAssets();
   }
 
@@ -229,22 +63,5 @@ class DataStoreUpdateClientsProxy implements DataStore {
   public void clear() {
     dataStore.clear();
     MapTool.serverCommand().removeDataStore();
-  }
-
-  @Override
-  public CompletableFuture<Void> clearNamespace(String propertyType, String namespace) {
-    MapTool.serverCommand().removeDataNamespace(propertyType, namespace);
-    return dataStore.clearNamespace(propertyType, namespace);
-  }
-
-  @Override
-  public CompletableFuture<GameDataValueDto> toDto(DataValue value) {
-    return dataStore.toDto(value);
-  }
-
-  private final DataStore dataStore;
-
-  public DataStoreUpdateClientsProxy(DataStore delegate) {
-    this.dataStore = delegate;
   }
 }

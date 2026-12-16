@@ -26,7 +26,6 @@ import net.rptools.maptool.model.gamedata.proto.GameDataValueDto;
 import net.rptools.maptool.model.player.PlayerDatabaseFactory;
 import net.rptools.maptool.server.proto.Message;
 import net.rptools.maptool.server.proto.RemoveDataMsg;
-import net.rptools.maptool.server.proto.RemoveDataNamespaceMsg;
 import net.rptools.maptool.server.proto.RemoveDataStoreMsg;
 import net.rptools.maptool.server.proto.UpdateDataMsg;
 import net.rptools.maptool.server.proto.UpdateDataNamespaceMsg;
@@ -123,12 +122,6 @@ class ServerMessageHandlerGameDataTest {
                 RemoveDataMsg.newBuilder().setType(TYPE).setNamespace(NS).setName("b")));
     assertEquals(List.of(NS + " a=3"), values());
 
-    send(
-        Message.newBuilder()
-            .setRemoveDataNamespaceMsg(
-                RemoveDataNamespaceMsg.newBuilder().setType(TYPE).setNamespace(NS)));
-    assertEquals(List.of(NS + " (no values)"), values());
-
     send(Message.newBuilder().setRemoveDataStoreMsg(RemoveDataStoreMsg.newBuilder()));
     assertEquals(List.of(), values());
   }
@@ -148,7 +141,7 @@ class ServerMessageHandlerGameDataTest {
     assertFalse(
         new DataStoreManager()
             .getDefaultDataStoreForRemoteUpdate()
-            .hasPropertyNamespace(TYPE, NS)
-            .join());
+            .getNamespace(TYPE, NS)
+            .isPresent());
   }
 }
