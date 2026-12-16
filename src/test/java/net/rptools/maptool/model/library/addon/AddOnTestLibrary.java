@@ -78,17 +78,22 @@ public final class AddOnTestLibrary implements AutoCloseable {
   public static final class MapToolMocks implements AutoCloseable {
     private final Object originalClient;
     private final Object originalParser;
+    private final MapToolClient client;
     private final MapToolLineParser parser;
     private final ServerCommand serverCommand;
 
     private MapToolMocks(boolean macroTrusted) {
-      var client = Mockito.mock(MapToolClient.class);
+      client = Mockito.mock(MapToolClient.class);
       serverCommand = Mockito.mock(ServerCommand.class);
       Mockito.when(client.getServerCommand()).thenReturn(serverCommand);
       parser = Mockito.mock(MapToolLineParser.class);
       Mockito.when(parser.isMacroTrusted()).thenReturn(macroTrusted);
       originalClient = swap("client", client);
       originalParser = swap("parser", parser);
+    }
+
+    public MapToolClient client() {
+      return client;
     }
 
     public MapToolLineParser parser() {

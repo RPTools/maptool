@@ -392,29 +392,12 @@ public class Topology_Functions extends AbstractFunction {
       topologyType = Zone.TopologyType.MBL;
     }
 
-    /*
-     * Note: this is different from FunctionUtil#getTokenFromParam() since we don't require a
-     * trusted context when provided a token ID.
-     * See bug [#6253](https://github.com/RPTools/maptool/issues/6253)
-     */
-    if (parameters.size() == 1) {
-      token = FindTokenFunctions.findToken(parameters.get(0).toString(), null);
-      if (token == null) {
-        throw new ParserException(
-            I18N.getText(
-                "macro.function.general.unknownToken", functionName, parameters.get(0).toString()));
-      }
-    } else if (parameters.size() == 0) {
-      MapToolVariableResolver res = (MapToolVariableResolver) resolver;
-      token = res.getTokenInContext();
-      if (token == null) {
-        throw new ParserException(
-            I18N.getText("macro.function.general.noImpersonated", functionName));
-      }
-    } else {
+    if (parameters.size() > 1) {
       throw new ParserException(
           I18N.getText("macro.function.general.tooManyParam", functionName, 1, parameters.size()));
     }
+    // Looking up another token by ID requires a trusted macro, like the other token functions.
+    token = FunctionUtil.getTokenFromParam(resolver, functionName, parameters, 0, -1);
 
     JsonArray allShapes = new JsonArray();
     Area topologyArea = token.getMaskTopology(topologyType);
