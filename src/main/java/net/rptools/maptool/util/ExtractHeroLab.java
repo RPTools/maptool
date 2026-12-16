@@ -147,7 +147,8 @@ public final class ExtractHeroLab {
     if (isExtracted() && !forceRescan) {
       heroes.addAll(
           Arrays.asList(
-              finalTempDir.listFiles((dir, name) -> name.toLowerCase().endsWith(".rptok"))));
+              finalTempDir.listFiles(
+                  (dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".rptok"))));
 
       return heroes;
     }

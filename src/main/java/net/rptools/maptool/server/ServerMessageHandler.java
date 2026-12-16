@@ -121,7 +121,6 @@ public class ServerMessageHandler implements MessageHandler {
                 UPDATE_DATA_NAMESPACE_MSG,
                 UPDATE_DATA_MSG,
                 REMOVE_DATA_MSG,
-                REMOVE_DATA_NAMESPACE_MSG,
                 REMOVE_DATA_STORE_MSG ->
             sendToClients(id, msg);
         case SET_BOARD_MSG -> {
@@ -437,7 +436,7 @@ public class ServerMessageHandler implements MessageHandler {
             return;
           }
 
-          token.updateProperties(zone, updates);
+          token.updateProperties(updates);
         });
   }
 
@@ -980,10 +979,14 @@ public class ServerMessageHandler implements MessageHandler {
       server.addAssetProducer(id, producer);
 
     } catch (IllegalArgumentException iae) {
-      // Sending an empty asset will cause a failure of the image to load on the client side,
-      // showing a broken
-      // image instead of blowing up
-      Asset asset = Asset.createBrokenImageAsset(assetID);
+      // The cache file is written in the background, so an asset that was just added may only be
+      // in memory for now. Send that copy if there is one.
+      Asset asset = AssetManager.hasAssetInMemory(assetID) ? AssetManager.getAsset(assetID) : null;
+      if (asset == null || asset.getData() == null || asset.getData().length == 0) {
+        // Sending an empty asset will cause a failure of the image to load on the client side,
+        // showing a broken image instead of blowing up
+        asset = Asset.createBrokenImageAsset(assetID);
+      }
       var msg = PutAssetMsg.newBuilder().setAsset(asset.toDto());
       server.sendMessage(id, Message.newBuilder().setPutAssetMsg(msg).build());
     }

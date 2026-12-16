@@ -22,6 +22,7 @@ import java.net.MalformedURLException;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -43,6 +44,7 @@ import net.rptools.parser.Parser;
 import net.rptools.parser.ParserException;
 import net.rptools.parser.VariableResolver;
 import net.rptools.parser.function.Function;
+import org.javatuples.Pair;
 
 /**
  * Provides static methods to help handle macro functions.
@@ -150,6 +152,48 @@ public class FunctionUtil {
     }
   }
 
+  public static Pair<Zone, Token> getTokenAndZoneFromParam(
+      VariableResolver resolver,
+      String functionName,
+      List<Object> param,
+      int indexToken,
+      int indexMap)
+      throws ParserException {
+    int size = param.size();
+    String id = indexToken >= 0 && size > indexToken ? param.get(indexToken).toString() : null;
+    String map = indexMap >= 0 && size > indexMap ? param.get(indexMap).toString() : null;
+    Token token;
+    if (id != null) {
+      if (!MapTool.getParser().isMacroTrusted()) {
+        throw new ParserException(I18N.getText(KEY_NO_PERM, functionName));
+      }
+      var tokenAndZone = FindTokenFunctions.findTokenAndZone(id, map);
+      if (tokenAndZone == null) {
+        if (map == null) {
+          throw new ParserException(I18N.getText(KEY_UNKNOWN_TOKEN, functionName, id));
+        } else if (MapTool.getClient().getCampaign().getZoneByName(map) == null) {
+          throw new ParserException(I18N.getText(KEY_UNKNOWN_MAP, functionName, map));
+        } else {
+          throw new ParserException(I18N.getText(KEY_UNKNOWN_TOKEN_ON_MAP, functionName, id, map));
+        }
+      }
+      return tokenAndZone;
+    } else {
+      token = ((MapToolVariableResolver) resolver).getTokenInContext();
+      if (token == null) {
+        throw new ParserException(I18N.getText(KEY_NO_IMPERSONATED, functionName));
+      }
+
+      var zone = token.getZone();
+      if (zone == null) {
+        // Edge case for sure.
+        throw new ParserException(I18N.getText(KEY_NO_IMPERSONATED, functionName));
+      }
+
+      return Pair.with(zone, token);
+    }
+  }
+
   /**
    * Gets the token from the specified index or returns the token in context. This method will check
    * the list size before trying to retrieve the token so it is safe to use for functions that have
@@ -170,32 +214,8 @@ public class FunctionUtil {
       int indexToken,
       int indexMap)
       throws ParserException {
-
-    int size = param.size();
-    String id = indexToken >= 0 && size > indexToken ? param.get(indexToken).toString() : null;
-    String map = indexMap >= 0 && size > indexMap ? param.get(indexMap).toString() : null;
-    Token token;
-    if (id != null) {
-      if (!MapTool.getParser().isMacroTrusted()) {
-        throw new ParserException(I18N.getText(KEY_NO_PERM, functionName));
-      }
-      token = FindTokenFunctions.findToken(id, map);
-      if (token == null) {
-        if (map == null) {
-          throw new ParserException(I18N.getText(KEY_UNKNOWN_TOKEN, functionName, id));
-        } else if (MapTool.getClient().getCampaign().getZoneByName(map) == null) {
-          throw new ParserException(I18N.getText(KEY_UNKNOWN_MAP, functionName, map));
-        } else {
-          throw new ParserException(I18N.getText(KEY_UNKNOWN_TOKEN_ON_MAP, functionName, id, map));
-        }
-      }
-    } else {
-      token = ((MapToolVariableResolver) resolver).getTokenInContext();
-      if (token == null) {
-        throw new ParserException(I18N.getText(KEY_NO_IMPERSONATED, functionName));
-      }
-    }
-    return token;
+    return getTokenAndZoneFromParam(resolver, functionName, param, indexToken, indexMap)
+        .getValue1();
   }
 
   /**
@@ -343,7 +363,7 @@ public class FunctionUtil {
       // and ints out of BigDecimal
       nString = number.toString();
     } else {
-      nString = parameter.toString().trim().toLowerCase();
+      nString = parameter.toString().trim().toLowerCase(Locale.ROOT);
       if (nString.equals("nan")) {
         throw new ParserException(
             I18N.getText(KEY_NOT_NUMBER, functionName, index + 1, Double.NaN));
@@ -582,7 +602,7 @@ public class FunctionUtil {
     JsonObject jObj = new JsonObject();
     Set<String> keys = jsonObject.keySet();
     for (String key : keys) {
-      jObj.add(key.toLowerCase(), jsonObject.get(key));
+      jObj.add(key.toLowerCase(Locale.ROOT), jsonObject.get(key));
     }
     return jObj;
   }
@@ -702,7 +722,7 @@ public class FunctionUtil {
    * @return Pen DrawableTexturePaint or DrawableColorPaint.
    */
   public static DrawablePaint getPaintFromString(String paint) {
-    if (paint.toLowerCase().startsWith("asset://")) {
+    if (paint.toLowerCase(Locale.ROOT).startsWith("asset://")) {
       String id = paint.substring("asset://".length());
       return new DrawableTexturePaint(new MD5Key(id));
     } else if (paint.length() == 32) {
@@ -721,14 +741,14 @@ public class FunctionUtil {
    */
   public static @Nullable MD5Key getAssetKeyFromString(String assetUrlOrId) {
     String id = null;
-    if (assetUrlOrId.toLowerCase().startsWith("asset://")) {
+    if (assetUrlOrId.toLowerCase(Locale.ROOT).startsWith("asset://")) {
       id = assetUrlOrId.substring("asset://".length());
-    } else if (assetUrlOrId.toLowerCase().startsWith("lib://")) {
+    } else if (assetUrlOrId.toLowerCase(Locale.ROOT).startsWith("lib://")) {
       var assetKey = new AssetResolver().getAssetKey(assetUrlOrId);
       if (assetKey.isPresent()) {
         id = assetKey.get().toString();
       }
-    } else if (assetUrlOrId.toLowerCase().startsWith("image:")) {
+    } else if (assetUrlOrId.toLowerCase(Locale.ROOT).startsWith("image:")) {
       for (Zone zone : MapTool.getClient().getCampaign().getZones()) {
         Token t = zone.getTokenByName(assetUrlOrId);
         if (t != null) {

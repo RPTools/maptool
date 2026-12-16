@@ -350,11 +350,11 @@ public class MapToolLineParser {
                       JsonElement json = JSONMacroFunctions.getInstance().asJsonElement(arg);
                       if (json.isJsonArray()) {
                         for (JsonElement name : json.getAsJsonArray()) {
-                          outputOpts.add("w:" + name.getAsString().toLowerCase());
+                          outputOpts.add("w:" + name.getAsString().toLowerCase(Locale.ROOT));
                         }
                       }
                     } else {
-                      outputOpts.add("w:" + arg.toLowerCase());
+                      outputOpts.add("w:" + arg.toLowerCase(Locale.ROOT));
                     }
                   }
                   break;

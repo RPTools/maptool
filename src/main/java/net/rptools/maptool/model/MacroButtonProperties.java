@@ -558,7 +558,7 @@ public class MacroButtonProperties implements Comparable<MacroButtonProperties> 
           loc = macroLocationFactory.createGmLocation(label);
           trusted = MapTool.getPlayer().isGM();
         } else if (contextToken != null) {
-          if (contextToken.getName().toLowerCase().startsWith("lib:")) {
+          if (contextToken.getName().toLowerCase(Locale.ROOT).startsWith("lib:")) {
             loc = macroLocationFactory.createLibTokenLocation(label, contextToken);
           } else {
             loc = macroLocationFactory.createTokenLocation(label, contextToken);

@@ -258,7 +258,7 @@ public class AppActions {
 
           // Default extension
           File selectedFile = chooser.getSelectedFile();
-          if (!selectedFile.getName().toUpperCase().endsWith(".ZIP")) {
+          if (!selectedFile.getName().toUpperCase(Locale.ROOT).endsWith(".ZIP")) {
             selectedFile = new File(selectedFile.getAbsolutePath() + ".zip");
           }
 
@@ -1642,10 +1642,6 @@ public class AppActions {
         zone.setVisionType(visionType);
 
         MapTool.serverCommand().setVisionType(zone.getId(), visionType);
-
-        renderer.flushFog();
-        renderer.flushLight();
-        renderer.repaint();
       }
     }
   }
@@ -2590,7 +2586,7 @@ public class AppActions {
   }
 
   private static File getFileWithExtension(File file, String extension) {
-    if (!file.getName().toLowerCase().endsWith(extension)) {
+    if (!file.getName().toLowerCase(Locale.ROOT).endsWith(extension)) {
       file = new File(file.getAbsolutePath() + extension);
     }
     return file;

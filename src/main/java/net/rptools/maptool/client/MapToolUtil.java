@@ -18,6 +18,7 @@ import java.awt.Color;
 import java.security.SecureRandom;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -232,7 +233,7 @@ public class MapToolUtil {
    * @return the corresponding Color object or {@link Color#BLACK} if not in a recognized format
    */
   public static Color getColor(String name) {
-    name = name.trim().toLowerCase();
+    name = name.trim().toLowerCase(Locale.ROOT);
     Color c = COLOR_MAP.get(name);
     if (c != null) return c;
     c = convertStringToColor(name);
@@ -255,7 +256,7 @@ public class MapToolUtil {
     } else {
       try {
         c = Color.decode(val);
-        COLOR_MAP.put(val.toLowerCase(), c);
+        COLOR_MAP.put(val.toLowerCase(Locale.ROOT), c);
       } catch (NumberFormatException nfe) {
         c = COLOR_MAP.get("black");
       }

@@ -20,6 +20,7 @@ import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.InitiativeList;
 import net.rptools.maptool.model.Token;
+import net.rptools.maptool.model.Zone;
 import net.rptools.maptool.util.FunctionUtil;
 import net.rptools.parser.Parser;
 import net.rptools.parser.ParserException;
@@ -56,10 +57,10 @@ public class TokenRemoveFromInitiativeFunction extends AbstractFunction {
   public Object childEvaluate(
       Parser parser, VariableResolver resolver, String functionName, List<Object> args)
       throws ParserException {
-    Token token = FunctionUtil.getTokenFromParam(resolver, functionName, args, 0, 1);
 
-    InitiativeList list = token.getZoneRenderer().getZone().getInitiativeList();
-
+    var tokenAndZone = FunctionUtil.getTokenAndZoneFromParam(resolver, functionName, args, 0, 1);
+    Zone zone = tokenAndZone.getValue0();
+    Token token = tokenAndZone.getValue1();
     if (!MapTool.getParser().isMacroTrusted()) {
       if (!MapTool.getFrame().getInitiativePanel().hasOwnerPermission(token)) {
         String message = I18N.getText("macro.function.initiative.gmOnly", functionName);
@@ -68,6 +69,8 @@ public class TokenRemoveFromInitiativeFunction extends AbstractFunction {
         throw new ParserException(message);
       } // endif
     }
+
+    InitiativeList list = zone.getInitiativeList();
     List<Integer> tokens = list.indexOf(token);
     list.startUnitOfWork();
     for (int i = tokens.size() - 1; i >= 0; i--) list.removeToken(tokens.get(i));
