@@ -14,5 +14,8 @@ jobs:
       - name: 'Checkout Repository'
         uses: actions/checkout@v7
 
-      - name: Run snapshot action
-        uses: mikepenz/gradle-dependency-submission@v0.9.1
+      - name: Generate and submit dependency graph
+        uses: gradle/actions/dependency-submission@v6.4.1
+        with:
+          cache-disabled: true
+          dependency-graph: generate-and-submit
