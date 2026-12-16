@@ -91,14 +91,18 @@ public class TokenUtil {
         imageTransform.scale(scaleX, scaleY);
       }
 
+      // Vertical flip. Written before the iso transform so that it is applied after it: an
+      // iso-flipped token is flipped in place on the base, not mirrored across the rhombus axes.
+      imageTransform.scale(1, token.isFlippedY() ? -1 : 1);
+
       // Iso flip
       if (token.getIsFlippedIso() && zone.getGrid().getType().isIsometric()) {
         imageTransform.scale(Math.sqrt(2), 1 / Math.sqrt(2));
         imageTransform.rotate(Math.toRadians(45));
       }
 
-      // Cartesian flip.
-      imageTransform.scale(token.isFlippedX() ? -1 : 1, token.isFlippedY() ? -1 : 1);
+      // Horizontal flip. Kept after the iso transform in code so it is applied before it, as before.
+      imageTransform.scale(token.isFlippedX() ? -1 : 1, 1);
 
       // Move the image center to (0, 0) so rotations and scales can be easily applied.
       imageTransform.translate(imageCx, imageCy);
