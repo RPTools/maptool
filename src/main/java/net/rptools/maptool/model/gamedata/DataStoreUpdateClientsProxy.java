@@ -29,9 +29,16 @@ class DataStoreUpdateClientsProxy implements DataStore {
 
   @Override
   public Namespace ensureNamespace(String type, String namespace) {
+    // The others already have a namespace that exists here, and values set on it are sent as
+    // they're set, so only a new one is sent. Two threads creating the same one at once may
+    // both send it, which does no harm.
+    var existing = dataStore.getNamespace(type, namespace);
+    if (existing.isPresent()) {
+      return new UpdateClientsProxyNamespace(existing.get());
+    }
     var ns = dataStore.ensureNamespace(type, namespace);
     MapTool.serverCommand().updateDataNamespace(ns.toDto());
-    return ns;
+    return new UpdateClientsProxyNamespace(ns);
   }
 
   @Override

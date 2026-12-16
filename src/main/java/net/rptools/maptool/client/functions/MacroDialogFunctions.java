@@ -158,7 +158,7 @@ public class MacroDialogFunctions extends AbstractFunction {
     if (functionName.equalsIgnoreCase("runJsFunction")) {
       FunctionUtil.checkNumberParam(functionName, parameters, 4, 5);
       String name = parameters.get(0).toString();
-      String type = parameters.get(1).toString().trim().toLowerCase();
+      String type = parameters.get(1).toString().trim().toLowerCase(Locale.ROOT);
       String func = parameters.get(2).toString();
       String thisArg = parameters.get(3).toString();
       JsonArray argsArray;

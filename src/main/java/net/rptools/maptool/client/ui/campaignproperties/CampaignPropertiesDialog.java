@@ -29,6 +29,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import javax.swing.*;
@@ -484,7 +485,7 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
             "<code>grid</code>",
             "<code>hex</code>",
             "<code>square</code>");
-    if (MapTool.getLanguage().toLowerCase().startsWith("en")) {
+    if (MapTool.getLanguage().toLowerCase(Locale.ROOT).startsWith("en")) {
       /* remove translated version of words for English locales. */
       optionShapeDescription = optionShapeDescription.replaceAll("\\s*[(][^)]+[)]", "");
     }
@@ -510,7 +511,7 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
             "<code>VBLHILL</code>",
             "<code>VBLPIT</code>",
             "<code>VBLWALL</code>");
-    if (MapTool.getLanguage().toLowerCase().startsWith("en")) {
+    if (MapTool.getLanguage().toLowerCase(Locale.ROOT).startsWith("en")) {
       /* remove translated version of words for English locales. */
       optionShapeDescriptionHalos = optionShapeDescriptionHalos.replaceAll("\\s*[(][^)]+[)]", "");
     }

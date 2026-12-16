@@ -15,6 +15,7 @@
 package net.rptools.dicelib.expression.function.advanced;
 
 import java.util.List;
+import java.util.Locale;
 import net.rptools.dicelib.expression.function.advanced.GenesysDiceRolls.DiceType;
 import net.rptools.maptool.language.I18N;
 import net.rptools.parser.Parser;
@@ -37,7 +38,7 @@ public class AdvancedDiceRolls extends AbstractFunction {
   public Object childEvaluate(
       Parser parser, VariableResolver resolver, String functionName, List<Object> parameters)
       throws ParserException {
-    String diceName = parameters.get(0).toString().toLowerCase();
+    String diceName = parameters.get(0).toString().toLowerCase(Locale.ROOT);
     String diceExpression = parameters.get(1).toString();
 
     try {
