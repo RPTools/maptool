@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -128,7 +129,7 @@ public class TokenPopupMenu extends AbstractTokenPopupMenu {
 
     add(new RevertLastMoveAction());
     if (selectedTokenSet.size() == 1) {
-      if (getTokenUnderMouse().getName().toLowerCase().startsWith("lib:")) {
+      if (getTokenUnderMouse().getName().toLowerCase(Locale.ROOT).startsWith("lib:")) {
         add(new ExportLibTokenAsAddOnAction(getTokenUnderMouse()));
       }
     }

@@ -188,11 +188,13 @@ public interface Library {
   CompletableFuture<List<String>> getAllFiles();
 
   /**
-   * Returns the data for the library.
+   * Gets a handle for reading and writing library data.
    *
-   * @return the data for the library.
+   * <p>This handle is ephemeral and should not be held onto long-term.
+   *
+   * @return A handle for reading and writing library data.
    */
-  CompletableFuture<LibraryData> getLibraryData();
+  LibraryData getLibraryData();
 
   /**
    * Returns the name of the MT script to execute for the legacy event.

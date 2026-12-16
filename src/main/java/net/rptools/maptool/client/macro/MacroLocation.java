@@ -15,6 +15,7 @@
 package net.rptools.maptool.client.macro;
 
 import java.net.URI;
+import java.util.Locale;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import net.rptools.maptool.model.Token;
@@ -172,7 +173,7 @@ public class MacroLocation {
    */
   public static MacroLocation parseMacroName(
       @Nonnull String qMacroName, @Nullable MacroLocation calledFrom, @Nullable Token token) {
-    String qMacroNameLower = qMacroName.toLowerCase();
+    String qMacroNameLower = qMacroName.toLowerCase(Locale.ROOT);
 
     if (qMacroNameLower.contains("@campaign")) {
       return factory.createCampaignLocation(qMacroName.substring(0, qMacroName.indexOf("@")));

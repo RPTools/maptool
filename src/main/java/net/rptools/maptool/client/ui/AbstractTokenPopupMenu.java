@@ -19,6 +19,7 @@ import java.awt.event.ActionEvent;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
+import java.util.Locale;
 import java.util.Set;
 import javax.swing.*;
 import javax.swing.filechooser.FileFilter;
@@ -571,8 +572,7 @@ public abstract class AbstractTokenPopupMenu extends JPopupMenu {
           continue;
         }
         MapTool.serverCommand()
-            .setTokenFootprint(
-                renderer.getZone(), token, gridType, gridType.getFootprints().getDefaultId());
+            .setTokenFootprint(token, gridType, gridType.getFootprints().getDefaultId());
         renderer.flush(token);
       }
       renderer.repaint();
@@ -757,7 +757,10 @@ public abstract class AbstractTokenPopupMenu extends JPopupMenu {
 
         // Auto-extension
         if (!saveAsImage
-            && !tokenSaveFile.getName().toLowerCase().endsWith("." + Token.FILE_EXTENSION)) {
+            && !tokenSaveFile
+                .getName()
+                .toLowerCase(Locale.ROOT)
+                .endsWith("." + Token.FILE_EXTENSION)) {
           tokenSaveFile = new File(tokenSaveFile.getAbsolutePath() + "." + Token.FILE_EXTENSION);
         }
 
@@ -1136,7 +1139,7 @@ public abstract class AbstractTokenPopupMenu extends JPopupMenu {
         if (token == null) {
           continue;
         }
-        MapTool.serverCommand().setTokenFootprint(renderer.getZone(), token, gridType, id);
+        MapTool.serverCommand().setTokenFootprint(token, gridType, id);
         renderer.flush(token);
       }
       renderer.repaint();

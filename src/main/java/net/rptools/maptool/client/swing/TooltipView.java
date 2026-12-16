@@ -15,6 +15,7 @@
 package net.rptools.maptool.client.swing;
 
 import java.awt.*;
+import java.util.Locale;
 import javax.swing.text.*;
 import javax.swing.text.html.*;
 import net.rptools.maptool.client.AppPreferences;
@@ -51,9 +52,9 @@ public class TooltipView extends InlineView {
       if (attribute != null) {
         href = attribute.toString();
         isMacroLink =
-            href.toLowerCase().startsWith("macro:")
-                || (href.toLowerCase().startsWith("lib:")
-                    && href.toLowerCase().contains("/macro/"));
+            href.toLowerCase(Locale.ROOT).startsWith("macro:")
+                || (href.toLowerCase(Locale.ROOT).startsWith("lib:")
+                    && href.toLowerCase(Locale.ROOT).contains("/macro/"));
       } else {
         href = I18N.getString("macroLink.error.tooltip.bad.href");
       }
@@ -69,10 +70,10 @@ public class TooltipView extends InlineView {
           if (title != null) {
             return title;
           }
-        } else if (href.toLowerCase().startsWith("macro:")) {
+        } else if (href.toLowerCase(Locale.ROOT).startsWith("macro:")) {
           // use anti-cheat tooltip, i.e. suppress normal tooltip
           return MacroLinkFunction.getInstance().macroLinkToolTip(href);
-        } else if (href.toLowerCase().startsWith("lib:")) {
+        } else if (href.toLowerCase(Locale.ROOT).startsWith("lib:")) {
           // no tooltip creation function available yet, just show the URL
           return href;
         }

@@ -16,6 +16,7 @@ package net.rptools.maptool.client;
 
 import java.io.File;
 import java.io.FilenameFilter;
+import java.util.Locale;
 import javax.imageio.ImageIO;
 import net.rptools.maptool.model.Token;
 import net.tsc.servicediscovery.ServiceGroup;
@@ -43,7 +44,7 @@ public class AppConstants {
   public static final String[] IMAGE_FILES = ImageIO.getReaderFormatNames();
   public static final FilenameFilter IMAGE_FILE_FILTER =
       (dir, name) -> {
-        name = name.toLowerCase();
+        name = name.toLowerCase(Locale.ROOT);
         for (String suffix : IMAGE_FILES) {
           if (name.endsWith("." + suffix)) {
             return true;
@@ -67,7 +68,7 @@ public class AppConstants {
   public static final File CAMPAIGN_PROPERTIES_DIR = AppUtil.getAppHome("campaignProps");
 
   public static final FilenameFilter CAMPAIGN_PROPERTIES_FILE_FILTER =
-      (dir, name) -> name.toLowerCase().endsWith(CAMPAIGN_PROPERTIES_FILE_EXTENSION);
+      (dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(CAMPAIGN_PROPERTIES_FILE_EXTENSION);
   public static final String THEME_CONFIG_FILE =
       AppUtil.getAppHome("config").toPath().resolve("theme.json").toString();
 

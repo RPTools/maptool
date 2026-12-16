@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -43,11 +44,10 @@ import net.rptools.maptool.model.library.LibraryManager;
 import net.rptools.maptool.model.library.LibraryNotValidException;
 import net.rptools.maptool.model.library.LibraryNotValidException.Reason;
 import net.rptools.maptool.model.library.MTScriptMacroInfo;
-import net.rptools.maptool.model.library.data.LibraryData;
 import net.rptools.maptool.util.threads.ThreadExecutionHelper;
 
 /** Class that represents Lib:Token libraries. */
-class LibraryToken implements Library {
+public class LibraryToken implements Library {
 
   /** Name of macro to divert calls to unknown macros on a lib macro to. */
   private static final String UNKNOWN_LIB_MACRO = "!!unknown-macro!!";
@@ -114,7 +114,7 @@ class LibraryToken implements Library {
    * @return if the library at the path is handled by the LibraryToken class.
    */
   static boolean handles(URL path) {
-    if (path.getProtocol().toLowerCase().startsWith(LIBRARY_PROTOCOL)) {
+    if (path.getProtocol().toLowerCase(Locale.ROOT).startsWith(LIBRARY_PROTOCOL)) {
       return !new LibraryManager().usesReservedPrefix(path.getHost());
     } else {
       return false;
@@ -304,7 +304,7 @@ class LibraryToken implements Library {
   public CompletableFuture<Optional<MTScriptMacroInfo>> getMTScriptMacroInfoForUriPath(
       String macroPath) {
     final var prefix = "macro/";
-    if (!macroPath.toLowerCase().startsWith(prefix)) {
+    if (!macroPath.toLowerCase(Locale.ROOT).startsWith(prefix)) {
       return CompletableFuture.completedFuture(Optional.empty());
     }
 
@@ -354,8 +354,8 @@ class LibraryToken implements Library {
   }
 
   @Override
-  public CompletableFuture<LibraryData> getLibraryData() {
-    return CompletableFuture.completedFuture(new TokenLibraryData(this));
+  public TokenLibraryData getLibraryData() {
+    return new TokenLibraryData(this);
   }
 
   @Override
@@ -485,7 +485,7 @@ class LibraryToken implements Library {
 
       LocationType locType;
       try {
-        locType = LocationType.valueOf(vals[0].toUpperCase());
+        locType = LocationType.valueOf(vals[0].toUpperCase(Locale.ROOT));
       } catch (IllegalArgumentException e) {
         throw new IOException("Invalid Location");
       }
