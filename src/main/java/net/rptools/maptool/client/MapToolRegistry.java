@@ -180,22 +180,51 @@ public class MapToolRegistry {
     Request request = new Request.Builder().url(REGISTER_SERVER).put(requestBody).build();
     RegisterResponse registerResponse;
     try (Response response = client.newCall(request).execute()) {
-      JsonObject json = JsonParser.parseString(response.body().string()).getAsJsonObject();
-
-      String status = json.get("status").getAsString();
-      if ("ok".equals(status)) {
-        serverRegistrationId = json.get("serverId").getAsString();
-        registerResponse = RegisterResponse.OK;
-      } else if ("name-exists".equals(status)) {
-        registerResponse = RegisterResponse.NAME_EXISTS;
-      } else {
-        registerResponse = RegisterResponse.ERROR;
+      var registration = readRegistration(response.body().string());
+      if (registration.response() == RegisterResponse.OK) {
+        serverRegistrationId = registration.id();
       }
+      registerResponse = registration.response();
     } catch (IOException | NullPointerException e) {
       registerResponse = RegisterResponse.ERROR;
     }
 
     return registerResponse;
+  }
+
+  /**
+   * The registry's answer to a registration.
+   *
+   * @param response the outcome.
+   * @param id the server's registration id, if the outcome is {@link RegisterResponse#OK}.
+   */
+  record Registration(RegisterResponse response, @Nullable String id) {}
+
+  /**
+   * Reads the registry's reply to a registration. A new registration's id comes as {@code
+   * serverId}. A server registering again under a name its client id still holds, for example after
+   * a session that ended without unregistering, gets its existing id back as {@code id}.
+   *
+   * @param reply the body of the reply.
+   * @return the outcome, with the registration id when it is {@link RegisterResponse#OK}.
+   */
+  static Registration readRegistration(String reply) {
+    try {
+      JsonObject json = JsonParser.parseString(reply).getAsJsonObject();
+      String status = json.get("status").getAsString();
+      if ("name-exists".equals(status)) {
+        return new Registration(RegisterResponse.NAME_EXISTS, null);
+      }
+      if ("ok".equals(status)) {
+        var id = json.has("serverId") ? json.get("serverId") : json.get("id");
+        if (id != null && !id.isJsonNull()) {
+          return new Registration(RegisterResponse.OK, id.getAsString());
+        }
+      }
+    } catch (RuntimeException e) {
+      log.warn("Unexpected reply from the server registry: {}", reply);
+    }
+    return new Registration(RegisterResponse.ERROR, null);
   }
 
   public void unregisterInstance() {
