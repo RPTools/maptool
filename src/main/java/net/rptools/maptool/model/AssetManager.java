@@ -30,7 +30,6 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
@@ -711,7 +710,7 @@ public class AssetManager {
     }
     if (!assetInfoIsInPersistentCache(asset)) {
       try {
-        writeAssetInfo(getAssetInfoFile(asset), asset);
+        writeAssetInfo(getAssetInfoFile(asset.getMD5Key()), asset);
       } catch (IOException ioe) {
         log.error("Could not persist asset while writing image properties", ioe);
       }
@@ -979,7 +978,6 @@ public class AssetManager {
     if (assetId == null) {
       return null;
     }
-    Asset asset = null;
     final CountDownLatch loadLatch = new CountDownLatch(1);
     getAssetAsynchronously(
         assetId,
@@ -989,17 +987,15 @@ public class AssetManager {
           log.debug("Countdown: " + assetId);
           loadLatch.countDown();
         });
-    if (asset == null) {
-      try {
-        log.debug("Wait for:  " + assetId);
-        loadLatch.await();
-        // This time we'll get the cached version
-        asset = getAsset(assetId);
-      } catch (InterruptedException ie) {
-        log.error(
-            "getAssetAndWait(" + assetId + "):  asset not resolved; InterruptedException", ie);
-        asset = null;
-      }
+
+    Asset asset = null;
+    try {
+      log.debug("Wait for:  " + assetId);
+      loadLatch.await();
+      // This time we'll get the cached version
+      asset = getAsset(assetId);
+    } catch (InterruptedException ie) {
+      log.error("getAssetAndWait(" + assetId + "):  asset not resolved; InterruptedException", ie);
     }
     return asset;
   }
@@ -1064,23 +1060,12 @@ public class AssetManager {
   }
 
   /**
-   * Return the asset info file, if any
-   *
-   * @param asset Asset to search for
-   * @return The assets info file, or null if it doesn't have one
-   */
-  static File getAssetInfoFile(Asset asset) {
-    return getAssetInfoFile(asset.getMD5Key());
-  }
-
-  /**
    * Return the asset info file, if any. Checks the subdirectory location first, then the legacy
    * (root) location. If neither exists, places it next to the asset data file (legacy if asset is
    * legacy, else subdir).
    *
    * @param id MD5 sum of the asset
    * @return File - The assets info file, or null if id is not a valid asset key
-   * @see this#getAssetInfoFile(Asset asset)
    */
   static File getAssetInfoFile(MD5Key id) {
     return getCompanionFile(getSubdirAssetInfoFile(id), getLegacyAssetInfoFile(id), id);
@@ -1149,77 +1134,6 @@ public class AssetManager {
     if (MapTool.getFrame() != null) {
       MapTool.getFrame().setStatusMessage("");
     }
-  }
-
-  /**
-   * This method accepts the name of a repository (as it appears in the CampaignProperties) and
-   * updates it by adding the additional mappings that are in <code>add</code>.
-   *
-   * <p>This method first retrieves the mapping from the AssetLoader. It then adds in the new
-   * assets. Last, it has to create the new index file. The index file should be stored in the local
-   * repository cache. Note that this function <b>does not</b> update the original (network storage)
-   * repository location.
-   *
-   * <p>If the calling function does not update the network storage for <b>index.gz</b>, a restart
-   * of MapTool will lose the information when the index is downloaded again.
-   *
-   * @param repo name of the repository to update
-   * @param add entries to add to the repository
-   * @return the contents of the new repository in uploadable format
-   */
-  public static byte[] updateRepositoryMap(String repo, Map<String, String> add) {
-    Map<String, String> repoMap = assetLoader.getRepositoryMap(repo);
-    repoMap.putAll(add);
-    byte[] index = assetLoader.createIndexFile(repo);
-    try {
-      assetLoader.storeIndexFile(repo, index);
-    } catch (IOException e) {
-      log.error("Couldn't save updated index to local repository cache", e);
-    }
-    return index;
-  }
-
-  /**
-   * Constructs a set of all assets in the given list of repositories, then builds a map of <code>
-   * MD5Key</code> and <code>Asset</code> for all assets that do not appear in that set.
-   *
-   * <p>This provides the calling function with a list of all assets currently in use by the
-   * campaign that do not appear in one of the listed repositories. It's entirely possible that the
-   * asset is in a different repository or in none at all.
-   *
-   * @param repos list of repositories to exclude
-   * @return Map of all known assets that are NOT in the specified repositories
-   */
-  public static Map<MD5Key, Asset> findAllAssetsNotInRepositories(List<String> repos) {
-    // For performance reasons, we calculate the size of the Set in advance...
-    int size = 0;
-    for (String repo : repos) {
-      size += assetLoader.getRepositoryMap(repo).size();
-    }
-
-    // Now create the aggregate of all repositories.
-    Set<MD5Key> aggregate = new HashSet<>(size);
-    for (String repo : repos) {
-      for (String key : assetLoader.getRepositoryMap(repo).keySet()) {
-        aggregate.add(new MD5Key(key));
-      }
-    }
-
-    /*
-     * The 'aggregate' now holds the sum total of all asset keys that are in repositories. Now we go through the 'assetMap' and copy over <K,V> pairs that are NOT in 'aggregate' to our 'missing'
-     * Map.
-     *
-     * Unfortunately, the repository is a Map<String, String> while the return value is going to be a Map<MD5Key, Asset>, which means each individual entry needs to be checked and references
-     * copied. If both were the same data type, converting both to Set<String> would allow for an addAll() and removeAll() and be done with it!
-     */
-    Map<MD5Key, Asset> missing =
-        new HashMap<MD5Key, Asset>(Math.min(assetMap.size(), aggregate.size()));
-
-    for (var entry : assetMap.entrySet()) {
-      if (aggregate.contains(entry.getKey()) == false) // Not in any repository so add it.
-      missing.put(entry.getKey(), entry.getValue());
-    }
-    return missing;
   }
 
   /** Helper type to handle creating and moving temporary files. */
