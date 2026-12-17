@@ -299,7 +299,10 @@ public class RESTfulFunctions extends AbstractFunction {
                         .removeAll("Content-Length")
                         .build();
                 responseBuilder.headers(strippedHeaders);
-                var contentType = MediaType.parse(oldResponse.header("Content-Type"));
+                var contentTypeHeader = oldResponse.header("Content-Type");
+                // Responses such as 204 No Content may have no Content-Type header.
+                var contentType =
+                    contentTypeHeader == null ? null : MediaType.parse(contentTypeHeader);
                 // Construct a new body with an inferred Content-Length
                 var newBody = ResponseBody.create(contentType, -1L, source);
                 responseBuilder.body(newBody);
