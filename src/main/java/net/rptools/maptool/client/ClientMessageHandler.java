@@ -511,7 +511,7 @@ public class ClientMessageHandler implements MessageHandler {
 
   private void handle(UpdateAssetTransferMsg msg) {
     try {
-      MapTool.getAssetTransferManager().update(msg.getChunk());
+      MapTool.getAssetConsumerManager().update(msg.getChunk());
     } catch (IOException ioe) {
       log.error(ioe.toString());
     }
@@ -519,7 +519,7 @@ public class ClientMessageHandler implements MessageHandler {
 
   private void handle(StartAssetTransferMsg msg) {
     AssetHeader header = AssetHeader.fromDto(msg.getHeader());
-    MapTool.getAssetTransferManager().addConsumer(new AssetConsumer(AppUtil.getTmpDir(), header));
+    MapTool.getAssetConsumerManager().addConsumer(new AssetConsumer(AppUtil.getTmpDir(), header));
   }
 
   private void handle(SetZoneHasFowMsg msg) {

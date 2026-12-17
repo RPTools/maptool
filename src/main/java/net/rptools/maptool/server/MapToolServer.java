@@ -53,7 +53,6 @@ import net.rptools.maptool.server.proto.PlayerDisconnectedMsg;
 import net.rptools.maptool.server.proto.SetCampaignMsg;
 import net.rptools.maptool.server.proto.UpdateAssetTransferMsg;
 import net.rptools.maptool.transfer.AssetProducer;
-import net.rptools.maptool.transfer.AssetTransferManager;
 import net.rptools.maptool.util.NetUtil;
 import net.rptools.maptool.util.UPnPUtil;
 import net.tsc.servicediscovery.ServiceAnnouncer;
@@ -84,8 +83,8 @@ public class MapToolServer {
   /** Maps connection IDs to their associated player */
   private final Map<String, Player> playerMap = Collections.synchronizedMap(new HashMap<>());
 
-  private final Map<String, AssetTransferManager> assetManagerMap =
-      Collections.synchronizedMap(new HashMap<String, AssetTransferManager>());
+  private final Map<String, AssetProducerManager> assetManagerMap =
+      Collections.synchronizedMap(new HashMap<String, AssetProducerManager>());
   private final AssetProducerThread assetProducerThread;
 
   private final boolean useUPnP;
@@ -271,7 +270,7 @@ public class MapToolServer {
     }
     router.addConnection(conn);
 
-    assetManagerMap.put(conn.getId(), new AssetTransferManager());
+    assetManagerMap.put(conn.getId(), new AssetProducerManager());
 
     synchronized (playerMap) {
       for (Player remotePlayer : playerMap.values()) {
@@ -328,7 +327,7 @@ public class MapToolServer {
   }
 
   public void addAssetProducer(String connectionId, AssetProducer producer) {
-    AssetTransferManager manager = assetManagerMap.get(connectionId);
+    AssetProducerManager manager = assetManagerMap.get(connectionId);
     manager.addProducer(producer);
   }
 
@@ -596,10 +595,10 @@ public class MapToolServer {
     @Override
     public void run() {
       while (!stop.get()) {
-        Entry<String, AssetTransferManager> entryForException = null;
+        Entry<String, AssetProducerManager> entryForException = null;
         try {
           boolean lookForMore = false;
-          for (Entry<String, AssetTransferManager> entry : assetManagerMap.entrySet()) {
+          for (Entry<String, AssetProducerManager> entry : assetManagerMap.entrySet()) {
             entryForException = entry;
             var chunk = entry.getValue().nextChunk(ASSET_CHUNK_SIZE);
             if (chunk != null) {
