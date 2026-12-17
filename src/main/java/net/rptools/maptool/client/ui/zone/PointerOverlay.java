@@ -84,12 +84,12 @@ public class PointerOverlay implements ZoneOverlay {
             break;
           case SPEECH_BUBBLE:
             CalloutArguments speechCalloutArguments =
-                new CalloutArgumentBuilder().addText(p.player).build();
+                new CalloutArgumentBuilder().addText(p.pointer.getDisplayName()).build();
             new SpeechBubbleRenderer(renderer, g, sPoint, speechCalloutArguments).render();
             break;
           case THOUGHT_BUBBLE:
             CalloutArguments thoughtCalloutArguments =
-                new CalloutArgumentBuilder().addText(p.player).build();
+                new CalloutArgumentBuilder().addText(p.pointer.getDisplayName()).build();
             new ThoughtBubbleRenderer(renderer, g, sPoint, thoughtCalloutArguments).render();
             break;
           case LOOK_HERE:
@@ -106,7 +106,7 @@ public class PointerOverlay implements ZoneOverlay {
             case ARROW:
               GraphicsUtil.drawBoxedString(
                   g,
-                  p.player,
+                  p.pointer.getDisplayName(),
                   (int) sPoint.x + POINTER_IMAGE.getWidth() - 10,
                   (int) sPoint.y - POINTER_IMAGE.getHeight() + 15,
                   SwingUtilities.LEFT);
@@ -114,7 +114,7 @@ public class PointerOverlay implements ZoneOverlay {
             case THOUGHT_BUBBLE:
             case SPEECH_BUBBLE:
               FontMetrics fm = renderer.getFontMetrics(renderer.getFont());
-              String name = p.player;
+              String name = p.pointer.getDisplayName();
               int len = SwingUtilities.computeStringWidth(fm, name);
 
               g.setColor(Color.black);
@@ -125,7 +125,7 @@ public class PointerOverlay implements ZoneOverlay {
             case LOOK_HERE:
               GraphicsUtil.drawBoxedString(
                   g,
-                  p.player,
+                  p.pointer.getDisplayName(),
                   (int) sPoint.x + LOOK_HERE_IMAGE.getWidth() - 22,
                   (int) sPoint.y + 2,
                   SwingUtilities.LEFT);
@@ -144,24 +144,6 @@ public class PointerOverlay implements ZoneOverlay {
 
   public void removePointer(String player) {
     pointerList.removeIf(pair -> pair.player.equals(player));
-  }
-
-  /**
-   * Moves the pointer registered under the given name.
-   *
-   * @param player the name the pointer was added with
-   * @param x the new zone x coordinate
-   * @param y the new zone y coordinate
-   * @return true if a pointer with that name exists and was moved
-   */
-  public boolean movePointer(String player, int x, int y) {
-    Pointer pointer = getPointer(player);
-    if (pointer == null) {
-      return false;
-    }
-    pointer.setX(x);
-    pointer.setY(y);
-    return true;
   }
 
   public Pointer getPointer(String player) {
