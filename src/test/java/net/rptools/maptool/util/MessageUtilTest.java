@@ -125,7 +125,7 @@ public class MessageUtilTest {
             "simple",
             "</div> Eagle",
             "931c72c41be77a3b317cc6627c959f94",
-            "<div class='emote'><table class='ava-msg'><tr valign='top'><td class='avatar'><img src=\"asset://931c72c41be77a3b317cc6627c959f94-40\" ></td><td class='message'></div> Eagle simple</td></tr></table></div>"));
+            "<div class='emote'><table class='ava-msg'><tr valign='top'><td class='avatar'><img src=\"asset://931c72c41be77a3b317cc6627c959f94-40\" ></td><td class='message'>&lt;/div&gt; Eagle simple</td></tr></table></div>"));
   }
 
   @ParameterizedTest
@@ -192,7 +192,7 @@ public class MessageUtilTest {
             false,
             "macro name",
             "macro source",
-            "<div class='say'><table class='ava-msg'><tr valign='top'><td class='avatar'><img src=\"asset://931c72c41be77a3b317cc6627c959f94-40\" ></td><td class='message'><span class='prefix'></div> Eagle:</span> simple</td></tr></table></div>"),
+            "<div class='say'><table class='ava-msg'><tr valign='top'><td class='avatar'><img src=\"asset://931c72c41be77a3b317cc6627c959f94-40\" ></td><td class='message'><span class='prefix'>&lt;/div&gt; Eagle:</span> simple</td></tr></table></div>"),
         Arguments.argumentSet(
             "Not trusted, not GM - Nested HTML in macro name",
             "simple",
@@ -254,7 +254,7 @@ public class MessageUtilTest {
             false,
             "macro name",
             "macro source",
-            "<div class='say'><table class='ava-msg'><tr valign='top'><td class='avatar'><img src=\"asset://931c72c41be77a3b317cc6627c959f94-40\" ></td><td class='message'><span class='trusted-prefix' title='macro name@macro source'></div> Eagle:</span> simple</td></tr></table></div>"),
+            "<div class='say'><table class='ava-msg'><tr valign='top'><td class='avatar'><img src=\"asset://931c72c41be77a3b317cc6627c959f94-40\" ></td><td class='message'><span class='trusted-prefix' title='macro name@macro source'>&lt;/div&gt; Eagle:</span> simple</td></tr></table></div>"),
         Arguments.argumentSet(
             "Trusted, not GM - Nested HTML in macro name",
             "simple",
@@ -264,7 +264,7 @@ public class MessageUtilTest {
             false,
             "<span style='color:black'>&#9670;</span>",
             "macro source",
-            "<div class='say'><table class='ava-msg'><tr valign='top'><td class='avatar'><img src=\"asset://87f4e9bfa4f1f3db250b57b3599fa4e9-40\" ></td><td class='message'><span class='trusted-prefix' title='<span style='color:black'>&#9670;</span>@macro source'>Dragon:</span> simple</td></tr></table></div>"),
+            "<div class='say'><table class='ava-msg'><tr valign='top'><td class='avatar'><img src=\"asset://87f4e9bfa4f1f3db250b57b3599fa4e9-40\" ></td><td class='message'><span class='trusted-prefix' title='&lt;span style=&apos;color:black&apos;&gt;&amp;#9670;&lt;/span&gt;@macro source'>Dragon:</span> simple</td></tr></table></div>"),
         Arguments.argumentSet(
             "Trusted, not GM - Nested HTML in macro source",
             "simple",
@@ -274,7 +274,7 @@ public class MessageUtilTest {
             false,
             "macro name",
             "<span style='color:black'>&#9670;</span>",
-            "<div class='say'><table class='ava-msg'><tr valign='top'><td class='avatar'><img src=\"asset://87f4e9bfa4f1f3db250b57b3599fa4e9-40\" ></td><td class='message'><span class='trusted-prefix' title='macro name@<span style='color:black'>&#9670;</span>'>Dragon:</span> simple</td></tr></table></div>"),
+            "<div class='say'><table class='ava-msg'><tr valign='top'><td class='avatar'><img src=\"asset://87f4e9bfa4f1f3db250b57b3599fa4e9-40\" ></td><td class='message'><span class='trusted-prefix' title='macro name@&lt;span style=&apos;color:black&apos;&gt;&amp;#9670;&lt;/span&gt;'>Dragon:</span> simple</td></tr></table></div>"),
         // Trusted = false, GM = true
         Arguments.argumentSet(
             "Not trusted, GM - No HTML",
@@ -315,7 +315,7 @@ public class MessageUtilTest {
             true,
             "macro name",
             "macro source",
-            "<div class='say'><table class='ava-msg'><tr valign='top'><td class='avatar'><img src=\"asset://931c72c41be77a3b317cc6627c959f94-40\" ></td><td class='message'><span class='prefix'></div> Eagle:</span> simple</td></tr></table></div>"),
+            "<div class='say'><table class='ava-msg'><tr valign='top'><td class='avatar'><img src=\"asset://931c72c41be77a3b317cc6627c959f94-40\" ></td><td class='message'><span class='prefix'>&lt;/div&gt; Eagle:</span> simple</td></tr></table></div>"),
         Arguments.argumentSet(
             "Not trusted, GM - Nested HTML in macro name",
             "simple",
@@ -376,7 +376,7 @@ public class MessageUtilTest {
             true,
             "macro name",
             "macro source",
-            "<div class='say'><table class='ava-msg'><tr valign='top'><td class='avatar'><img src=\"asset://931c72c41be77a3b317cc6627c959f94-40\" ></td><td class='message'><span class='prefix'></div> Eagle:</span> simple</td></tr></table></div>"),
+            "<div class='say'><table class='ava-msg'><tr valign='top'><td class='avatar'><img src=\"asset://931c72c41be77a3b317cc6627c959f94-40\" ></td><td class='message'><span class='prefix'>&lt;/div&gt; Eagle:</span> simple</td></tr></table></div>"),
         Arguments.argumentSet(
             "Trusted, GM - Nested HTML in macro name",
             "simple",
@@ -429,7 +429,7 @@ public class MessageUtilTest {
             "Nested HTML in player name",
             "simple",
             "</div> player <b>name</b>",
-            "<div class='ooc'></div> player <b>name</b>: (( simple ))</div>"));
+            "<div class='ooc'>&lt;/div&gt; player &lt;b&gt;name&lt;/b&gt;: (( simple ))</div>"));
   }
 
   @ParameterizedTest
@@ -544,7 +544,7 @@ public class MessageUtilTest {
             false,
             "macro name",
             "macro source",
-            "<div class='to-gm'><span class='prefix'></div> Eagle says to the GMs:</span> simple</div>"),
+            "<div class='to-gm'><span class='prefix'>&lt;/div&gt; Eagle says to the GMs:</span> simple</div>"),
         Arguments.argumentSet(
             "Not trusted, not GM - Nested HTML in macro name",
             "simple",
@@ -600,7 +600,7 @@ public class MessageUtilTest {
             false,
             "macro name",
             "macro source",
-            "<div class='to-gm'><span class='trusted-prefix' title='macro name@macro source'></div> Eagle says to the GMs:</span> simple</div>"),
+            "<div class='to-gm'><span class='trusted-prefix' title='macro name@macro source'>&lt;/div&gt; Eagle says to the GMs:</span> simple</div>"),
         Arguments.argumentSet(
             "Trusted, not GM - Nested HTML in macro name",
             "simple",
@@ -609,7 +609,7 @@ public class MessageUtilTest {
             false,
             "<span style='color:black'>&#9670;</span>",
             "macro source",
-            "<div class='to-gm'><span class='trusted-prefix' title='<span style='color:black'>&#9670;</span>@macro source'>Dragon says to the GMs:</span> simple</div>"),
+            "<div class='to-gm'><span class='trusted-prefix' title='&lt;span style=&apos;color:black&apos;&gt;&amp;#9670;&lt;/span&gt;@macro source'>Dragon says to the GMs:</span> simple</div>"),
         Arguments.argumentSet(
             "Trusted, not GM - Nested HTML in macro source",
             "simple",
@@ -618,7 +618,7 @@ public class MessageUtilTest {
             false,
             "macro name",
             "<span style='color:black'>&#9670;</span>",
-            "<div class='to-gm'><span class='trusted-prefix' title='macro name@<span style='color:black'>&#9670;</span>'>Dragon says to the GMs:</span> simple</div>"),
+            "<div class='to-gm'><span class='trusted-prefix' title='macro name@&lt;span style=&apos;color:black&apos;&gt;&amp;#9670;&lt;/span&gt;'>Dragon says to the GMs:</span> simple</div>"),
         // Trusted = false, GM = true
         Arguments.argumentSet(
             "Not trusted, GM - No HTML",
@@ -655,7 +655,7 @@ public class MessageUtilTest {
             true,
             "macro name",
             "macro source",
-            "<div class='to-gm'><span class='prefix'></div> Eagle says to the GMs:</span> simple</div>"),
+            "<div class='to-gm'><span class='prefix'>&lt;/div&gt; Eagle says to the GMs:</span> simple</div>"),
         Arguments.argumentSet(
             "Not trusted, GM - Nested HTML in macro name",
             "simple",
@@ -710,7 +710,7 @@ public class MessageUtilTest {
             true,
             "macro name",
             "macro source",
-            "<div class='to-gm'><span class='prefix'></div> Eagle says to the GMs:</span> simple</div>"),
+            "<div class='to-gm'><span class='prefix'>&lt;/div&gt; Eagle says to the GMs:</span> simple</div>"),
         Arguments.argumentSet(
             "Trusted, GM - Nested HTML in macro name",
             "simple",
@@ -759,7 +759,7 @@ public class MessageUtilTest {
             "Nested HTML in sender",
             "simple",
             "</div> sender",
-            "<div class='whisper'></div> sender whispers: simple</div>"));
+            "<div class='whisper'>&lt;/div&gt; sender whispers: simple</div>"));
   }
 
   @ParameterizedTest
@@ -791,6 +791,6 @@ public class MessageUtilTest {
             "Nested HTML in recipients",
             "simple",
             "</div> recipient",
-            "<div class='whisper'>You whisper to </div> recipient: simple</div>"));
+            "<div class='whisper'>You whisper to &lt;/div&gt; recipient: simple</div>"));
   }
 }
