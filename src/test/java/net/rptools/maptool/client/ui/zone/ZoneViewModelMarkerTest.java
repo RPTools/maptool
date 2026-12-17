@@ -18,9 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.awt.Rectangle;
 import java.awt.geom.Area;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import net.rptools.maptool.model.GUID;
 import net.rptools.maptool.model.Token;
@@ -66,7 +66,8 @@ class ZoneViewModelMarkerTest {
     positions.put(Zone.Layer.GM, position(hidden));
     visible.put(Zone.Layer.GM, Set.of(hidden.getId()));
 
-    var markers = ZoneViewModel.buildMarkers(positions, visible, true);
+    var markers = new ArrayList<Marker>();
+    ZoneViewModel.addMarkers(markers, positions, visible, true);
 
     assertEquals(3, markers.size());
     assertEquals("hidden", markerAt(markers, 10, 10).name());
@@ -77,16 +78,19 @@ class ZoneViewModelMarkerTest {
     var background = token("background");
     var object = token("object");
 
-    Map<Zone.Layer, List<ZoneViewModel.TokenPosition>> positions =
-        Map.of(
-            Zone.Layer.BACKGROUND, position(background),
-            Zone.Layer.OBJECT, position(object));
-    Map<Zone.Layer, Set<GUID>> visible =
-        Map.of(
-            Zone.Layer.BACKGROUND, Set.of(background.getId()),
-            Zone.Layer.OBJECT, Set.of(object.getId()));
+    var positions = new EnumMap<Zone.Layer, List<ZoneViewModel.TokenPosition>>(Zone.Layer.class);
+    var visible = new EnumMap<Zone.Layer, Set<GUID>>(Zone.Layer.class);
+    for (var layer : Zone.Layer.values()) {
+      positions.put(layer, List.of());
+      visible.put(layer, Set.of());
+    }
+    positions.put(Zone.Layer.BACKGROUND, position(background));
+    visible.put(Zone.Layer.BACKGROUND, Set.of(background.getId()));
+    positions.put(Zone.Layer.OBJECT, position(object));
+    visible.put(Zone.Layer.OBJECT, Set.of(object.getId()));
 
-    var markers = ZoneViewModel.buildMarkers(positions, visible, true);
+    var markers = new ArrayList<Marker>();
+    ZoneViewModel.addMarkers(markers, positions, visible, true);
 
     assertEquals("object", markerAt(markers, 10, 10).name());
   }

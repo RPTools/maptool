@@ -401,33 +401,31 @@ public class ZoneViewModel {
    */
   private void updateMarkerList() {
     markerList.clear();
-    markerList.addAll(
-        buildMarkers(tokenPositionsByLayer, visibleTokensByLayer, playerView.isGMView()));
+    addMarkers(markerList, tokenPositionsByLayer, visibleTokensByLayer, playerView.isGMView());
   }
 
   /**
-   * Builds the markers for the given token positions.
+   * Adds the markers for the given token positions to {@code markers}.
    *
-   * <p>The result is ordered bottom to top, matching the render order of the layers (background
-   * first, token layer last), so that searching it in reverse finds the top-most marker first.
+   * <p>The markers are added bottom to top, matching the render order of the layers (background
+   * first, token layer last), so that searching the list in reverse finds the top-most marker
+   * first. Both maps must have an entry for every layer.
    */
-  static List<Marker> buildMarkers(
+  static void addMarkers(
+      List<Marker> markers,
       Map<Zone.Layer, List<TokenPosition>> positionsByLayer,
       Map<Zone.Layer, Set<GUID>> visibleByLayer,
       boolean isGM) {
-    var markers = new ArrayList<Marker>();
-
-    var layers = Zone.Layer.values();
-    for (int i = layers.length - 1; i >= 0; --i) {
-      var layer = layers[i];
+    for (var layer : List.of(Zone.Layer.values()).reversed()) {
       if (!layer.isMarkerLayer()) {
         // No markers in this layer, so don't bother iterating over them.
         continue;
       }
 
-      for (var tokenPosition : positionsByLayer.getOrDefault(layer, List.of())) {
+      var visible = visibleByLayer.get(layer);
+      for (var tokenPosition : positionsByLayer.get(layer)) {
         var token = tokenPosition.token();
-        if (!visibleByLayer.getOrDefault(layer, Set.of()).contains(token.getId())) {
+        if (!visible.contains(token.getId())) {
           // No value in storing markers the player can't see.
           continue;
         }
@@ -454,7 +452,6 @@ public class ZoneViewModel {
         }
       }
     }
-    return markers;
   }
 
   /** Updates {@link #tokenStackMap} based on {@link #tokenPositionsByLayer}. */
