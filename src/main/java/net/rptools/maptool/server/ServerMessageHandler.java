@@ -992,7 +992,7 @@ public class ServerMessageHandler implements MessageHandler {
       AssetProducer producer =
           new AssetProducer(
               assetID,
-              AssetManager.getAssetInfo(assetID).getProperty(AssetManager.NAME),
+              AssetManager.getAssetInfo(assetID).name(),
               AssetManager.getAssetCacheFile(assetID),
               chunkSize);
       var msg = StartAssetTransferMsg.newBuilder().setHeader(producer.getHeader().toDto());

@@ -51,7 +51,6 @@ import net.rptools.maptool.language.I18N;
 import org.apache.commons.io.FileUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.apache.tika.mime.MediaType;
 
 /**
  * This class handles the caching, loading, and downloading of assets. All assets are loaded through
@@ -516,9 +515,9 @@ public class AssetManager {
 
     try {
       byte[] data = FileUtils.readFileToByteArray(assetFile);
-      Properties props = getAssetInfo(id);
+      AssetInfo info = getAssetInfo(id);
 
-      String hashAlgorithm = props.getProperty(HASH_ALGORITHM, DEFAULT_HASH_ALGORITHM);
+      String hashAlgorithm = info.hashAlgorithm();
       if (!DEFAULT_HASH_ALGORITHM.equalsIgnoreCase(hashAlgorithm)) {
         // Written by a newer version, leave it alone rather than treating it as corrupt.
         log.warn("Unsupported hash algorithm {} for cached asset {}", hashAlgorithm, id);
@@ -531,7 +530,7 @@ public class AssetManager {
         return null;
       }
 
-      Asset asset = createAssetFromInfo(id, props, data);
+      Asset asset = createAssetFromInfo(info, data);
       tryLinkLegacyAssetToSubdir(id, asset);
 
       synchronized (assetMap) {
@@ -554,35 +553,23 @@ public class AssetManager {
    * Asset.Type#DATA} or {@link Asset.Type#MTLIB}), otherwise the {@link #MEDIA_TYPE}, and finally
    * the type is detected from the data.
    *
-   * @param id the key of the asset.
-   * @param props the contents of the .info file.
+   * @param info the parsed contents of the .info file.
    * @param data the data for the asset.
    * @return the {@link Asset}.
    * @throws IOException if an error occurs detecting the type.
    */
-  private static Asset createAssetFromInfo(MD5Key id, Properties props, byte[] data)
-      throws IOException {
-    String name = props.getProperty(NAME);
-    String type = props.getProperty(TYPE);
-    String mediaType = props.getProperty(MEDIA_TYPE);
-
-    if (type != null && !type.isBlank()) {
-      try {
-        return Asset.Type.valueOf(type).getFactory().apply(name, data);
-      } catch (IllegalArgumentException e) {
-        log.warn("Unknown type '{}' for asset {}", type, id);
-      }
+  private static Asset createAssetFromInfo(AssetInfo info, byte[] data) throws IOException {
+    if (info.type() != null) {
+      return info.type().getFactory().apply(info.name(), data);
     }
 
-    if (mediaType != null && !mediaType.isBlank()) {
-      var parsedMediaType = MediaType.parse(mediaType);
-      if (parsedMediaType != null) {
-        return Asset.Type.fromMediaType(parsedMediaType, name).getFactory().apply(name, data);
-      }
-      log.warn("Unable to parse mediaType '{}' for asset {}", mediaType, id);
+    if (info.mediaType() != null) {
+      return Asset.Type.fromMediaType(info.mediaType(), info.name())
+          .getFactory()
+          .apply(info.name(), data);
     }
 
-    return Asset.createAssetDetectType(name, data);
+    return Asset.createAssetDetectType(info.name(), data);
   }
 
   /**
@@ -651,13 +638,12 @@ public class AssetManager {
   }
 
   /**
-   * Return a set of properties associated with the asset.
+   * Return the contents of the asset's {@code .info} file.
    *
    * @param id MD5 of the asset
-   * @return Properties object containing asset properties.
+   * @return The parsed contents of the asset's {@code .info} file.
    */
-  public static Properties getAssetInfo(MD5Key id) {
-
+  public static AssetInfo getAssetInfo(MD5Key id) {
     File infoFile = getAssetInfoFile(id);
     Properties props = new Properties();
     if (infoFile != null && infoFile.exists()) {
@@ -667,7 +653,8 @@ public class AssetManager {
         // do nothing
       }
     }
-    return props;
+
+    return AssetInfo.parse(id, props);
   }
 
   /**
