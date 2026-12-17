@@ -494,8 +494,7 @@ public class ClientMessageHandler implements MessageHandler {
     for (var lib : addedLibs) {
       AssetManager.getAssetAsynchronously(
           lib.getAssetKey(),
-          a -> {
-            Asset asset = AssetManager.getAsset(a);
+          asset -> {
             try {
               var addOnLibrary = new AddOnLibraryImporter().importFromAsset(asset);
               new LibraryManager().reregisterAddOnLibraryLocally(addOnLibrary);

@@ -36,8 +36,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ForkJoinPool;
@@ -295,7 +296,7 @@ public class AssetManager {
     List<AssetAvailableListener> listenerList = assetListenerListMap.get(asset.getMD5Key());
     if (listenerList != null) {
       for (AssetAvailableListener listener : listenerList) {
-        listener.assetAvailable(asset.getMD5Key());
+        listener.assetAvailable(asset);
       }
 
       assetListenerListMap.remove(asset.getMD5Key());
@@ -319,7 +320,7 @@ public class AssetManager {
           // Simplest case, we already have it
           if (asset != null && asset.getData() != null && asset.getData().length > 0) {
             for (AssetAvailableListener listener : listeners) {
-              listener.assetAvailable(id);
+              listener.assetAvailable(asset);
             }
 
             return;
@@ -978,26 +979,24 @@ public class AssetManager {
     if (assetId == null) {
       return null;
     }
-    final CountDownLatch loadLatch = new CountDownLatch(1);
+
+    final CompletableFuture<Asset> assetFuture = new CompletableFuture<>();
     getAssetAsynchronously(
         assetId,
-        (key) -> {
+        asset -> {
           // If we're here then the image has just finished loading
           // release the blocked thread
           log.debug("Countdown: " + assetId);
-          loadLatch.countDown();
+          assetFuture.complete(asset);
         });
 
-    Asset asset = null;
     try {
       log.debug("Wait for:  " + assetId);
-      loadLatch.await();
-      // This time we'll get the cached version
-      asset = getAsset(assetId);
-    } catch (InterruptedException ie) {
+      return assetFuture.get();
+    } catch (InterruptedException | ExecutionException ie) {
       log.error("getAssetAndWait(" + assetId + "):  asset not resolved; InterruptedException", ie);
+      return null;
     }
-    return asset;
   }
 
   /**
