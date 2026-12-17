@@ -473,7 +473,6 @@ dependencies {
     implementation(libs.apache.commons.configuration)
     implementation(libs.apache.commons.collections)
     implementation(libs.apache.commons.io)
-    implementation(libs.apache.commons.net)
     implementation(libs.apache.commons.cli)
     implementation(libs.apache.commons.lang)
     implementation(libs.apache.commons.beanutils)
