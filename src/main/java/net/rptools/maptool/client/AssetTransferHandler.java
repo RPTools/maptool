@@ -45,8 +45,6 @@ public class AssetTransferHandler implements ConsumerListener {
       MapTool.showError("Error loading composed asset file: " + id);
       return;
     }
-    // Remove the temp file
-    data.delete();
     MapTool.getFrame().refresh();
   }
 
