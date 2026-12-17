@@ -988,18 +988,19 @@ public class ServerMessageHandler implements MessageHandler {
       return;
     }
     try {
+      var chunkSize = 5 * 1024; /* 5 KiB chunks */
       AssetProducer producer =
           new AssetProducer(
               assetID,
               AssetManager.getAssetInfo(assetID).getProperty(AssetManager.NAME),
-              AssetManager.getAssetCacheFile(assetID));
+              AssetManager.getAssetCacheFile(assetID),
+              chunkSize);
       var msg = StartAssetTransferMsg.newBuilder().setHeader(producer.getHeader().toDto());
       server.sendMessage(
           id,
           MapToolConstants.Channel.IMAGE,
           Message.newBuilder().setStartAssetTransferMsg(msg).build());
       server.addAssetProducer(id, producer);
-
     } catch (IllegalArgumentException iae) {
       // The cache file is written in the background, so an asset that was just added may only be
       // in memory for now. Send that copy if there is one.

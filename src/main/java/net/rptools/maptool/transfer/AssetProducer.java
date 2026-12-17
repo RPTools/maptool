@@ -31,17 +31,19 @@ public class AssetProducer {
   private MD5Key id;
   private String name;
   private File assetFile;
+  private final byte[] buffer;
   private long length;
   private long currentPosition = 0;
 
-  public AssetProducer(MD5Key id, String name, File assetFile) {
+  public AssetProducer(MD5Key id, String name, File assetFile, int chunkSize) {
     if (assetFile == null || !assetFile.exists() || assetFile.isDirectory()) {
       throw new IllegalArgumentException(assetFile + " is an invalid asset path");
     }
     this.id = id;
     this.name = name;
     this.assetFile = assetFile;
-    length = assetFile.length();
+    this.buffer = new byte[chunkSize];
+    this.length = assetFile.length();
   }
 
   /**
@@ -54,23 +56,24 @@ public class AssetProducer {
   /**
    * Get the next chunk of data
    *
-   * @param size how many bytes to grab, may end up being less if there isn't enough data
    * @throws IOException if an I/O error occurs or current position in the file is wrong
    * @return an {@link AssetChunkDto} with the next chunk of data
    */
-  public AssetChunkDto nextChunk(int size) throws IOException {
+  public AssetChunkDto nextChunk() throws IOException {
+    var size = buffer.length;
     if (currentPosition + size > length) {
       size = (int) (length - currentPosition);
     }
-    byte[] data = new byte[size];
+
     try (FileInputStream in = new FileInputStream(assetFile)) {
       in.skip(currentPosition);
-      in.read(data, 0, size);
+      in.read(buffer, 0, size);
     }
     currentPosition += size;
+
     return AssetChunkDto.newBuilder()
         .setId(id.toString())
-        .setData(ByteString.copyFrom(data))
+        .setData(ByteString.copyFrom(buffer, 0, size))
         .build();
   }
 

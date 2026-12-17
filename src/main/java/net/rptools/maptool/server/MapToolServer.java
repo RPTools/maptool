@@ -65,7 +65,6 @@ import org.apache.logging.log4j.Logger;
 public class MapToolServer {
 
   private static final Logger log = LogManager.getLogger(MapToolServer.class);
-  private static final int ASSET_CHUNK_SIZE = 5 * 1024;
 
   public enum State {
     New,
@@ -600,7 +599,7 @@ public class MapToolServer {
           boolean lookForMore = false;
           for (Entry<String, AssetProducerManager> entry : assetManagerMap.entrySet()) {
             entryForException = entry;
-            var chunk = entry.getValue().nextChunk(ASSET_CHUNK_SIZE);
+            var chunk = entry.getValue().nextChunk();
             if (chunk != null) {
               lookForMore = true;
               var msg = UpdateAssetTransferMsg.newBuilder().setChunk(chunk);

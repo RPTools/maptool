@@ -39,7 +39,7 @@ class AssetTransferTest {
     File tmpFile = createTempFile(data);
 
     // PRODUCER
-    AssetProducer producer = new AssetProducer(new MD5Key("Testing"), "onetwo", tmpFile);
+    AssetProducer producer = new AssetProducer(new MD5Key("Testing"), "onetwo", tmpFile, 10);
     AssetHeader header = producer.getHeader();
 
     assertNotNull(header);
@@ -53,7 +53,7 @@ class AssetTransferTest {
 
     // TEST
     while (!producer.isComplete()) {
-      AssetChunkDto chunk = producer.nextChunk(10);
+      AssetChunkDto chunk = producer.nextChunk();
 
       consumer.update(chunk);
     }
