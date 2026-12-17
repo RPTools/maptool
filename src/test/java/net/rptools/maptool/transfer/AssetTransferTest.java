@@ -43,7 +43,7 @@ class AssetTransferTest {
     AssetHeader header = producer.getHeader();
 
     assertNotNull(header);
-    assertEquals(data.length, header.getSize());
+    assertEquals(data.length, header.size());
     assertFalse(producer.isComplete());
 
     // CONSUMER
@@ -61,7 +61,7 @@ class AssetTransferTest {
     // CHECK
     assertTrue(consumer.isComplete());
     assertTrue(consumer.getFilename().exists());
-    assertEquals(header.getSize(), consumer.getFilename().length());
+    assertEquals(header.size(), consumer.getFilename().length());
 
     int count = 0;
     int val;
