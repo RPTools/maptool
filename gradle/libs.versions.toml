@@ -98,8 +98,6 @@ apache-commons-configuration = { group = "org.apache.commons", name = "commons-c
 apache-commons-collections = { group = "org.apache.commons", name = "commons-collections4", version = "4.6.0" }
 # Various file utilities
 apache-commons-io = { group = "commons-io", name = "commons-io", version = "2.22.0" }
-#  ftp client
-apache-commons-net = { group = "commons-net", name = "commons-net", version = "3.13.0" }
 # commandline parsing
 apache-commons-cli = { group = "commons-cli", name = "commons-cli", version = "1.11.0" }
 # String utilities
