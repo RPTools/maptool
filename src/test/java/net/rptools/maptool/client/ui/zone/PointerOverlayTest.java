@@ -41,7 +41,7 @@ class PointerOverlayTest {
   @Test
   void disconnectedPlayersPointerIsRemoved() throws Exception {
     var overlay = new PointerOverlay();
-    var pointer = new Pointer(new Zone(), 10, 20, 0, Pointer.Type.ARROW);
+    var pointer = new Pointer(new Zone(), 10, 20, 0, Pointer.Type.ARROW, "Alice");
     overlay.addPointer("Alice", pointer);
     overlay.addPointer("Bob", pointer);
 

@@ -851,6 +851,8 @@ message PointerDto {
   IntPointDto point = 2;
   double direction = 3;
   string type = 4;
+  // The name the pointer displays, which is not the name of the player that owns it.
+  string display_name = 5;
 }
 
 message TransferableAddOnLibraryDto {

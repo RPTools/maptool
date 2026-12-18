@@ -108,8 +108,6 @@ public class PointerTool extends DefaultTool {
 
   private @Nullable TokenDragOp tokenDragOp;
 
-  private String currentPointerName;
-
   public PointerTool() {
     htmlRenderer.setBackground(new Color(0, 0, 0, 200));
     htmlRenderer.setForeground(Color.black);
@@ -1137,7 +1135,8 @@ public class PointerTool extends DefaultTool {
 
         ZonePoint zp =
             new ScreenPoint(mouseX, mouseY).convertToZone(renderer.getViewModel().getZoneScale());
-        Pointer pointer = new Pointer(renderer.getZone(), zp.x, zp.y, 0, type);
+        Pointer pointer =
+            new Pointer(renderer.getZone(), zp.x, zp.y, 0, type, getPointerName(type));
         if (MapTool.getPlayer().isGM() && type.equals(Pointer.Type.LOOK_HERE)) {
           MapTool.serverCommand()
               .enforceZoneView(
@@ -1149,9 +1148,8 @@ public class PointerTool extends DefaultTool {
                   renderer.getHeight());
         }
 
-        currentPointerName = getPointerName(type);
-
-        MapTool.serverCommand().showPointer(currentPointerName, pointer);
+        // The pointer belongs to the player, whatever name it shows.
+        MapTool.serverCommand().showPointer(MapTool.getPlayer().getName(), pointer);
       }
       isSpaceDown = true;
     }
@@ -1278,7 +1276,7 @@ public class PointerTool extends DefaultTool {
     public void actionPerformed(ActionEvent e) {
       if (isShowingPointer) {
         isShowingPointer = false;
-        MapTool.serverCommand().hidePointer(currentPointerName);
+        MapTool.serverCommand().hidePointer(MapTool.getPlayer().getName());
 
         if (MapTool.getPlayer().isGM() & restoreZoneView) {
           MapTool.serverCommand().restoreZoneView(renderer.getZone().getId());
