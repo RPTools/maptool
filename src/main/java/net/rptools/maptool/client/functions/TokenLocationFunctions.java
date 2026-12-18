@@ -263,12 +263,25 @@ public class TokenLocationFunctions extends AbstractFunction {
    * Returns the token pixel offset between its reported pixel location and its true (x,y) pixel
    * coordinate.
    *
+   * <p>For tokens that snap to the grid, the reported location is derived from the cell the token
+   * is in, so the offset is measured from the origin of that cell and not from the token's raw
+   * (x,y). Otherwise a token whose raw position is not on a cell origin (e.g. smaller than medium)
+   * would get a different offset on every call and drift away from the requested location.
+   *
    * @param token the token to return the offset of
    * @return a point representing the (x,y) offset
    */
-  private Point getTokenPixelLocationOffset(Zone zone, Token token) {
-    TokenLocation loc = getTokenLocation(true, zone, token);
-    return new Point(loc.x - token.getX(), loc.y - token.getY());
+  static Point getTokenPixelLocationOffset(Zone zone, Token token) {
+    TokenLocation loc = getInstance().getTokenLocation(true, zone, token);
+    int refX = token.getX();
+    int refY = token.getY();
+    Grid grid = zone.getGrid();
+    if (token.isSnapToGrid() && grid.getCapabilities().isSnapToGridSupported()) {
+      ZonePoint origin = grid.convert(grid.convert(new ZonePoint(refX, refY)));
+      refX = origin.x;
+      refY = origin.y;
+    }
+    return new Point(loc.x - refX, loc.y - refY);
   }
 
   /**
@@ -562,7 +575,7 @@ public class TokenLocationFunctions extends AbstractFunction {
 
     if (useDistance) {
       // Remove pixel offset, so that getTokenX / getTokenY and coordinates match. Fixes #1757.
-      Point offset = getInstance().getTokenPixelLocationOffset(zone, token);
+      Point offset = getTokenPixelLocationOffset(zone, token);
       x -= offset.x;
       y -= offset.y;
     }
