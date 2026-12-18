@@ -37,7 +37,6 @@ import net.rptools.lib.cipher.CipherUtil;
 import net.rptools.lib.cipher.CipherUtil.Key;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.language.I18N;
-import net.rptools.maptool.model.library.LibraryManager;
 import net.rptools.maptool.model.player.PasswordDatabaseException;
 import net.rptools.maptool.model.player.PersistedPlayerDatabase;
 import net.rptools.maptool.model.player.Player;
@@ -323,7 +322,7 @@ public class ServerHandshake implements Handshake<Player>, MessageHandler {
             .setRoleDto(player.isGM() ? RoleDto.GM : RoleDto.PLAYER)
             .setServerPolicyDto(server.getPolicy().toDto())
             .setGameDataDto(server.getGameData().toDto())
-            .setAddOnLibraryListDto(new LibraryManager().addOnLibrariesToDto().get());
+            .setAddOnLibraryListDto(server.getAddOnLibraries().toDto());
     var handshakeMsg =
         HandshakeMsg.newBuilder().setConnectionSuccessfulMsg(connectionSuccessfulMsg).build();
     sendMessage(State.Success, handshakeMsg);

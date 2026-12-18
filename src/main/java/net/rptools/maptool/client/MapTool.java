@@ -1028,8 +1028,9 @@ public class MapTool {
 
     var connections = DirectConnection.create("local");
     server = new MapToolServer(id, new Campaign(campaign), config, useUPnP, policy, playerDatabase);
-    // Like the campaign, the server starts with a copy of this client's game data.
+    // Like the campaign, the server starts with a copy of this client's game data and add-ons.
     server.getGameData().replace(new DataStoreManager().toDto());
+    server.getAddOnLibraries().replace(new LibraryManager().addOnLibrariesToDto().join());
     client = new MapToolClient(server, campaign, player, connections.clientSide(), keyStore);
 
     if (!server.isPersonalServer()) {
