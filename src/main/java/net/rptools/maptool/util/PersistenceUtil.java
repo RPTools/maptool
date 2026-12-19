@@ -32,6 +32,7 @@ import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -70,6 +71,7 @@ import net.rptools.maptool.model.converters.WallTopologyConverter;
 import net.rptools.maptool.model.gamedata.DataStoreManager;
 import net.rptools.maptool.model.gamedata.GameDataImporter;
 import net.rptools.maptool.model.gamedata.proto.DataStoreDto;
+import net.rptools.maptool.model.gamedata.proto.GameDataValueDto;
 import net.rptools.maptool.model.library.LibraryManager;
 import net.rptools.maptool.model.library.addon.AddOnLibrary;
 import net.rptools.maptool.model.library.addon.AddOnLibraryImporter;
@@ -910,8 +912,31 @@ public class PersistenceUtil {
     JsonFormat.parser()
         .merge(new InputStreamReader(packedFile.getFileAsInputStream(GAME_DATA_FILE)), builder);
     var dataStoreDto = builder.build();
+    // The assets that asset-valued game data refers to are saved in the file with it, but they
+    // aren't among the campaign's own assets loaded above. Without them here, importing a value
+    // asks the server for its asset, and on a machine that has never seen it the value gets the
+    // empty broken-image asset instead, which the next save writes over the real one.
+    loadAssets(assetsOf(dataStoreDto), packedFile);
     var dataStore = new DataStoreManager().getDefaultDataStore();
     new GameDataImporter(dataStore).importData(dataStoreDto);
+  }
+
+  /**
+   * Returns the assets that asset-valued game data refers to.
+   *
+   * @param gameData the game data.
+   * @return the assets' ids.
+   */
+  private static Set<MD5Key> assetsOf(DataStoreDto gameData) {
+    var assets = new HashSet<MD5Key>();
+    for (var namespace : gameData.getDataList()) {
+      for (var value : namespace.getValuesList()) {
+        if (value.getValueCase() == GameDataValueDto.ValueCase.ASSET_VALUE) {
+          assets.add(new MD5Key(value.getAssetValue()));
+        }
+      }
+    }
+    return assets;
   }
 
   /**
