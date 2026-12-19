@@ -25,18 +25,18 @@ import net.rptools.lib.MD5Key;
 import net.rptools.maptool.client.MapToolMacroContext;
 import net.rptools.maptool.client.macro.MacroManager.MacroDetails;
 import net.rptools.maptool.model.Asset;
-import net.rptools.maptool.model.Token;
 import net.rptools.maptool.model.library.data.LibraryData;
 
 /** Interface for classes that represents a framework library. */
 public interface Library {
-
   /**
    * Returns the version of the library
    *
    * @return the version of the library
    */
-  CompletableFuture<String> getVersion();
+  default String getVersion() {
+    return getLibraryInfo().version();
+  }
 
   /**
    * Checks if the specified location exists.
@@ -48,19 +48,10 @@ public interface Library {
   CompletableFuture<Boolean> locationExists(URL location) throws IOException;
 
   /**
-   * Checks to see if the specified location is an Asset.
-   *
-   * @param location the location to check.
-   * @return {@code true} if the location is an asset, otherwise {@code false}.
-   */
-  CompletableFuture<Boolean> isAsset(URL location);
-
-  /**
-   * Returns the asset at the specified location. This will only return a value if {@link
-   * #isAsset(URL)} returns {@code true}.
+   * Returns the asset at the specified location.
    *
    * @param location the location to get the asset for.
-   * @return the asset at the specified location.
+   * @return the asset at the specified location if it exists.
    */
   CompletableFuture<Optional<MD5Key>> getAssetKey(URL location);
 
@@ -87,72 +78,92 @@ public interface Library {
    *
    * @return the Website for the library.
    */
-  CompletableFuture<String> getWebsite();
+  default String getWebsite() {
+    return getLibraryInfo().website();
+  }
 
   /**
    * Returns the GitHub URL for the library.
    *
    * @return the GitHub URL for the library.
    */
-  CompletableFuture<String> getGitUrl();
+  default String getGitUrl() {
+    return getLibraryInfo().gitUrl();
+  }
 
   /**
    * Returns the Authors of the library.
    *
    * @return the Authors of the library.
    */
-  CompletableFuture<String[]> getAuthors();
+  default List<String> getAuthors() {
+    return getLibraryInfo().authors();
+  }
 
   /**
    * Returns the license of the library.
    *
    * @return the license of the library.
    */
-  CompletableFuture<String> getLicense();
+  default String getLicense() {
+    return getLibraryInfo().license();
+  }
 
   /**
    * Returns the namespace for the library.
    *
    * @return the namespace for the library.
    */
-  CompletableFuture<String> getNamespace();
+  default String getNamespace() {
+    return getLibraryInfo().namespace();
+  }
 
   /**
    * Returns the name of the library.
    *
    * @return the name of the library.
    */
-  CompletableFuture<String> getName();
+  default String getName() {
+    return getLibraryInfo().name();
+  }
 
   /**
    * Returns the description of the library.
    *
    * @return the description of the library.
    */
-  CompletableFuture<String> getDescription();
+  default String getDescription() {
+    return getLibraryInfo().description();
+  }
 
   /**
    * Returns the short description of the library.
    *
    * @return the short description of the library.
    */
-  CompletableFuture<String> getShortDescription();
+  default String getShortDescription() {
+    return getLibraryInfo().shortDescription();
+  }
 
   /**
    * Returns if this library allows lib:// URI access or not.
    *
    * @return {@code true} if URI access is allowed.
    */
-  CompletableFuture<Boolean> allowsUriAccess();
+  default boolean allowsUriAccess() {
+    return getLibraryInfo().allowsUrlAccess();
+  }
 
   /**
-   * Returns a {@link LibraryInfo} record representing this library, in a lot of cases where you
-   * need to deal with several bits of information about the library this is going to be more
-   * convenient than calling several methods that all return completable futures.
+   * Returns a {@link LibraryInfo} record representing this library.
+   *
+   * <p>In a lot of cases where you need to deal with several bits of information about the library,
+   * this is going to be more convenient than calling several methods that all return completable
+   * futures.
    *
    * @return information about the library.
    */
-  CompletableFuture<LibraryInfo> getLibraryInfo();
+  LibraryInfo getLibraryInfo();
 
   /**
    * Returns the information about MapTool Macro Script on this library.
@@ -203,14 +214,6 @@ public interface Library {
    * @return the name of the MT script to execute for the legacy event.
    */
   CompletableFuture<Optional<String>> getLegacyEventHandlerName(String eventName);
-
-  /**
-   * Returns the token associated with this library. This will only return a token for legacy
-   * libraries.
-   *
-   * @return the token associated with this library.
-   */
-  CompletableFuture<Optional<Token>> getAssociatedToken();
 
   /**
    * Returns if the context is able to access the private values in the library.

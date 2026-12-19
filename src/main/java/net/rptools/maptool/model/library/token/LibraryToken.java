@@ -40,7 +40,6 @@ import net.rptools.maptool.model.MacroButtonProperties;
 import net.rptools.maptool.model.Token;
 import net.rptools.maptool.model.library.Library;
 import net.rptools.maptool.model.library.LibraryInfo;
-import net.rptools.maptool.model.library.LibraryManager;
 import net.rptools.maptool.model.library.LibraryNotValidException;
 import net.rptools.maptool.model.library.LibraryNotValidException.Reason;
 import net.rptools.maptool.model.library.MTScriptMacroInfo;
@@ -51,9 +50,6 @@ public class LibraryToken implements Library {
 
   /** Name of macro to divert calls to unknown macros on a lib macro to. */
   private static final String UNKNOWN_LIB_MACRO = "!!unknown-macro!!";
-
-  /** "Protocol" for library tokens. */
-  private static final String LIBRARY_PROTOCOL = "lib";
 
   /** The name of the property that holds the library version. */
   private static final String LIB_VERSION_PROPERTY_NAME = "libversion";
@@ -82,44 +78,12 @@ public class LibraryToken implements Library {
   /** The id of the library token. */
   private final GUID id;
 
-  private final String name;
-
-  private final String namespace;
-
-  private final String version;
-
-  private final List<String> authors;
-
-  private final String website;
-
-  private final String gitUrl;
-
-  private final String license;
-
-  private final String description;
-
-  private final String shortDescription;
-
-  private final boolean allowsUriAccess;
+  // If the token changes, we recreate the LibraryToken, so this is okay to precompute.
+  private final LibraryInfo libraryInfo;
 
   private final Set<String> propertyNames;
 
   private final Set<String> macroNames;
-
-  /**
-   * Does LibraryToken handle libraries with this path. This does not check that the library exists
-   * instead performs a less expensive check to see if its a path it would manage.
-   *
-   * @param path the path for the library (can be full path or just part of path).
-   * @return if the library at the path is handled by the LibraryToken class.
-   */
-  static boolean handles(URL path) {
-    if (path.getProtocol().toLowerCase(Locale.ROOT).startsWith(LIBRARY_PROTOCOL)) {
-      return !new LibraryManager().usesReservedPrefix(path.getHost());
-    } else {
-      return false;
-    }
-  }
 
   /**
    * Returns the namespace for a lib token.
@@ -134,40 +98,55 @@ public class LibraryToken implements Library {
   /**
    * Creates a new {@code LibraryToken} for the lib:token id.
    *
-   * @note this must be run on the Swing Thread.
+   * @apiNote this must be run on the Swing Thread.
    * @param token the token for the lib:token.
    */
   LibraryToken(Token token) {
     id = token.getId();
-    name = token.getName();
-    namespace = namespaceForName(token.getName());
-    version =
+    String name = token.getName();
+    String namespace = namespaceForName(token.getName());
+    String version =
         Objects.requireNonNullElse(
                 token.getProperty(LIB_VERSION_PROPERTY_NAME), LIB_VERSION_UNKNOWN)
             .toString();
-    website =
+    String website =
         Objects.requireNonNullElse(token.getProperty(LIB_WEBSITE_PROPERTY_NAME), "").toString();
-    gitUrl = Objects.requireNonNullElse(token.getProperty(LIB_GITURL_PROPERTY_NAME), "").toString();
-    license =
+    String gitUrl =
+        Objects.requireNonNullElse(token.getProperty(LIB_GITURL_PROPERTY_NAME), "").toString();
+    String license =
         Objects.requireNonNullElse(token.getProperty(LIB_LICENSE_PROPERTY_NAME), "").toString();
-    description =
+    String description =
         Objects.requireNonNullElse(token.getProperty(LIB_DESCRIPTION_PROPERTY_NAME), "").toString();
-    shortDescription =
+    String shortDescription =
         Objects.requireNonNullElse(token.getProperty(LIB_SHORT_DESCRIPTION_PROPERTY_NAME), "")
             .toString();
-    authors =
-        Arrays.stream(getProperty(LIB_AUTHORS_PROPERTY_NAME, "").split(","))
+    List<String> authors =
+        Arrays.stream(
+                Objects.requireNonNullElse(token.getProperty(LIB_AUTHORS_PROPERTY_NAME), "")
+                    .toString()
+                    .split(","))
             .map(String::trim)
             .toList();
-    allowsUriAccess = token.getAllowURIAccess();
+    boolean allowsUriAccess = token.getAllowURIAccess();
 
     propertyNames = new HashSet<>(token.getPropertyNames());
     macroNames = new HashSet<>(token.getMacroNames(false));
-  }
 
-  @Override
-  public CompletableFuture<String> getVersion() {
-    return CompletableFuture.completedFuture(version);
+    String notSet = I18N.getText("library.property.value.notSpecified");
+    libraryInfo =
+        new LibraryInfo(
+            name,
+            namespace,
+            version.isEmpty() ? notSet : version,
+            website.isEmpty() ? notSet : website,
+            gitUrl.isEmpty() ? notSet : gitUrl,
+            authors.isEmpty() ? List.of(notSet) : authors,
+            license.isEmpty() ? notSet : license,
+            description.isEmpty() ? notSet : description,
+            shortDescription.isEmpty() ? notSet : shortDescription,
+            allowsUriAccess,
+            "",
+            "");
   }
 
   @Override
@@ -182,11 +161,6 @@ public class LibraryToken implements Library {
                 return getProperty(loc.location()) != null ? Boolean.TRUE : Boolean.FALSE;
               }
             });
-  }
-
-  @Override
-  public CompletableFuture<Boolean> isAsset(URL location) {
-    return CompletableFuture.completedFuture(Boolean.FALSE);
   }
 
   @Override
@@ -237,67 +211,8 @@ public class LibraryToken implements Library {
   }
 
   @Override
-  public CompletableFuture<String> getWebsite() {
-    return CompletableFuture.completedFuture(website);
-  }
-
-  @Override
-  public CompletableFuture<String> getGitUrl() {
-    return CompletableFuture.completedFuture(gitUrl);
-  }
-
-  @Override
-  public CompletableFuture<String[]> getAuthors() {
-    return CompletableFuture.completedFuture(authors.toArray(new String[0]));
-  }
-
-  @Override
-  public CompletableFuture<String> getLicense() {
-    return CompletableFuture.completedFuture(license);
-  }
-
-  @Override
-  public CompletableFuture<String> getNamespace() {
-    return CompletableFuture.completedFuture(namespace);
-  }
-
-  @Override
-  public CompletableFuture<String> getName() {
-    return CompletableFuture.completedFuture(name);
-  }
-
-  @Override
-  public CompletableFuture<String> getDescription() {
-    return CompletableFuture.completedFuture(description);
-  }
-
-  @Override
-  public CompletableFuture<String> getShortDescription() {
-    return CompletableFuture.completedFuture(shortDescription);
-  }
-
-  @Override
-  public CompletableFuture<Boolean> allowsUriAccess() {
-    return CompletableFuture.completedFuture(allowsUriAccess);
-  }
-
-  @Override
-  public CompletableFuture<LibraryInfo> getLibraryInfo() {
-    String notSet = I18N.getText("library.property.value.notSpecified");
-    return CompletableFuture.completedFuture(
-        new LibraryInfo(
-            name,
-            namespace,
-            version.isEmpty() ? notSet : version,
-            website.isEmpty() ? notSet : website,
-            gitUrl.isEmpty() ? notSet : gitUrl,
-            authors.size() == 0 ? new String[] {notSet} : authors.toArray(new String[0]),
-            license.isEmpty() ? notSet : license,
-            description.isEmpty() ? notSet : description,
-            shortDescription.isEmpty() ? notSet : shortDescription,
-            allowsUriAccess,
-            null,
-            null));
+  public LibraryInfo getLibraryInfo() {
+    return libraryInfo;
   }
 
   @Override
@@ -362,11 +277,6 @@ public class LibraryToken implements Library {
   public CompletableFuture<Optional<String>> getLegacyEventHandlerName(String eventName) {
     // For library tokens the legacy event handler name is the same as the event name.
     return CompletableFuture.completedFuture(Optional.of(eventName));
-  }
-
-  @Override
-  public CompletableFuture<Optional<Token>> getAssociatedToken() {
-    return getToken().thenApply(Optional::of);
   }
 
   @Override
@@ -446,18 +356,6 @@ public class LibraryToken implements Library {
     } else {
       return prop.toString();
     }
-  }
-
-  /**
-   * Returns the property value for the specified name, Will return null if the property does not
-   * exist. This method must be run on the swing thread.
-   *
-   * @param name the name of the property.
-   * @param defaultValue the default value to return if the property is null.
-   * @return the property value for the specified name.
-   */
-  String getProperty(String name, String defaultValue) {
-    return Objects.requireNonNullElse(getProperty(name), defaultValue);
   }
 
   /** Enumeration for location types. */
