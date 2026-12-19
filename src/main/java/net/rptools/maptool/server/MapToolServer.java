@@ -53,7 +53,6 @@ import net.rptools.maptool.server.proto.PlayerDisconnectedMsg;
 import net.rptools.maptool.server.proto.SetCampaignMsg;
 import net.rptools.maptool.server.proto.UpdateAssetTransferMsg;
 import net.rptools.maptool.transfer.AssetProducer;
-import net.rptools.maptool.transfer.AssetTransferManager;
 import net.rptools.maptool.util.NetUtil;
 import net.rptools.maptool.util.UPnPUtil;
 import net.tsc.servicediscovery.ServiceAnnouncer;
@@ -66,7 +65,6 @@ import org.apache.logging.log4j.Logger;
 public class MapToolServer {
 
   private static final Logger log = LogManager.getLogger(MapToolServer.class);
-  private static final int ASSET_CHUNK_SIZE = 5 * 1024;
 
   public enum State {
     New,
@@ -84,8 +82,8 @@ public class MapToolServer {
   /** Maps connection IDs to their associated player */
   private final Map<String, Player> playerMap = Collections.synchronizedMap(new HashMap<>());
 
-  private final Map<String, AssetTransferManager> assetManagerMap =
-      Collections.synchronizedMap(new HashMap<String, AssetTransferManager>());
+  private final Map<String, AssetProducerManager> assetManagerMap =
+      Collections.synchronizedMap(new HashMap<String, AssetProducerManager>());
   private final AssetProducerThread assetProducerThread;
 
   private final boolean useUPnP;
@@ -100,6 +98,9 @@ public class MapToolServer {
 
   /** The server's own copy of the game data, sent to each player who joins. */
   private final ServerGameData gameData = new ServerGameData();
+
+  /** The server's own list of the campaign's add-on libraries, sent to each player who joins. */
+  private final ServerAddOnLibraries addOnLibraries = new ServerAddOnLibraries();
 
   public MapToolServer(
       @Nullable String id,
@@ -271,7 +272,7 @@ public class MapToolServer {
     }
     router.addConnection(conn);
 
-    assetManagerMap.put(conn.getId(), new AssetTransferManager());
+    assetManagerMap.put(conn.getId(), new AssetProducerManager());
 
     synchronized (playerMap) {
       for (Player remotePlayer : playerMap.values()) {
@@ -328,7 +329,7 @@ public class MapToolServer {
   }
 
   public void addAssetProducer(String connectionId, AssetProducer producer) {
-    AssetTransferManager manager = assetManagerMap.get(connectionId);
+    AssetProducerManager manager = assetManagerMap.get(connectionId);
     manager.addProducer(producer);
   }
 
@@ -359,6 +360,15 @@ public class MapToolServer {
    */
   public ServerGameData getGameData() {
     return gameData;
+  }
+
+  /**
+   * Returns the server's own list of the campaign's add-on libraries.
+   *
+   * @return the server's add-on libraries.
+   */
+  public ServerAddOnLibraries getAddOnLibraries() {
+    return addOnLibraries;
   }
 
   public Campaign getCampaign() {
@@ -596,12 +606,12 @@ public class MapToolServer {
     @Override
     public void run() {
       while (!stop.get()) {
-        Entry<String, AssetTransferManager> entryForException = null;
+        Entry<String, AssetProducerManager> entryForException = null;
         try {
           boolean lookForMore = false;
-          for (Entry<String, AssetTransferManager> entry : assetManagerMap.entrySet()) {
+          for (Entry<String, AssetProducerManager> entry : assetManagerMap.entrySet()) {
             entryForException = entry;
-            var chunk = entry.getValue().nextChunk(ASSET_CHUNK_SIZE);
+            var chunk = entry.getValue().nextChunk();
             if (chunk != null) {
               lookForMore = true;
               var msg = UpdateAssetTransferMsg.newBuilder().setChunk(chunk);

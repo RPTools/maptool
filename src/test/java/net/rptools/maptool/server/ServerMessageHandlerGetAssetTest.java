@@ -17,16 +17,17 @@ package net.rptools.maptool.server;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
 import net.rptools.lib.MD5Key;
+import net.rptools.maptool.common.MapToolConstants;
 import net.rptools.maptool.model.Asset;
 import net.rptools.maptool.model.AssetManager;
-import net.rptools.maptool.model.Campaign;
-import net.rptools.maptool.model.player.PlayerDatabaseFactory;
+import net.rptools.maptool.server.proto.AssetDtoType;
 import net.rptools.maptool.server.proto.GetAssetMsg;
 import net.rptools.maptool.server.proto.Message;
 import org.junit.jupiter.api.AfterEach;
@@ -35,30 +36,15 @@ import org.junit.jupiter.api.Test;
 
 /** The server answers a request for an asset that isn't in the cache directory yet. */
 public class ServerMessageHandlerGetAssetTest {
-  private final List<Message> sent = new CopyOnWriteArrayList<>();
+  private MapToolServer server;
   private ServerMessageHandler handler;
   private MD5Key assetId;
 
   @BeforeEach
   void setUp() {
-    var server =
-        new MapToolServer(
-            "test",
-            new Campaign(),
-            null,
-            false,
-            new ServerPolicy(),
-            PlayerDatabaseFactory.getDefaultPlayerDatabase("player", "gm")) {
-          @Override
-          public void sendMessage(String id, Message message) {
-            sent.add(message);
-          }
+    AssetManager.clearCache();
 
-          @Override
-          public void sendMessage(String id, Object channel, Message message) {
-            sent.add(message);
-          }
-        };
+    server = mock(MapToolServer.class);
     handler = new ServerMessageHandler(server);
   }
 
@@ -68,6 +54,46 @@ public class ServerMessageHandlerGetAssetTest {
       AssetManager.removeAsset(assetId);
     }
     AssetManager.setUsePersistentCache(true);
+  }
+
+  @Test
+  void anAssetInTheCacheIsSentViaAssetProducer() {
+    AssetManager.setUsePersistentCache(true);
+    var data = ("add-on " + UUID.randomUUID()).getBytes(StandardCharsets.UTF_8);
+    var asset = Asset.createAsset("probe", data, Asset.Type.MTLIB);
+    assetId = asset.getMD5Key();
+    AssetManager.putAsset(asset);
+    assertTrue(AssetManager.getAssetCacheFile(assetId).exists());
+
+    requestAsset(assetId);
+
+    verify(server)
+        .sendMessage(
+            eq("another-client"),
+            eq(MapToolConstants.Channel.IMAGE),
+            assertArg(
+                msg -> {
+                  assertTrue(msg.hasStartAssetTransferMsg());
+
+                  var headerDto = msg.getStartAssetTransferMsg().getHeader();
+                  assertEquals(assetId.toString(), headerDto.getId());
+                  assertEquals(asset.getName(), headerDto.getName());
+                  // assertEquals("mtlib", assetDto.getExtension());
+                  // assertEquals(AssetDtoType.MTLIB, assetDto.getType());
+                  assertEquals(data.length, headerDto.getSize());
+                }));
+
+    verify(server)
+        .addAssetProducer(
+            eq("another-client"),
+            assertArg(
+                producer -> {
+                  assertEquals(assetId, producer.getHeader().id());
+                  assertEquals(asset.getName(), producer.getHeader().name());
+                  // assertEquals("mtlib", assetDto.getExtension());
+                  // assertEquals(AssetDtoType.MTLIB, assetDto.getType());
+                  assertEquals(data.length, producer.getHeader().size());
+                }));
   }
 
   @Test
@@ -83,13 +109,21 @@ public class ServerMessageHandlerGetAssetTest {
 
     requestAsset(assetId);
 
-    assertEquals(1, sent.size());
-    var reply = sent.get(0);
-    assertEquals(Message.MessageTypeCase.PUT_ASSET_MSG, reply.getMessageTypeCase());
-    var dto = reply.getPutAssetMsg().getAsset();
-    assertEquals(assetId.toString(), dto.getMd5Key());
-    assertArrayEquals(data, dto.getData().toByteArray());
-    assertEquals("probe", dto.getName());
+    verify(server)
+        .sendMessage(
+            eq("another-client"),
+            assertArg(
+                msg -> {
+                  assertTrue(msg.hasPutAssetMsg());
+                  assertTrue(msg.getPutAssetMsg().hasAsset());
+
+                  var assetDto = msg.getPutAssetMsg().getAsset();
+                  assertEquals(assetId.toString(), assetDto.getMd5Key());
+                  assertEquals("probe", assetDto.getName());
+                  assertEquals("mtlib", assetDto.getExtension());
+                  assertEquals(AssetDtoType.MTLIB, assetDto.getType());
+                  assertArrayEquals(data, assetDto.getData().toByteArray());
+                }));
   }
 
   @Test
@@ -98,12 +132,21 @@ public class ServerMessageHandlerGetAssetTest {
 
     requestAsset(unknown);
 
-    assertEquals(1, sent.size());
-    var reply = sent.get(0);
-    assertEquals(Message.MessageTypeCase.PUT_ASSET_MSG, reply.getMessageTypeCase());
-    var dto = reply.getPutAssetMsg().getAsset();
-    assertEquals(unknown.toString(), dto.getMd5Key());
-    assertEquals(0, dto.getData().size());
+    verify(server)
+        .sendMessage(
+            eq("another-client"),
+            assertArg(
+                msg -> {
+                  assertTrue(msg.hasPutAssetMsg());
+                  assertTrue(msg.getPutAssetMsg().hasAsset());
+
+                  var assetDto = msg.getPutAssetMsg().getAsset();
+                  assertEquals(unknown.toString(), assetDto.getMd5Key());
+                  assertEquals("broken", assetDto.getName());
+                  assertEquals(".png", assetDto.getExtension());
+                  assertEquals(AssetDtoType.IMAGE, assetDto.getType());
+                  assertEquals(0, assetDto.getData().size());
+                }));
   }
 
   private void requestAsset(MD5Key id) {

@@ -14,8 +14,9 @@
  */
 package net.rptools.maptool.util;
 
+import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
+
 import java.awt.Color;
-import java.util.List;
 import javax.swing.UIManager;
 import net.rptools.lib.MD5Key;
 import net.rptools.maptool.client.AppPreferences;
@@ -26,10 +27,6 @@ import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.GUID;
 import net.rptools.maptool.model.Token;
 import net.rptools.maptool.model.Zone;
-import org.jsoup.nodes.Document;
-import org.jsoup.nodes.Element;
-import org.jsoup.nodes.Node;
-import org.jsoup.nodes.TextNode;
 
 public class MessageUtil {
 
@@ -72,114 +69,85 @@ public class MessageUtil {
     }
   }
 
-  private static String stringify(Element element) {
-    var doc = new Document("");
-    doc.outputSettings().syntax(Document.OutputSettings.Syntax.html).prettyPrint(false);
-    doc.appendChild(element);
-    return element.outerHtml();
+  private static String escapeHtml(String text) {
+    // escapeHtml4 does not replace apostrophes so we do that
+    return escapeHtml4(text).replace("'", "&apos;");
   }
 
   public static String getFormattedEmit(String msg) {
-    return stringify(new Element("div").text(msg));
+    return String.format("<div class='emit'>%s</div>", msg);
   }
 
   public static String getFormattedEmote(String msg, Token token) {
     String identity =
         token == null ? MapTool.getClient().getImpersonation().getIdentity() : token.getName();
-    var colouredMsgHtml = applyChatColorHtml(identity + " " + msg);
+    msg = applyChatColor(identity + " ", msg, "");
 
-    return stringify(
-        new Element("div")
-            .addClass("emote")
-            .appendChild(getAvatarMessageHtml(List.of(colouredMsgHtml), token, identity)));
+    return String.format("<div class='emote'>%s</div>", getAvatarMessage(msg, token, identity));
   }
 
   public static String getFormattedEmotePossessive(String msg, Token token) {
     String identity =
         token == null ? MapTool.getClient().getImpersonation().getIdentity() : token.getName();
     identity += identity.endsWith("s") ? "' " : "'s ";
-    var colouredMsgHtml = applyChatColorHtml(identity + msg);
+    msg = applyChatColor(identity, msg, "");
 
-    return stringify(
-        new Element("div")
-            .addClass("emote")
-            .appendChild(getAvatarMessageHtml(List.of(colouredMsgHtml), token, identity)));
+    return String.format("<div class='emote'>%s</div>", getAvatarMessage(msg, token, identity));
   }
 
   public static String getFormattedSay(
       String msg, Token token, boolean isTrusted, String macroName, String macroSource) {
     String identity =
         token == null ? MapTool.getClient().getImpersonation().getIdentity() : token.getName();
-    var prefixHtml =
-        List.of(
-            getPrefixHtml(identity + ":", isTrusted, macroName, macroSource),
-            new TextNode(" "),
-            applyChatColorHtml(msg));
+    msg =
+        String.format(
+            "%s %s",
+            getPrefix(identity + ":", isTrusted, macroName, macroSource),
+            applyChatColor("", msg, ""));
 
-    return stringify(
-        new Element("div")
-            .addClass("say")
-            .appendChild(getAvatarMessageHtml(prefixHtml, token, identity)));
+    return String.format("<div class='say'>%s</div>", getAvatarMessage(msg, token, identity));
   }
 
   public static String getFormattedOoc(String msg) {
-    return stringify(
-        new Element("div")
-            .addClass("ooc")
-            .text(MapTool.getPlayer().getName())
-            .text(": ")
-            .appendChild(applyChatColorHtml("(( " + msg + " ))")));
+    return String.format(
+        "<div class='ooc'>%s: %s</div>",
+        escapeHtml(MapTool.getPlayer().getName()), applyChatColor("(( ", msg, " ))"));
   }
 
   public static String getFormattedSelf(String msg) {
-    return stringify(new Element("div").addClass("self").text(msg));
+    return String.format("<div class='self'>%s</div>", msg);
   }
 
   public static String getFormattedSystemMsg(String msg) {
-    return stringify(new Element("div").addClass("system").text(msg));
+    return String.format("<div class='system'>%s</div>", msg);
   }
 
   public static String getFormattedToGmRecipient(
       String msg, String sender, boolean isTrusted, String macroName, String macroSource) {
-    return stringify(
-        new Element("div")
-            .addClass("to-gm")
-            .appendChild(
-                getPrefixHtml(
-                    I18N.getText("togm.saysToGM", sender), isTrusted, macroName, macroSource))
-            .text(" ")
-            .text(msg));
+    return String.format(
+        "<div class='to-gm'>%s %s</div>",
+        getPrefix(I18N.getText("togm.saysToGM", sender), isTrusted, macroName, macroSource), msg);
   }
 
   public static String getFormattedToGmSender(String msg) {
-    return stringify(new Element("div").addClass("to-gm").text(I18N.getText("togm.self", msg)));
+    return String.format("<div class='to-gm'>%s</div>", I18N.getText("togm.self", msg));
   }
 
   public static String getFormattedWhisperRecipient(String msg, String sender) {
-    return stringify(
-        new Element("div").addClass("whisper").text(I18N.getText("whisper.string", sender, msg)));
+    return String.format(
+        "<div class='whisper'>%s</div>", I18N.getText("whisper.string", escapeHtml(sender), msg));
   }
 
   public static String getFormattedWhisperSender(String msg, String recipients) {
-    return stringify(
-        new Element("div")
-            .addClass("whisper")
-            .text(I18N.getText("whisper.you.string", recipients, msg)));
+    return String.format(
+        "<div class='whisper'>%s</div>",
+        I18N.getText("whisper.you.string", escapeHtml(recipients), msg));
   }
 
-  /**
-   * Builds an HTML fragment with an the impersonated token represnted in the message.
-   *
-   * @param msgHtml An HTML fragment to use as the message.
-   * @param token
-   * @param identity
-   * @return An HTML fragment
-   */
-  private static Element getAvatarMessageHtml(List<Node> msgHtml, Token token, String identity) {
-    var element = new Element("table").addClass("ava-msg");
+  private static String getAvatarMessage(String msg, Token token, String identity) {
+    StringBuilder sb = new StringBuilder();
 
-    var row = new Element("tr").attr("valign", "top");
-    element.appendChild(row);
+    sb.append("<table class='ava-msg'><tr valign='top'>");
 
     if (AppPreferences.showAvatarInChat.get()) {
       if (token == null && MapTool.getClient().getImpersonation().isImpersonating()) {
@@ -194,54 +162,39 @@ public class MessageUtil {
           token = zone.getTokenByName(identity);
         }
       }
-
-      var avatarCell = new Element("td").addClass("avatar");
-      row.appendChild(avatarCell);
-
+      sb.append("<td class='avatar'>");
       if (token != null) {
         MD5Key imageId = token.getPortraitImage();
         if (imageId == null) {
           imageId = token.getImageAssetId();
         }
-        var img = new Element("img");
-        avatarCell.appendChild(img);
-        img.attr("src", "asset://" + imageId + "-40");
+        sb.append("<img src=\"asset://").append(imageId).append("-40\" >");
       }
+      sb.append("</td>");
     }
 
-    var messageCell = new Element("td").addClass("message").appendChildren(msgHtml);
-    row.appendChild(messageCell);
+    sb.append("<td class='message'>").append(msg).append("</td></tr></table>");
 
-    return element;
+    return sb.toString();
   }
 
-  /**
-   * Builds an HTML fragment to use as the start of a formatted message.
-   *
-   * @param prefixStr
-   * @param isTrusted
-   * @param macroName
-   * @param macroSource
-   * @return An HTML fragment
-   */
-  private static Element getPrefixHtml(
+  private static String getPrefix(
       String prefixStr, boolean isTrusted, String macroName, String macroSource) {
-    var element = new Element("span");
+    StringBuilder sb = new StringBuilder();
 
     if (isTrusted && macroName != null && !MapTool.getPlayer().isGM()) {
-      element.addClass("trusted-prefix");
-
-      var title = macroName;
+      sb.append("<span class='trusted-prefix' title='").append(escapeHtml(macroName));
       if (macroSource != null && !macroSource.isEmpty()) {
-        title += "@" + macroSource;
+        sb.append("@").append(escapeHtml(macroSource));
       }
-      element.attr("title", title);
+      sb.append("'>");
     } else {
-      element.addClass("prefix");
+      sb.append("<span class='prefix'>");
     }
-    element.text(prefixStr);
 
-    return element;
+    sb.append(escapeHtml(prefixStr)).append("</span>");
+
+    return sb.toString();
   }
 
   public static String getChatColorHex() {
@@ -266,21 +219,12 @@ public class MessageUtil {
     return String.format("#%06X", color.getRGB() & 0x00FFFFFF);
   }
 
-  /**
-   * Builds an HTML fragment to use as coloured text.
-   *
-   * @param str
-   * @return An HTML fragment.
-   */
-  private static Element applyChatColorHtml(String str) {
-    var element = new Element("span");
-
+  private static String applyChatColor(String prefixText, String str, String postfixText) {
+    var combined = String.format("%s%s%s", escapeHtml(prefixText), str, escapeHtml(postfixText));
     var color = getChatColorHex();
-    if (!color.isEmpty()) {
-      element.attr("style", String.format("color:%s", color));
+    if (color.isEmpty()) {
+      return combined;
     }
-    element.text(str);
-
-    return element;
+    return String.format("<span style='color:%s'>%s</span>", color, combined);
   }
 }

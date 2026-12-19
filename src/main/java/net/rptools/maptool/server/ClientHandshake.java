@@ -42,7 +42,6 @@ import net.rptools.lib.cipher.PublicPrivateKeyStore;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.MapToolClient;
 import net.rptools.maptool.language.I18N;
-import net.rptools.maptool.model.Asset;
 import net.rptools.maptool.model.AssetManager;
 import net.rptools.maptool.model.campaign.CampaignManager;
 import net.rptools.maptool.model.gamedata.DataStoreManager;
@@ -365,8 +364,7 @@ public class ClientHandshake implements Handshake<Void>, MessageHandler {
           var md5key = new MD5Key(library.getMd5Hash());
           AssetManager.getAssetAsynchronously(
               md5key,
-              a -> {
-                Asset asset = AssetManager.getAsset(a);
+              asset -> {
                 try {
                   var addOnLibrary = new AddOnLibraryImporter().importFromAsset(asset);
                   libraryManager.reregisterAddOnLibraryLocally(addOnLibrary);

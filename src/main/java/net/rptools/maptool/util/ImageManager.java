@@ -459,8 +459,9 @@ public class ImageManager {
       this.id = id;
     }
 
-    public void assetAvailable(MD5Key key) {
-      if (!key.equals(id)) {
+    @Override
+    public void assetAvailable(Asset asset) {
+      if (!asset.getMD5Key().equals(id)) {
         return;
       }
       // No longer need to be notified when this asset is available
@@ -468,7 +469,7 @@ public class ImageManager {
 
       // Image is now available for loading
       log.debug("Asset available: " + id);
-      backgroundLoadImage(AssetManager.getAsset(id));
+      backgroundLoadImage(asset);
     }
 
     @Override

@@ -27,6 +27,7 @@ import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import net.rptools.lib.MD5Key;
 import org.apache.commons.io.FileUtils;
+import org.apache.tika.mime.MediaType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -148,12 +149,12 @@ public class AssetManagerTest {
     assertEquals(expectedInfoFile, AssetManager.getAssetInfoFile(key));
 
     // Verify .info content
-    Properties props = AssetManager.getAssetInfo(key);
-    assertEquals("1", props.getProperty(AssetManager.VERSION));
-    assertEquals("test-token", props.getProperty(AssetManager.NAME));
-    assertEquals(Asset.Type.IMAGE.name(), props.getProperty(AssetManager.TYPE));
-    assertEquals("image/png", props.getProperty(AssetManager.MEDIA_TYPE));
-    assertEquals("MD5", props.getProperty(AssetManager.HASH_ALGORITHM));
+    AssetInfo info = AssetManager.getAssetInfo(key);
+    assertEquals(1, info.version());
+    assertEquals("test-token", info.name());
+    assertEquals(Asset.Type.IMAGE, info.type());
+    assertEquals(new MediaType("image", "png"), info.mediaType());
+    assertEquals("MD5", info.hashAlgorithm());
   }
 
   static Stream<Arguments> typesNotDerivableFromMediaType() {
@@ -209,12 +210,12 @@ public class AssetManagerTest {
 
     // Verify new .info file was created in the subdirectory
     assertTrue(subdirInfoFile.exists(), "New .info file must be created in subdirectory");
-    Properties newProps = AssetManager.getAssetInfo(key);
-    assertEquals("1", newProps.getProperty(AssetManager.VERSION));
-    assertEquals("legacy-token", newProps.getProperty(AssetManager.NAME));
-    assertEquals(Asset.Type.IMAGE.name(), newProps.getProperty(AssetManager.TYPE));
-    assertEquals("image/png", newProps.getProperty(AssetManager.MEDIA_TYPE));
-    assertEquals("MD5", newProps.getProperty(AssetManager.HASH_ALGORITHM));
+    AssetInfo newInfo = AssetManager.getAssetInfo(key);
+    assertEquals(1, newInfo.version());
+    assertEquals("legacy-token", newInfo.name());
+    assertEquals(Asset.Type.IMAGE, newInfo.type());
+    assertEquals(new MediaType("image", "png"), newInfo.mediaType());
+    assertEquals("MD5", newInfo.hashAlgorithm());
 
     // getAssetCacheFile now resolves to the subdirectory file
     assertEquals(subdirAssetFile, AssetManager.getAssetCacheFile(key));

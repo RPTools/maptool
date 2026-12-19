@@ -115,7 +115,6 @@ import net.rptools.maptool.server.MapToolServer;
 import net.rptools.maptool.server.ServerCommand;
 import net.rptools.maptool.server.ServerConfig;
 import net.rptools.maptool.server.ServerPolicy;
-import net.rptools.maptool.transfer.AssetTransferManager;
 import net.rptools.maptool.util.*;
 import net.rptools.parser.ParserException;
 import org.apache.commons.cli.CommandLine;
@@ -170,7 +169,7 @@ public class MapTool {
   private static MapToolClient client;
 
   private static BackupManager backupManager;
-  private static AssetTransferManager assetTransferManager;
+  private static AssetConsumerManager assetConsumerManager;
   private static AutoSaveManager autoSaveManager;
   private static TaskBarFlasher taskbarFlasher;
   private static MapToolLineParser parser = new MapToolLineParser();
@@ -696,8 +695,8 @@ public class MapTool {
       MapTool.showError("While initializing (configuring sound)", ioe);
     }
 
-    assetTransferManager = new AssetTransferManager();
-    assetTransferManager.addConsumerListener(new AssetTransferHandler());
+    assetConsumerManager = new AssetConsumerManager();
+    assetConsumerManager.addConsumerListener(new AssetTransferHandler());
 
     setClientFrame(new MapToolFrame(menuBar));
     // The pre-initialisation client was created before there was a frame to show its identity.
@@ -993,8 +992,8 @@ public class MapTool {
     UserDefinedMacroFunctions.getInstance().handleCampaignLoadMacroEvent();
   }
 
-  public static AssetTransferManager getAssetTransferManager() {
-    return assetTransferManager;
+  public static AssetConsumerManager getAssetConsumerManager() {
+    return assetConsumerManager;
   }
 
   /**
@@ -1024,12 +1023,13 @@ public class MapTool {
       return;
     }
 
-    assetTransferManager.flush();
+    assetConsumerManager.flush();
 
     var connections = DirectConnection.create("local");
     server = new MapToolServer(id, new Campaign(campaign), config, useUPnP, policy, playerDatabase);
-    // Like the campaign, the server starts with a copy of this client's game data.
+    // Like the campaign, the server starts with a copy of this client's game data and add-ons.
     server.getGameData().replace(new DataStoreManager().toDto());
+    server.getAddOnLibraries().replace(new LibraryManager().addOnLibrariesToDto().join());
     client = new MapToolClient(server, campaign, player, connections.clientSide(), keyStore);
 
     if (!server.isPersonalServer()) {

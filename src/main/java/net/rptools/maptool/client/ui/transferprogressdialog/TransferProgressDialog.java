@@ -43,10 +43,10 @@ public class TransferProgressDialog extends AbeillePanel<Token> implements Consu
         .setDialogTitle(I18N.getText("TransferProgressDialog.title"))
         .setContent(this)
         .onBeforeShow(
-            e -> MapTool.getAssetTransferManager().addConsumerListener(TransferProgressDialog.this))
+            e -> MapTool.getAssetConsumerManager().addConsumerListener(TransferProgressDialog.this))
         .onBeforeClose(
             e ->
-                MapTool.getAssetTransferManager()
+                MapTool.getAssetConsumerManager()
                     .removeConsumerListener(TransferProgressDialog.this))
         .addButton(ButtonKind.CLOSE)
         .setDefaultButton(ButtonKind.CLOSE)
@@ -81,7 +81,7 @@ public class TransferProgressDialog extends AbeillePanel<Token> implements Consu
     private final List<AssetConsumer> consumerList;
 
     public TransferTableModel() {
-      consumerList = MapTool.getAssetTransferManager().getAssetConsumers();
+      consumerList = MapTool.getAssetConsumerManager().getAssetConsumers();
     }
 
     public int getColumnCount() {
