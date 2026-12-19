@@ -14,35 +14,13 @@
  */
 package net.rptools.maptool.transfer;
 
-import java.io.Serializable;
 import net.rptools.lib.MD5Key;
 import net.rptools.maptool.server.proto.AssetTransferHeaderDto;
 
-public class AssetHeader implements Serializable {
-  private MD5Key id;
-  private String name;
-  private long size;
-
-  public AssetHeader(MD5Key id, String name, long size) {
-    this.id = id;
-    this.size = size;
-    this.name = name;
-  }
+public record AssetHeader(MD5Key id, String name, long size) {
 
   public static AssetHeader fromDto(AssetTransferHeaderDto dto) {
     return new AssetHeader(new MD5Key(dto.getId()), dto.getName(), dto.getSize());
-  }
-
-  public MD5Key getId() {
-    return id;
-  }
-
-  public long getSize() {
-    return size;
-  }
-
-  public String getName() {
-    return name;
   }
 
   public AssetTransferHeaderDto toDto() {

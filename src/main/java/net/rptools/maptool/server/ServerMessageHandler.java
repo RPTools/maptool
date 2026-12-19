@@ -20,6 +20,7 @@ import java.awt.geom.Area;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import javax.annotation.Nullable;
 import net.rptools.clientserver.simple.MessageHandler;
 import net.rptools.lib.MD5Key;
 import net.rptools.maptool.client.ClientMessageHandler;
@@ -998,20 +999,9 @@ public class ServerMessageHandler implements MessageHandler {
     if (assetID == null) {
       return;
     }
-    try {
-      AssetProducer producer =
-          new AssetProducer(
-              assetID,
-              AssetManager.getAssetInfo(assetID).getProperty(AssetManager.NAME),
-              AssetManager.getAssetCacheFile(assetID));
-      var msg = StartAssetTransferMsg.newBuilder().setHeader(producer.getHeader().toDto());
-      server.sendMessage(
-          id,
-          MapToolConstants.Channel.IMAGE,
-          Message.newBuilder().setStartAssetTransferMsg(msg).build());
-      server.addAssetProducer(id, producer);
 
-    } catch (IllegalArgumentException iae) {
+    var producer = createAssetProducer(assetID);
+    if (producer == null) {
       // The cache file is written in the background, so an asset that was just added may only be
       // in memory for now. Send that copy if there is one.
       Asset asset = AssetManager.hasAssetInMemory(assetID) ? AssetManager.getAsset(assetID) : null;
@@ -1022,6 +1012,26 @@ public class ServerMessageHandler implements MessageHandler {
       }
       var msg = PutAssetMsg.newBuilder().setAsset(asset.toDto());
       server.sendMessage(id, Message.newBuilder().setPutAssetMsg(msg).build());
+    } else {
+      var msg = StartAssetTransferMsg.newBuilder().setHeader(producer.getHeader().toDto());
+      server.sendMessage(
+          id,
+          MapToolConstants.Channel.IMAGE,
+          Message.newBuilder().setStartAssetTransferMsg(msg).build());
+      server.addAssetProducer(id, producer);
+    }
+  }
+
+  private @Nullable AssetProducer createAssetProducer(MD5Key assetID) {
+    AssetInfo assetInfo = AssetManager.getAssetInfo(assetID);
+
+    try {
+      var chunkSize = 5 * 1024; /* 5 KiB chunks */
+      return new AssetProducer(
+          assetID, assetInfo.name(), AssetManager.getAssetCacheFile(assetID), chunkSize);
+    } catch (IllegalArgumentException iae) {
+      log.warn("Unable to create AssetProducer for asset {}", assetID);
+      return null;
     }
   }
 

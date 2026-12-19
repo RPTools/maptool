@@ -12,56 +12,28 @@
  * <https://www.gnu.org/licenses/> and specifically the Affero license
  * text at <https://www.gnu.org/licenses/agpl.html>.
  */
-package net.rptools.maptool.transfer;
+package net.rptools.maptool.client;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.rptools.lib.MD5Key;
 import net.rptools.maptool.server.proto.AssetChunkDto;
+import net.rptools.maptool.transfer.AssetConsumer;
+import net.rptools.maptool.transfer.ConsumerListener;
 
-public class AssetTransferManager {
+public class AssetConsumerManager {
   private final Map<MD5Key, AssetConsumer> consumerMap = new HashMap<>();
   private final List<ConsumerListener> consumerListenerList = new CopyOnWriteArrayList<>();
-  private final List<AssetProducer> producerList = new LinkedList<>();
+
+  public AssetConsumerManager() {}
 
   /** Clear out all existing consumers and producers */
   public synchronized void flush() {
     consumerMap.clear();
-    producerList.clear();
-  }
-
-  /**
-   * Add a new producer to the chunk queue. Assumes that the header has already been transferred to
-   * the consumer. Producer chunks can then be retrieved via nextChunk()
-   *
-   * @param producer the new producer
-   */
-  public synchronized void addProducer(AssetProducer producer) {
-    producerList.add(producer);
-  }
-
-  /**
-   * Get the next chunk from the available producers
-   *
-   * @param size size of the data to retrieve
-   * @throws IOException if an I/O error occurs or current position in the file is wrong
-   * @return an {@link AssetChunkDto} with the next size bytes of data
-   */
-  public synchronized AssetChunkDto nextChunk(int size) throws IOException {
-    if (producerList.size() == 0) {
-      return null;
-    }
-    AssetProducer producer = producerList.remove(0);
-    AssetChunkDto chunk = producer.nextChunk(size);
-    if (!producer.isComplete()) {
-      producerList.add(producer);
-    }
-    return chunk;
   }
 
   /**
@@ -99,6 +71,8 @@ public class AssetTransferManager {
       for (ConsumerListener listener : consumerListenerList) {
         listener.assetComplete(consumer.getId(), consumer.getName(), consumer.getFilename());
       }
+      // Now that everyone has been notified, remove the temp file
+      consumer.getFilename().delete();
     } else {
       for (ConsumerListener listener : consumerListenerList) {
         listener.assetUpdated(consumer.getId());

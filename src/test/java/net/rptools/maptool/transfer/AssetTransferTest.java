@@ -39,11 +39,11 @@ class AssetTransferTest {
     File tmpFile = createTempFile(data);
 
     // PRODUCER
-    AssetProducer producer = new AssetProducer(new MD5Key("Testing"), "onetwo", tmpFile);
+    AssetProducer producer = new AssetProducer(new MD5Key("Testing"), "onetwo", tmpFile, 10);
     AssetHeader header = producer.getHeader();
 
     assertNotNull(header);
-    assertEquals(data.length, header.getSize());
+    assertEquals(data.length, header.size());
     assertFalse(producer.isComplete());
 
     // CONSUMER
@@ -53,7 +53,7 @@ class AssetTransferTest {
 
     // TEST
     while (!producer.isComplete()) {
-      AssetChunkDto chunk = producer.nextChunk(10);
+      AssetChunkDto chunk = producer.nextChunk();
 
       consumer.update(chunk);
     }
@@ -61,7 +61,7 @@ class AssetTransferTest {
     // CHECK
     assertTrue(consumer.isComplete());
     assertTrue(consumer.getFilename().exists());
-    assertEquals(header.getSize(), consumer.getFilename().length());
+    assertEquals(header.size(), consumer.getFilename().length());
 
     int count = 0;
     int val;
