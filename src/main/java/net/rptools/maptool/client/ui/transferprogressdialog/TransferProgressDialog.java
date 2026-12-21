@@ -129,10 +129,12 @@ public class TransferProgressDialog extends AbeillePanel<Token> implements Consu
     updateTransferTable();
   }
 
+  @Override
   public void assetUpdated(MD5Key id) {
     getTransferTable().repaint();
   }
 
+  @Override
   public void assetAdded(MD5Key id) {
     updateTransferTable();
   }

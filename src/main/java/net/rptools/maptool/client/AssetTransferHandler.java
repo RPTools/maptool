@@ -44,10 +44,12 @@ public class AssetTransferHandler implements ConsumerListener {
     MapTool.getFrame().refresh();
   }
 
+  @Override
   public void assetUpdated(MD5Key id) {
     // Nothing to do
   }
 
+  @Override
   public void assetAdded(MD5Key id) {
     // Nothing to do
   }
