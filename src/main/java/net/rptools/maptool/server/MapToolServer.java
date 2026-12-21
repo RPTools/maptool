@@ -15,14 +15,13 @@
 package net.rptools.maptool.server;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Random;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.swing.SwingUtilities;
@@ -40,7 +39,6 @@ import net.rptools.maptool.client.AppConstants;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.MapToolRegistry;
 import net.rptools.maptool.client.ui.StaticMessageDialog;
-import net.rptools.maptool.common.MapToolConstants;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.Campaign;
 import net.rptools.maptool.model.GUID;
@@ -51,7 +49,6 @@ import net.rptools.maptool.server.proto.Message;
 import net.rptools.maptool.server.proto.PlayerConnectedMsg;
 import net.rptools.maptool.server.proto.PlayerDisconnectedMsg;
 import net.rptools.maptool.server.proto.SetCampaignMsg;
-import net.rptools.maptool.server.proto.UpdateAssetTransferMsg;
 import net.rptools.maptool.transfer.AssetProducer;
 import net.rptools.maptool.util.NetUtil;
 import net.rptools.maptool.util.UPnPUtil;
@@ -84,7 +81,6 @@ public class MapToolServer {
 
   private final Map<String, AssetProducerManager> assetManagerMap =
       Collections.synchronizedMap(new HashMap<String, AssetProducerManager>());
-  private final AssetProducerThread assetProducerThread;
 
   private final boolean useUPnP;
   @Nullable private ServiceAnnouncer announcer;
@@ -121,8 +117,6 @@ public class MapToolServer {
 
     // Make sure the server has a different copy than the client.
     this.campaign = new Campaign(campaign);
-
-    assetProducerThread = new AssetProducerThread();
 
     currentState = State.New;
 
@@ -272,7 +266,7 @@ public class MapToolServer {
     }
     router.addConnection(conn);
 
-    assetManagerMap.put(conn.getId(), new AssetProducerManager());
+    assetManagerMap.put(conn.getId(), new AssetProducerManager(conn));
 
     synchronized (playerMap) {
       for (Player remotePlayer : playerMap.values()) {
@@ -408,19 +402,23 @@ public class MapToolServer {
       UPnPUtil.closePort(port);
     }
 
+    ArrayList<AssetProducerManager> assetManagers;
+    synchronized (assetManagerMap) {
+      assetManagers = new ArrayList<>(assetManagerMap.values());
+      assetManagerMap.clear();
+    }
+    for (var manager : assetManagers) {
+      manager.close();
+    }
+
     server.close();
     for (var connection : router.removeAll()) {
       connection.removeDisconnectHandler(onConnectionDisconnected);
       connection.close();
     }
 
-    assetManagerMap.clear();
-
     if (heartbeatThread != null) {
       heartbeatThread.shutdown();
-    }
-    if (assetProducerThread != null) {
-      assetProducerThread.shutdown();
     }
   }
 
@@ -474,8 +472,6 @@ public class MapToolServer {
       announcer = new ServiceAnnouncer(serviceIdentifier, port, AppConstants.SERVICE_GROUP);
       announcer.start();
     }
-
-    assetProducerThread.start();
   }
 
   public void sendMessage(String id, Message message) {
@@ -590,53 +586,6 @@ public class MapToolServer {
     public void shutdown() {
       stop = true;
       interrupt();
-    }
-  }
-
-  /// /
-  // CLASSES
-  private class AssetProducerThread extends Thread {
-
-    private final AtomicBoolean stop = new AtomicBoolean(false);
-
-    public AssetProducerThread() {
-      setName("AssetProducerThread");
-    }
-
-    @Override
-    public void run() {
-      while (!stop.get()) {
-        Entry<String, AssetProducerManager> entryForException = null;
-        try {
-          boolean lookForMore = false;
-          for (Entry<String, AssetProducerManager> entry : assetManagerMap.entrySet()) {
-            entryForException = entry;
-            var chunk = entry.getValue().nextChunk();
-            if (chunk != null) {
-              lookForMore = true;
-              var msg = UpdateAssetTransferMsg.newBuilder().setChunk(chunk);
-              sendMessage(
-                  entry.getKey(),
-                  MapToolConstants.Channel.IMAGE,
-                  Message.newBuilder().setUpdateAssetTransferMsg(msg).build());
-            }
-          }
-          if (lookForMore) {
-            continue;
-          }
-          // Sleep for a bit
-          synchronized (this) {
-            Thread.sleep(500);
-          }
-        } catch (Exception e) {
-          log.warn("Couldn't retrieve AssetChunk for " + entryForException.getKey(), e);
-          // keep on going
-        }
-      }
-    }
-
-    public void shutdown() {
-      stop.set(true);
     }
   }
 }
