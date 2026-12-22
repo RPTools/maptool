@@ -30,31 +30,33 @@ import org.apache.logging.log4j.Logger;
  *
  * @author trevor
  */
-public class AssetProducer {
+public class AssetProducer implements AutoCloseable {
   private static final Logger log = LogManager.getLogger(AssetProducer.class);
-  private MD5Key id;
-  private String name;
-  private File assetFile;
-  private final byte[] buffer;
-  private long length;
-  private long currentPosition = 0;
 
-  public AssetProducer(MD5Key id, String name, File assetFile, int chunkSize) {
-    if (assetFile == null || !assetFile.exists() || assetFile.isDirectory()) {
-      throw new IllegalArgumentException(assetFile + " is an invalid asset path");
-    }
-    this.id = id;
-    this.name = name;
-    this.assetFile = assetFile;
+  private final AssetHeader header;
+  private final FileInputStream input;
+  private final byte[] buffer;
+
+  public AssetProducer(MD5Key id, String name, File assetFile, int chunkSize) throws IOException {
+    this.header = new AssetHeader(id, name, assetFile.length());
+    this.input = new FileInputStream(assetFile);
     this.buffer = new byte[chunkSize];
-    this.length = assetFile.length();
+  }
+
+  @Override
+  public void close() {
+    try {
+      this.input.close();
+    } catch (IOException e) {
+      log.error("Failed to close input stream for asset {}", header.id());
+    }
   }
 
   /**
    * @return the header needed to create the corresponding AssetConsumer
    */
   public AssetHeader getHeader() {
-    return new AssetHeader(id, name, assetFile.length());
+    return header;
   }
 
   /**
@@ -63,41 +65,27 @@ public class AssetProducer {
    * @return an {@link AssetChunkDto} with the next chunk of data
    */
   public AssetChunkDto nextChunk() {
-    var size = buffer.length;
-    if (currentPosition + size > length) {
-      size = (int) (length - currentPosition);
-    }
-    if (size <= 0) {
+    int bytesRead;
+    try {
+      bytesRead = input.read(buffer);
+    } catch (IOException e) {
+      log.error("Error while reading chunk for asset {}", header.id(), e);
       return AssetChunkDto.newBuilder()
-          .setId(id.toString())
-          .setComplete(Empty.newBuilder())
+          .setId(header.id().toString())
+          .setFail(Empty.newBuilder())
           .build();
     }
 
-    int bytesRead;
-    try (FileInputStream in = new FileInputStream(assetFile)) {
-      var bytesSkipped = in.skip(currentPosition);
-      if (bytesSkipped < currentPosition) {
-        throw new IOException("Could not seek to the correct file position");
-      }
-
-      bytesRead = in.read(buffer, 0, size);
-    } catch (IOException e) {
-      log.error("Error while reading chunk for asset {}", id, e);
-      return AssetChunkDto.newBuilder().setId(id.toString()).setFail(Empty.newBuilder()).build();
-    }
     if (bytesRead < 0) {
       // EOF
       return AssetChunkDto.newBuilder()
-          .setId(id.toString())
+          .setId(header.id().toString())
           .setComplete(Empty.newBuilder())
           .build();
     }
 
-    currentPosition += bytesRead;
-
     return AssetChunkDto.newBuilder()
-        .setId(id.toString())
+        .setId(header.id().toString())
         .setUpdate(ByteString.copyFrom(buffer, 0, bytesRead))
         .build();
   }
