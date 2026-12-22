@@ -95,6 +95,18 @@ public class AssetConsumerManager {
   }
 
   private void completeTransfer(AssetConsumer consumer) {
+    var got = consumer.getCurrentSize();
+    var expected = consumer.getSize();
+    if (got < expected) {
+      log.warn(
+          "Received less data than expected for asset {}: got {} but expected {}",
+          consumer.getId(),
+          consumer.getCurrentSize(),
+          consumer.getSize());
+      failTransfer(consumer);
+      return;
+    }
+
     consumerMap.remove(consumer.getId());
     for (ConsumerListener listener : consumerListenerList) {
       listener.assetComplete(consumer.getId(), consumer.getName(), consumer.getData());

@@ -76,6 +76,10 @@ public class AssetConsumer {
     return buffer.position() / (double) buffer.capacity();
   }
 
+  public long getCurrentSize() {
+    return buffer.position();
+  }
+
   public long getSize() {
     return buffer.capacity();
   }
