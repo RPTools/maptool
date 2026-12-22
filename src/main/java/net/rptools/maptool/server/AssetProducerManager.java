@@ -14,7 +14,6 @@
  */
 package net.rptools.maptool.server;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -105,19 +104,14 @@ public class AssetProducerManager implements AutoCloseable {
           return;
         }
 
-        AssetChunkDto chunk;
-        try {
-          chunk = producer.nextChunk();
-        } catch (IOException e) {
-          // Could be temporary. Just ignore it.
-          continue;
-        }
-
-        if (producer.isComplete()) {
+        AssetChunkDto chunk = producer.nextChunk();
+        if (chunk.hasComplete()) {
+          // Whether an error or successfully completed transfer, don't keep the producer queued.
           producerList.remove(producer);
         }
 
         sentAChunk = true;
+        // Whether a data chunk, an error, or a completion, they all get sent the same way.
         var msg = UpdateAssetTransferMsg.newBuilder().setChunk(chunk);
         connection.sendMessage(
             MapToolConstants.Channel.IMAGE,

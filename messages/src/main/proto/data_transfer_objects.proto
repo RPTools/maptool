@@ -821,7 +821,11 @@ message AssetTransferHeaderDto {
 
 message AssetChunkDto {
   string id = 1;
-  bytes data = 2;
+  oneof type {
+    bytes update = 2;
+    google.protobuf.Empty complete = 3;
+    google.protobuf.Empty fail = 4;
+  }
 }
 
 message TokenPropertyValueDto {

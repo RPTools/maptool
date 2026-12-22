@@ -15,6 +15,7 @@
 package net.rptools.maptool.client;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -24,8 +25,11 @@ import net.rptools.lib.MD5Key;
 import net.rptools.maptool.server.proto.AssetChunkDto;
 import net.rptools.maptool.transfer.AssetConsumer;
 import net.rptools.maptool.transfer.ConsumerListener;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 public class AssetConsumerManager {
+  private static final Logger log = LogManager.getLogger(AssetConsumerManager.class);
   private final Map<MD5Key, AssetConsumer> consumerMap = new HashMap<>();
   private final List<ConsumerListener> consumerListenerList = new CopyOnWriteArrayList<>();
 
@@ -57,24 +61,50 @@ public class AssetConsumerManager {
    * When the asset is complete it will be removed from the internal map automatically
    *
    * @param chunk the chunk to with the data of the update
-   * @throws IOException if the file exists but is a directory rather than a regular file, does not
-   *     exist but cannot be created, or cannot be opened for any other reason
    */
-  public synchronized void update(AssetChunkDto chunk) throws IOException {
+  public synchronized void update(AssetChunkDto chunk) {
     AssetConsumer consumer = consumerMap.get(new MD5Key(chunk.getId()));
     if (consumer == null) {
-      throw new IllegalArgumentException("Not expecting chunk: " + chunk.getId());
+      log.warn("Attempted to update an unrecognized AssetConsumer for asset {}", chunk.getId());
+      // No harm, no foul.
+      return;
     }
-    consumer.update(chunk);
-    if (consumer.isComplete()) {
-      consumerMap.remove(consumer.getId());
-      for (ConsumerListener listener : consumerListenerList) {
-        listener.assetComplete(consumer.getId(), consumer.getName(), consumer.getData());
-      }
-    } else {
-      for (ConsumerListener listener : consumerListenerList) {
-        listener.assetUpdated(consumer.getId());
-      }
+
+    switch (chunk.getTypeCase()) {
+      case UPDATE -> updateTransfer(consumer, chunk.getUpdate().asReadOnlyByteBuffer());
+      case COMPLETE -> completeTransfer(consumer);
+      case FAIL -> failTransfer(consumer);
+      case TYPE_NOT_SET -> log.warn("Received invalid chunk for asset {}", chunk.getId());
+    }
+  }
+
+  private void updateTransfer(AssetConsumer consumer, ByteBuffer data) {
+    try {
+      consumer.update(data);
+    } catch (IOException e) {
+      log.error("Failed to incorporate chunk for asset {}", consumer.getId(), e);
+      // The consumer will be missing data, or the provided data doesn't make sense. So this
+      // asset cannot be rescued.
+      failTransfer(consumer);
+      return;
+    }
+
+    for (ConsumerListener listener : consumerListenerList) {
+      listener.assetUpdated(consumer.getId());
+    }
+  }
+
+  private void completeTransfer(AssetConsumer consumer) {
+    consumerMap.remove(consumer.getId());
+    for (ConsumerListener listener : consumerListenerList) {
+      listener.assetComplete(consumer.getId(), consumer.getName(), consumer.getData());
+    }
+  }
+
+  private void failTransfer(AssetConsumer consumer) {
+    consumerMap.remove(consumer.getId());
+    for (ConsumerListener listener : consumerListenerList) {
+      listener.assetFailed(consumer.getId());
     }
   }
 

@@ -45,6 +45,14 @@ public class AssetTransferHandler implements ConsumerListener {
   }
 
   @Override
+  public void assetFailed(MD5Key id) {
+    Asset asset = Asset.createBrokenImageAsset(id);
+    // Install it into our system
+    AssetManager.putAsset(asset);
+    MapTool.getFrame().refresh();
+  }
+
+  @Override
   public void assetUpdated(MD5Key id) {
     // Nothing to do
   }

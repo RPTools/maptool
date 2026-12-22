@@ -43,23 +43,23 @@ class AssetTransferTest {
 
     assertNotNull(header);
     assertEquals(data.length, header.size());
-    assertFalse(producer.isComplete());
 
     // CONSUMER
     AssetConsumer consumer = new AssetConsumer(header);
 
-    assertFalse(consumer.isComplete());
-
     // TEST
-    while (!producer.isComplete()) {
+    var completed = false;
+    while (!completed) {
       AssetChunkDto chunk = producer.nextChunk();
 
-      consumer.update(chunk);
+      if (chunk.hasUpdate()) {
+        consumer.update(chunk.getUpdate().asReadOnlyByteBuffer());
+      } else {
+        completed = true;
+      }
     }
 
     // CHECK
-    assertTrue(consumer.isComplete());
-
     var consumerData = consumer.getData();
     assertEquals(data.length, consumerData.length);
 

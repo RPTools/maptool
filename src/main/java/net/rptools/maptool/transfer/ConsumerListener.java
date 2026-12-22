@@ -21,5 +21,7 @@ public interface ConsumerListener {
 
   void assetComplete(MD5Key id, String name, byte[] data);
 
+  void assetFailed(MD5Key id);
+
   void assetUpdated(MD5Key id);
 }

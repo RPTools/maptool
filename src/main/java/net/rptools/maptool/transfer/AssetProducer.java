@@ -15,11 +15,14 @@
 package net.rptools.maptool.transfer;
 
 import com.google.protobuf.ByteString;
+import com.google.protobuf.Empty;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import net.rptools.lib.MD5Key;
 import net.rptools.maptool.server.proto.AssetChunkDto;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
  * Creates data chunks for transferring binary data. Assumes large datasets (otherwise it would be a
@@ -28,6 +31,7 @@ import net.rptools.maptool.server.proto.AssetChunkDto;
  * @author trevor
  */
 public class AssetProducer {
+  private static final Logger log = LogManager.getLogger(AssetProducer.class);
   private MD5Key id;
   private String name;
   private File assetFile;
@@ -56,33 +60,45 @@ public class AssetProducer {
   /**
    * Get the next chunk of data
    *
-   * @throws IOException if an I/O error occurs or current position in the file is wrong
    * @return an {@link AssetChunkDto} with the next chunk of data
    */
-  public AssetChunkDto nextChunk() throws IOException {
+  public AssetChunkDto nextChunk() {
     var size = buffer.length;
     if (currentPosition + size > length) {
       size = (int) (length - currentPosition);
     }
-
-    try (FileInputStream in = new FileInputStream(assetFile)) {
-      in.skip(currentPosition);
-      in.read(buffer, 0, size);
+    if (size <= 0) {
+      return AssetChunkDto.newBuilder()
+          .setId(id.toString())
+          .setComplete(Empty.newBuilder())
+          .build();
     }
-    currentPosition += size;
+
+    int bytesRead;
+    try (FileInputStream in = new FileInputStream(assetFile)) {
+      var bytesSkipped = in.skip(currentPosition);
+      if (bytesSkipped < currentPosition) {
+        throw new IOException("Could not seek to the correct file position");
+      }
+
+      bytesRead = in.read(buffer, 0, size);
+    } catch (IOException e) {
+      log.error("Error while reading chunk for asset {}", id, e);
+      return AssetChunkDto.newBuilder().setId(id.toString()).setFail(Empty.newBuilder()).build();
+    }
+    if (bytesRead < 0) {
+      // EOF
+      return AssetChunkDto.newBuilder()
+          .setId(id.toString())
+          .setComplete(Empty.newBuilder())
+          .build();
+    }
+
+    currentPosition += bytesRead;
 
     return AssetChunkDto.newBuilder()
         .setId(id.toString())
-        .setData(ByteString.copyFrom(buffer, 0, size))
+        .setUpdate(ByteString.copyFrom(buffer, 0, bytesRead))
         .build();
-  }
-
-  /**
-   * Whether all the data has been transferred
-   *
-   * @return true if all data been transferred
-   */
-  public boolean isComplete() {
-    return currentPosition >= length;
   }
 }
