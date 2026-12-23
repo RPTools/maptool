@@ -57,6 +57,12 @@ public class ZoneFactory {
           Asset.createImageAsset(DEFAULT_MAP_NAME, FileUtils.readFileToByteArray(grassImage));
       imageId = asset.getMD5Key();
 
+      // The texture has just been read from its file, so the asset manager is given it here.
+      // Otherwise the wait below relies on the image index that client start-up builds in the
+      // background; without that index, as in a unit test, the asset is requested from a
+      // server, which may never answer.
+      AssetManager.putAsset(asset);
+
       // Make sure the image is loaded to avoid a flash screen when it becomes visible
       ImageManager.getImageAndWait(asset.getMD5Key());
     } catch (IOException ioe) {
