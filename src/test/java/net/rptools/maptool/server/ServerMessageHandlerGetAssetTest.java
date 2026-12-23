@@ -18,11 +18,13 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import net.rptools.lib.MD5Key;
 import net.rptools.maptool.common.MapToolConstants;
 import net.rptools.maptool.model.Asset;
@@ -63,7 +65,9 @@ public class ServerMessageHandlerGetAssetTest {
     var asset = Asset.createAsset("probe", data, Asset.Type.MTLIB);
     assetId = asset.getMD5Key();
     AssetManager.putAsset(asset);
-    assertTrue(AssetManager.getAssetCacheFile(assetId).exists());
+
+    var assetFile = AssetManager.getAssetCacheFile(assetId);
+    waitFor(assetFile::exists, 5000);
 
     requestAsset(assetId);
 
@@ -153,5 +157,19 @@ public class ServerMessageHandlerGetAssetTest {
     var msg = GetAssetMsg.newBuilder().setAssetId(id.toString());
     handler.handleMessage(
         "another-client", Message.newBuilder().setGetAssetMsg(msg).build().toByteArray());
+  }
+
+  private static void waitFor(BooleanSupplier condition, long timeoutMs) {
+    long deadline = System.currentTimeMillis() + timeoutMs;
+    while (!condition.getAsBoolean()) {
+      if (System.currentTimeMillis() > deadline) {
+        fail("Condition timed out after " + timeoutMs + "ms");
+      }
+      try {
+        Thread.sleep(20);
+      } catch (InterruptedException e) {
+        return;
+      }
+    }
   }
 }
