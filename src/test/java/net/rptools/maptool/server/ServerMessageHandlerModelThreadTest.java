@@ -114,8 +114,8 @@ public class ServerMessageHandlerModelThreadTest {
         Message.newBuilder()
             .setRemoveLabelMsg(
                 RemoveLabelMsg.newBuilder()
-                    .setZoneGuid(zone.getId().toString())
-                    .setLabelGuid(label.getId().toString()))
+                    .setZoneGuid(zone.getId().toDto())
+                    .setLabelGuid(label.getId().toDto()))
             .build();
     handler.handleMessage("another-client", msg.toByteArray());
 
