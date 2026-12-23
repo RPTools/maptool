@@ -27,6 +27,7 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import net.rptools.maptool.model.library.Library;
@@ -71,7 +72,7 @@ public class HandlebarsUtil<T> {
     if (filename == null) {
       return false;
     }
-    return filename.toLowerCase().endsWith(".hbs");
+    return filename.toLowerCase(Locale.ROOT).endsWith(".hbs");
   }
 
   /** The compiled template. */
@@ -94,7 +95,7 @@ public class HandlebarsUtil<T> {
     public String content(@Nonnull final Charset charset) throws IOException {
       try {
         // The library API requires a URL even if it only uses the path.
-        var url = new URI("lib", library.getNamespace().join(), filename, null).toURL();
+        var url = new URI("lib", library.getNamespace(), filename, null).toURL();
         try (var is = library.read(url).join()) {
           return new String(is.readAllBytes(), charset);
         }

@@ -67,20 +67,11 @@ public class AddOnLibraryData implements LibraryData {
 
   @Override
   public CompletableFuture<DataValue> getPublicStaticData(String path) {
-    if (!path.replaceFirst("^/", "").startsWith("public/")) {
+    if (!addOnLibrary.allowsUriAccess() || !path.replaceFirst("^/", "").startsWith("public/")) {
       return CompletableFuture.completedFuture(DataValueFactory.undefined(path));
     }
 
-    return addOnLibrary
-        .allowsUriAccess()
-        .thenCompose(
-            allow -> {
-              if (!allow) {
-                return CompletableFuture.completedFuture(DataValueFactory.undefined(path));
-              } else {
-                return getStaticData(path);
-              }
-            });
+    return getStaticData(path);
   }
 
   /**

@@ -56,7 +56,7 @@ public class BuiltInLibraryManager {
    * @return if the library at the path is handled by a add-on library.
    */
   public boolean handles(URL path) {
-    if (path.getProtocol().toLowerCase().startsWith(LIBRARY_PROTOCOL)) {
+    if (path.getProtocol().toLowerCase(Locale.ROOT).startsWith(LIBRARY_PROTOCOL)) {
       return namespaceRegistered(path.getHost());
     } else {
       return false;
@@ -80,21 +80,11 @@ public class BuiltInLibraryManager {
    * @throws IllegalStateException if there is already a add-on library with the same namespace.
    */
   public void registerLibrary(BuiltInLibrary library) {
-    String namespace = library.getNamespace().join().toLowerCase(Locale.ROOT);
-
+    String namespace = library.getNamespace().toLowerCase(Locale.ROOT);
     var registeredLib = namespaceLibraryMap.computeIfAbsent(namespace, k -> library);
     if (registeredLib != library) {
       throw new IllegalStateException("Library is already registered");
     }
-  }
-
-  /**
-   * Deregister the add-on library with the specified namespace.
-   *
-   * @param namespace the namespace of the library to deregister.
-   */
-  public void deregisterLibrary(String namespace) {
-    // We never deregister the built in libraries
   }
 
   /**
@@ -124,7 +114,7 @@ public class BuiltInLibraryManager {
    * @return the {@link Library} representing the lib:// uri .
    */
   public Library getLibrary(URL path) {
-    if (path.getProtocol().toLowerCase().startsWith(LIBRARY_PROTOCOL)) {
+    if (path.getProtocol().toLowerCase(Locale.ROOT).startsWith(LIBRARY_PROTOCOL)) {
       return getLibrary(path.getHost());
     } else {
       return null;

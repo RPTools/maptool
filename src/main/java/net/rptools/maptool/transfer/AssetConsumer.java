@@ -60,11 +60,11 @@ public class AssetConsumer {
    * @return the ID of the incoming asset
    */
   public MD5Key getId() {
-    return header.getId();
+    return header.id();
   }
 
   public String getName() {
-    return header.getName();
+    return header.name();
   }
 
   /**
@@ -89,15 +89,15 @@ public class AssetConsumer {
    * @return true if all data been transferred
    */
   public boolean isComplete() {
-    return currentPosition >= header.getSize();
+    return currentPosition >= header.size();
   }
 
   public double getPercentComplete() {
-    return currentPosition / (double) header.getSize();
+    return currentPosition / (double) header.size();
   }
 
   public long getSize() {
-    return header.getSize();
+    return header.size();
   }
 
   /**
@@ -106,6 +106,6 @@ public class AssetConsumer {
    * @return the file with the data
    */
   public File getFilename() {
-    return new File(destinationDir.getAbsolutePath() + "/" + header.getId() + ".part");
+    return new File(destinationDir.getAbsolutePath() + "/" + header.id() + ".part");
   }
 }

@@ -37,8 +37,6 @@ import net.rptools.lib.cipher.CipherUtil;
 import net.rptools.lib.cipher.CipherUtil.Key;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.language.I18N;
-import net.rptools.maptool.model.gamedata.DataStoreManager;
-import net.rptools.maptool.model.library.LibraryManager;
 import net.rptools.maptool.model.player.PasswordDatabaseException;
 import net.rptools.maptool.model.player.PersistedPlayerDatabase;
 import net.rptools.maptool.model.player.Player;
@@ -282,8 +280,6 @@ public class ServerHandshake implements Handshake<Player>, MessageHandler {
   private void handle(ClientAuthMsg clientAuthMessage)
       throws NoSuchAlgorithmException,
           InvalidKeySpecException,
-          ExecutionException,
-          InterruptedException,
           NoSuchPaddingException,
           IllegalBlockSizeException,
           BadPaddingException,
@@ -318,13 +314,13 @@ public class ServerHandshake implements Handshake<Player>, MessageHandler {
     sendConnectionSuccessful();
   }
 
-  private void sendConnectionSuccessful() throws ExecutionException, InterruptedException {
+  private void sendConnectionSuccessful() {
     var connectionSuccessfulMsg =
         ConnectionSuccessfulMsg.newBuilder()
             .setRoleDto(player.isGM() ? RoleDto.GM : RoleDto.PLAYER)
             .setServerPolicyDto(server.getPolicy().toDto())
-            .setGameDataDto(new DataStoreManager().toDto())
-            .setAddOnLibraryListDto(new LibraryManager().addOnLibrariesToDto().get());
+            .setGameDataDto(server.getGameData().toDto())
+            .setAddOnLibraryListDto(server.getAddOnLibraries().toDto());
     var handshakeMsg =
         HandshakeMsg.newBuilder().setConnectionSuccessfulMsg(connectionSuccessfulMsg).build();
     sendMessage(State.Success, handshakeMsg);

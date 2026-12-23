@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import javax.annotation.Nullable;
 import javax.imageio.ImageIO;
@@ -409,14 +410,10 @@ public class ExportDialog extends JDialog {
     // LOCATION
     switch (interactPanel.getTabbedPane("tabs").getSelectedIndex()) {
       case 0:
-        File file = new File(interactPanel.getTextField("locationTextField").getText().trim());
-
-        // PNG only supported for now
-        if (file.getName().endsWith("/")) {
-          MapTool.showError("Filename must not end with a slash ('/')");
+        File file = toLocalExportFile(interactPanel.getTextField("locationTextField").getText());
+        if (file == null) {
+          MapTool.showError(I18N.getString("dialog.screenshot.error.mustSelectLocation"), null);
           return;
-        } else if (!file.getName().toLowerCase().endsWith(".png")) {
-          file = new File(file.getAbsolutePath() + ".png");
         }
         exportLocation = new LocalLocation(file);
         break;
@@ -430,7 +427,7 @@ public class ExportDialog extends JDialog {
         if (path.endsWith("/")) {
           MapTool.showError("Path must not end with a slash ('/')");
           return;
-        } else if (!path.toLowerCase().endsWith(".png")) {
+        } else if (!path.toLowerCase(Locale.ROOT).endsWith(".png")) {
           path += ".png";
         }
         exportLocation = new FTPLocation(username, password, host, path);
@@ -443,6 +440,26 @@ public class ExportDialog extends JDialog {
     } finally {
       dispose();
     }
+  }
+
+  /**
+   * Turns the text of the Location field into the file to export to.
+   *
+   * @param text the text entered by the user
+   * @return the file, with a ".png" extension added if missing, or {@code null} if no location was
+   *     entered
+   */
+  static File toLocalExportFile(String text) {
+    String trimmed = text == null ? "" : text.trim();
+    if (trimmed.isEmpty()) {
+      return null;
+    }
+    File file = new File(trimmed);
+    // PNG only supported for now
+    if (!file.getName().toLowerCase(Locale.ROOT).endsWith(".png")) {
+      file = new File(file.getAbsolutePath() + ".png");
+    }
+    return file;
   }
 
   private void browseButtonAction() {

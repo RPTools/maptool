@@ -20,6 +20,7 @@ import java.awt.geom.Area;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import javax.annotation.Nullable;
 import net.rptools.clientserver.simple.MessageHandler;
 import net.rptools.lib.MD5Key;
 import net.rptools.maptool.client.ClientMessageHandler;
@@ -113,16 +114,46 @@ public class ServerMessageHandler implements MessageHandler {
                 START_TOKEN_MOVE_MSG,
                 STOP_TOKEN_MOVE_MSG,
                 TOGGLE_TOKEN_MOVE_WAYPOINT_MSG,
-                UPDATE_TOKEN_MOVE_MSG,
-                ADD_ADD_ON_LIBRARY_MSG,
-                REMOVE_ADD_ON_LIBRARY_MSG,
-                REMOVE_ALL_ADD_ON_LIBRARIES_MSG,
-                UPDATE_DATA_STORE_MSG,
-                UPDATE_DATA_NAMESPACE_MSG,
-                UPDATE_DATA_MSG,
-                REMOVE_DATA_MSG,
-                REMOVE_DATA_STORE_MSG ->
+                UPDATE_TOKEN_MOVE_MSG ->
             sendToClients(id, msg);
+        // Add-ons are stored in the server's own list straight away, not on the model thread, for
+        // the same reasons as game data. They are not registered: the server never runs them.
+        case ADD_ADD_ON_LIBRARY_MSG -> {
+          server.getAddOnLibraries().add(msg.getAddAddOnLibraryMsg().getAddOnsList());
+          sendToClients(id, msg);
+        }
+        case REMOVE_ADD_ON_LIBRARY_MSG -> {
+          server.getAddOnLibraries().remove(msg.getRemoveAddOnLibraryMsg().getNamespacesList());
+          sendToClients(id, msg);
+        }
+        case REMOVE_ALL_ADD_ON_LIBRARIES_MSG -> {
+          server.getAddOnLibraries().clear();
+          sendToClients(id, msg);
+        }
+        // Game data is applied to the server's own copy straight away, not on the model thread:
+        // it is not part of the campaign, and a player joining next must get it.
+        case UPDATE_DATA_STORE_MSG -> {
+          server.getGameData().add(msg.getUpdateDataStoreMsg().getStore());
+          sendToClients(id, msg);
+        }
+        case UPDATE_DATA_NAMESPACE_MSG -> {
+          server.getGameData().add(msg.getUpdateDataNamespaceMsg().getData());
+          sendToClients(id, msg);
+        }
+        case UPDATE_DATA_MSG -> {
+          var dataMsg = msg.getUpdateDataMsg();
+          server.getGameData().set(dataMsg.getType(), dataMsg.getNamespace(), dataMsg.getValue());
+          sendToClients(id, msg);
+        }
+        case REMOVE_DATA_MSG -> {
+          var dataMsg = msg.getRemoveDataMsg();
+          server.getGameData().remove(dataMsg.getType(), dataMsg.getNamespace(), dataMsg.getName());
+          sendToClients(id, msg);
+        }
+        case REMOVE_DATA_STORE_MSG -> {
+          server.getGameData().clear();
+          sendToClients(id, msg);
+        }
         case SET_BOARD_MSG -> {
           handle(msg.getSetBoardMsg());
           sendToClients(id, msg);
@@ -637,15 +668,18 @@ public class ServerMessageHandler implements MessageHandler {
   }
 
   private void handle(RemoveLabelMsg msg) {
-    var zoneGUID = GUID.fromDto(msg.getZoneGuid());
-    var labelGUID = GUID.fromDto(msg.getLabelGuid());
+    ModelThread.invokeLater(
+        () -> {
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
+          var labelGUID = GUID.fromDto(msg.getLabelGuid());
 
-    var zone = server.getCampaign().getZone(zoneGUID);
-    if (zone == null) {
-      return;
-    }
+          var zone = server.getCampaign().getZone(zoneGUID);
+          if (zone == null) {
+            return;
+          }
 
-    zone.removeLabel(labelGUID);
+          zone.removeLabel(labelGUID);
+        });
   }
 
   private void handle(RemoveAssetMsg msg) {
@@ -965,26 +999,39 @@ public class ServerMessageHandler implements MessageHandler {
     if (assetID == null) {
       return;
     }
-    try {
-      AssetProducer producer =
-          new AssetProducer(
-              assetID,
-              AssetManager.getAssetInfo(assetID).getProperty(AssetManager.NAME),
-              AssetManager.getAssetCacheFile(assetID));
+
+    var producer = createAssetProducer(assetID);
+    if (producer == null) {
+      // The cache file is written in the background, so an asset that was just added may only be
+      // in memory for now. Send that copy if there is one.
+      Asset asset = AssetManager.hasAssetInMemory(assetID) ? AssetManager.getAsset(assetID) : null;
+      if (asset == null || asset.getData() == null || asset.getData().length == 0) {
+        // Sending an empty asset will cause a failure of the image to load on the client side,
+        // showing a broken image instead of blowing up
+        asset = Asset.createBrokenImageAsset(assetID);
+      }
+      var msg = PutAssetMsg.newBuilder().setAsset(asset.toDto());
+      server.sendMessage(id, Message.newBuilder().setPutAssetMsg(msg).build());
+    } else {
       var msg = StartAssetTransferMsg.newBuilder().setHeader(producer.getHeader().toDto());
       server.sendMessage(
           id,
           MapToolConstants.Channel.IMAGE,
           Message.newBuilder().setStartAssetTransferMsg(msg).build());
       server.addAssetProducer(id, producer);
+    }
+  }
 
+  private @Nullable AssetProducer createAssetProducer(MD5Key assetID) {
+    AssetInfo assetInfo = AssetManager.getAssetInfo(assetID);
+
+    try {
+      var chunkSize = 5 * 1024; /* 5 KiB chunks */
+      return new AssetProducer(
+          assetID, assetInfo.name(), AssetManager.getAssetCacheFile(assetID), chunkSize);
     } catch (IllegalArgumentException iae) {
-      // Sending an empty asset will cause a failure of the image to load on the client side,
-      // showing a broken
-      // image instead of blowing up
-      Asset asset = Asset.createBrokenImageAsset(assetID);
-      var msg = PutAssetMsg.newBuilder().setAsset(asset.toDto());
-      server.sendMessage(id, Message.newBuilder().setPutAssetMsg(msg).build());
+      log.warn("Unable to create AssetProducer for asset {}", assetID);
+      return null;
     }
   }
 

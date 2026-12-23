@@ -71,7 +71,7 @@ class AddOnLibraryInitTest {
   }
 
   private static String contextName(AddOnLibrary library) {
-    return "addon:" + library.getNamespace().join();
+    return "addon:" + library.getNamespace();
   }
 
   private int number(AddOnLibrary library, ContextType type, String variable) {
@@ -179,7 +179,7 @@ class AddOnLibraryInitTest {
     var library =
         build(
             builder("mts").event("onFirstInit", "", "firstMacro").event("onInit", "", "initMacro"));
-    String ns = library.getNamespace().join();
+    String ns = library.getNamespace();
 
     library.initialize();
 
@@ -196,7 +196,7 @@ class AddOnLibraryInitTest {
             builder("mts2")
                 .event("onFirstInit", "", "firstMacro")
                 .event("onInit", "", "initMacro"));
-    String ns = library.getNamespace().join();
+    String ns = library.getNamespace();
 
     library.initialize();
     verify(mocks.parser(), timeout(5000).times(1))

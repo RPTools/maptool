@@ -323,7 +323,7 @@ class MacroJavaScriptBridgeTest {
             .file("public/script.js", "var fromAddOn = 11; fromAddOn * 2")
             .build()) {
       var manager = new LibraryManager();
-      assertTrue(manager.registerAddOnLibrary(lib.library()));
+      manager.registerAddOnLibrary(lib.library());
       try {
         assertEquals(
             BigDecimal.valueOf(22),
@@ -343,7 +343,7 @@ class MacroJavaScriptBridgeTest {
             .file("public/script.js", "1")
             .build()) {
       var manager = new LibraryManager();
-      assertTrue(manager.registerAddOnLibrary(lib.library()));
+      manager.registerAddOnLibrary(lib.library());
       try {
         // The permission error is not turned into a ParserException.
         assertThrows(
@@ -363,7 +363,7 @@ class MacroJavaScriptBridgeTest {
             .file("modules/index.mjs", "export const a = 1;")
             .build()) {
       var manager = new LibraryManager();
-      assertTrue(manager.registerAddOnLibrary(lib.library()));
+      manager.registerAddOnLibrary(lib.library());
       try {
         assertThrows(
             ParserException.class,

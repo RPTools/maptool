@@ -30,15 +30,15 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ForkJoinPool;
@@ -51,7 +51,6 @@ import net.rptools.maptool.language.I18N;
 import org.apache.commons.io.FileUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.apache.tika.mime.MediaType;
 
 /**
  * This class handles the caching, loading, and downloading of assets. All assets are loaded through
@@ -296,7 +295,7 @@ public class AssetManager {
     List<AssetAvailableListener> listenerList = assetListenerListMap.get(asset.getMD5Key());
     if (listenerList != null) {
       for (AssetAvailableListener listener : listenerList) {
-        listener.assetAvailable(asset.getMD5Key());
+        listener.assetAvailable(asset);
       }
 
       assetListenerListMap.remove(asset.getMD5Key());
@@ -320,7 +319,7 @@ public class AssetManager {
           // Simplest case, we already have it
           if (asset != null && asset.getData() != null && asset.getData().length > 0) {
             for (AssetAvailableListener listener : listeners) {
-              listener.assetAvailable(id);
+              listener.assetAvailable(asset);
             }
 
             return;
@@ -516,9 +515,9 @@ public class AssetManager {
 
     try {
       byte[] data = FileUtils.readFileToByteArray(assetFile);
-      Properties props = getAssetInfo(id);
+      AssetInfo info = getAssetInfo(id);
 
-      String hashAlgorithm = props.getProperty(HASH_ALGORITHM, DEFAULT_HASH_ALGORITHM);
+      String hashAlgorithm = info.hashAlgorithm();
       if (!DEFAULT_HASH_ALGORITHM.equalsIgnoreCase(hashAlgorithm)) {
         // Written by a newer version, leave it alone rather than treating it as corrupt.
         log.warn("Unsupported hash algorithm {} for cached asset {}", hashAlgorithm, id);
@@ -531,7 +530,7 @@ public class AssetManager {
         return null;
       }
 
-      Asset asset = createAssetFromInfo(id, props, data);
+      Asset asset = createAssetFromInfo(info, data);
       tryLinkLegacyAssetToSubdir(id, asset);
 
       synchronized (assetMap) {
@@ -554,35 +553,23 @@ public class AssetManager {
    * Asset.Type#DATA} or {@link Asset.Type#MTLIB}), otherwise the {@link #MEDIA_TYPE}, and finally
    * the type is detected from the data.
    *
-   * @param id the key of the asset.
-   * @param props the contents of the .info file.
+   * @param info the parsed contents of the .info file.
    * @param data the data for the asset.
    * @return the {@link Asset}.
    * @throws IOException if an error occurs detecting the type.
    */
-  private static Asset createAssetFromInfo(MD5Key id, Properties props, byte[] data)
-      throws IOException {
-    String name = props.getProperty(NAME);
-    String type = props.getProperty(TYPE);
-    String mediaType = props.getProperty(MEDIA_TYPE);
-
-    if (type != null && !type.isBlank()) {
-      try {
-        return Asset.Type.valueOf(type).getFactory().apply(name, data);
-      } catch (IllegalArgumentException e) {
-        log.warn("Unknown type '{}' for asset {}", type, id);
-      }
+  private static Asset createAssetFromInfo(AssetInfo info, byte[] data) throws IOException {
+    if (info.type() != null) {
+      return info.type().getFactory().apply(info.name(), data);
     }
 
-    if (mediaType != null && !mediaType.isBlank()) {
-      var parsedMediaType = MediaType.parse(mediaType);
-      if (parsedMediaType != null) {
-        return Asset.Type.fromMediaType(parsedMediaType, name).getFactory().apply(name, data);
-      }
-      log.warn("Unable to parse mediaType '{}' for asset {}", mediaType, id);
+    if (info.mediaType() != null) {
+      return Asset.Type.fromMediaType(info.mediaType(), info.name())
+          .getFactory()
+          .apply(info.name(), data);
     }
 
-    return Asset.createAssetDetectType(name, data);
+    return Asset.createAssetDetectType(info.name(), data);
   }
 
   /**
@@ -651,13 +638,12 @@ public class AssetManager {
   }
 
   /**
-   * Return a set of properties associated with the asset.
+   * Return the contents of the asset's {@code .info} file.
    *
    * @param id MD5 of the asset
-   * @return Properties object containing asset properties.
+   * @return The parsed contents of the asset's {@code .info} file.
    */
-  public static Properties getAssetInfo(MD5Key id) {
-
+  public static AssetInfo getAssetInfo(MD5Key id) {
     File infoFile = getAssetInfoFile(id);
     Properties props = new Properties();
     if (infoFile != null && infoFile.exists()) {
@@ -667,7 +653,8 @@ public class AssetManager {
         // do nothing
       }
     }
-    return props;
+
+    return AssetInfo.parse(id, props);
   }
 
   /**
@@ -711,7 +698,7 @@ public class AssetManager {
     }
     if (!assetInfoIsInPersistentCache(asset)) {
       try {
-        writeAssetInfo(getAssetInfoFile(asset), asset);
+        writeAssetInfo(getAssetInfoFile(asset.getMD5Key()), asset);
       } catch (IOException ioe) {
         log.error("Could not persist asset while writing image properties", ioe);
       }
@@ -979,29 +966,24 @@ public class AssetManager {
     if (assetId == null) {
       return null;
     }
-    Asset asset = null;
-    final CountDownLatch loadLatch = new CountDownLatch(1);
+
+    final CompletableFuture<Asset> assetFuture = new CompletableFuture<>();
     getAssetAsynchronously(
         assetId,
-        (key) -> {
+        asset -> {
           // If we're here then the image has just finished loading
           // release the blocked thread
           log.debug("Countdown: " + assetId);
-          loadLatch.countDown();
+          assetFuture.complete(asset);
         });
-    if (asset == null) {
-      try {
-        log.debug("Wait for:  " + assetId);
-        loadLatch.await();
-        // This time we'll get the cached version
-        asset = getAsset(assetId);
-      } catch (InterruptedException ie) {
-        log.error(
-            "getAssetAndWait(" + assetId + "):  asset not resolved; InterruptedException", ie);
-        asset = null;
-      }
+
+    try {
+      log.debug("Wait for:  " + assetId);
+      return assetFuture.get();
+    } catch (InterruptedException | ExecutionException ie) {
+      log.error("getAssetAndWait(" + assetId + "):  asset not resolved; InterruptedException", ie);
+      return null;
     }
-    return asset;
   }
 
   /**
@@ -1064,23 +1046,12 @@ public class AssetManager {
   }
 
   /**
-   * Return the asset info file, if any
-   *
-   * @param asset Asset to search for
-   * @return The assets info file, or null if it doesn't have one
-   */
-  static File getAssetInfoFile(Asset asset) {
-    return getAssetInfoFile(asset.getMD5Key());
-  }
-
-  /**
    * Return the asset info file, if any. Checks the subdirectory location first, then the legacy
    * (root) location. If neither exists, places it next to the asset data file (legacy if asset is
    * legacy, else subdir).
    *
    * @param id MD5 sum of the asset
    * @return File - The assets info file, or null if id is not a valid asset key
-   * @see this#getAssetInfoFile(Asset asset)
    */
   static File getAssetInfoFile(MD5Key id) {
     return getCompanionFile(getSubdirAssetInfoFile(id), getLegacyAssetInfoFile(id), id);
@@ -1149,77 +1120,6 @@ public class AssetManager {
     if (MapTool.getFrame() != null) {
       MapTool.getFrame().setStatusMessage("");
     }
-  }
-
-  /**
-   * This method accepts the name of a repository (as it appears in the CampaignProperties) and
-   * updates it by adding the additional mappings that are in <code>add</code>.
-   *
-   * <p>This method first retrieves the mapping from the AssetLoader. It then adds in the new
-   * assets. Last, it has to create the new index file. The index file should be stored in the local
-   * repository cache. Note that this function <b>does not</b> update the original (network storage)
-   * repository location.
-   *
-   * <p>If the calling function does not update the network storage for <b>index.gz</b>, a restart
-   * of MapTool will lose the information when the index is downloaded again.
-   *
-   * @param repo name of the repository to update
-   * @param add entries to add to the repository
-   * @return the contents of the new repository in uploadable format
-   */
-  public static byte[] updateRepositoryMap(String repo, Map<String, String> add) {
-    Map<String, String> repoMap = assetLoader.getRepositoryMap(repo);
-    repoMap.putAll(add);
-    byte[] index = assetLoader.createIndexFile(repo);
-    try {
-      assetLoader.storeIndexFile(repo, index);
-    } catch (IOException e) {
-      log.error("Couldn't save updated index to local repository cache", e);
-    }
-    return index;
-  }
-
-  /**
-   * Constructs a set of all assets in the given list of repositories, then builds a map of <code>
-   * MD5Key</code> and <code>Asset</code> for all assets that do not appear in that set.
-   *
-   * <p>This provides the calling function with a list of all assets currently in use by the
-   * campaign that do not appear in one of the listed repositories. It's entirely possible that the
-   * asset is in a different repository or in none at all.
-   *
-   * @param repos list of repositories to exclude
-   * @return Map of all known assets that are NOT in the specified repositories
-   */
-  public static Map<MD5Key, Asset> findAllAssetsNotInRepositories(List<String> repos) {
-    // For performance reasons, we calculate the size of the Set in advance...
-    int size = 0;
-    for (String repo : repos) {
-      size += assetLoader.getRepositoryMap(repo).size();
-    }
-
-    // Now create the aggregate of all repositories.
-    Set<MD5Key> aggregate = new HashSet<>(size);
-    for (String repo : repos) {
-      for (String key : assetLoader.getRepositoryMap(repo).keySet()) {
-        aggregate.add(new MD5Key(key));
-      }
-    }
-
-    /*
-     * The 'aggregate' now holds the sum total of all asset keys that are in repositories. Now we go through the 'assetMap' and copy over <K,V> pairs that are NOT in 'aggregate' to our 'missing'
-     * Map.
-     *
-     * Unfortunately, the repository is a Map<String, String> while the return value is going to be a Map<MD5Key, Asset>, which means each individual entry needs to be checked and references
-     * copied. If both were the same data type, converting both to Set<String> would allow for an addAll() and removeAll() and be done with it!
-     */
-    Map<MD5Key, Asset> missing =
-        new HashMap<MD5Key, Asset>(Math.min(assetMap.size(), aggregate.size()));
-
-    for (var entry : assetMap.entrySet()) {
-      if (aggregate.contains(entry.getKey()) == false) // Not in any repository so add it.
-      missing.put(entry.getKey(), entry.getValue());
-    }
-    return missing;
   }
 
   /** Helper type to handle creating and moving temporary files. */

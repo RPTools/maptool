@@ -32,15 +32,21 @@ public class Pointer {
   private int y;
   private double direction; //
   private String type;
+  private String displayName = "";
 
   private Pointer() {}
 
-  public Pointer(Zone zone, int x, int y, double direction, Type type) {
+  /**
+   * @param displayName the name the pointer shows, such as a token's speech name. It has no bearing
+   *     on who the pointer belongs to: a pointer is keyed by the name of its player.
+   */
+  public Pointer(Zone zone, int x, int y, double direction, Type type, String displayName) {
     this.zoneGUID = zone.getId();
     this.x = x;
     this.y = y;
     this.direction = direction;
     this.type = type.name();
+    this.displayName = displayName;
   }
 
   public String toString() {
@@ -75,6 +81,10 @@ public class Pointer {
     return direction;
   }
 
+  public String getDisplayName() {
+    return displayName;
+  }
+
   public static Pointer fromDto(PointerDto dto) {
     var pointer = new Pointer();
     pointer.direction = dto.getDirection();
@@ -82,6 +92,7 @@ public class Pointer {
     pointer.y = dto.getPoint().getY();
     pointer.zoneGUID = GUID.fromDto(dto.getZoneGuid());
     pointer.type = dto.getType();
+    pointer.displayName = dto.getDisplayName();
     return pointer;
   }
 
@@ -91,6 +102,7 @@ public class Pointer {
     dto.setPoint(IntPointDto.newBuilder().setX(x).setY(y).build());
     dto.setZoneGuid(zoneGUID.toDto());
     dto.setType(type);
+    dto.setDisplayName(displayName);
     return dto.build();
   }
 }

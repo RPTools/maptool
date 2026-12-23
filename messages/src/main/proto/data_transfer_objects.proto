@@ -570,6 +570,7 @@ message PlayerDto {
 enum AssetDtoType {
   IMAGE = 0;
   AUDIO = 1;
+  HANDLEBARS = 13;
   HTML = 2;
   DATA = 3;
   MARKDOWN = 4;
@@ -580,7 +581,7 @@ enum AssetDtoType {
   XML = 9;
   PDF = 10;
   MTLIB = 11;
-  INVAlID = 12;
+  INVALID = 12;
 }
 
 message AssetDto {
@@ -856,6 +857,8 @@ message PointerDto {
   IntPointDto point = 2;
   double direction = 3;
   string type = 4;
+  // The name the pointer displays, which is not the name of the player that owns it.
+  string display_name = 5;
 }
 
 message TransferableAddOnLibraryDto {

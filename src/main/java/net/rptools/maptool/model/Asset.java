@@ -33,6 +33,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.BiFunction;
 import javax.imageio.ImageIO;
@@ -46,6 +47,8 @@ import net.rptools.maptool.server.proto.AssetDto;
 import net.rptools.maptool.server.proto.AssetDtoType;
 import net.rptools.maptool.util.HandlebarsUtil;
 import org.apache.commons.io.FilenameUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.apache.tika.Tika;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -54,6 +57,8 @@ import org.apache.tika.parser.ParseContext;
 
 /** Asset used in the campaign. */
 public final class Asset {
+
+  private static final Logger log = LogManager.getLogger(Asset.class);
 
   /** The type of {@code Asset}. */
   public enum Type {
@@ -107,6 +112,48 @@ public final class Asset {
       stringType = isString;
       defaultExtension = extension;
       factory = factoryFunction;
+    }
+
+    public AssetDtoType toDto() {
+      return switch (this) {
+        case IMAGE -> AssetDtoType.IMAGE;
+        case AUDIO -> AssetDtoType.AUDIO;
+        case HANDLEBARS -> AssetDtoType.HANDLEBARS;
+        case HTML -> AssetDtoType.HTML;
+        case DATA -> AssetDtoType.DATA;
+        case MARKDOWN -> AssetDtoType.MARKDOWN;
+        case JAVASCRIPT -> AssetDtoType.JAVASCRIPT;
+        case CSS -> AssetDtoType.CSS;
+        case TEXT -> AssetDtoType.TEXT;
+        case JSON -> AssetDtoType.JSON;
+        case XML -> AssetDtoType.XML;
+        case PDF -> AssetDtoType.PDF;
+        case MTLIB -> AssetDtoType.MTLIB;
+        case INVALID -> AssetDtoType.INVALID;
+      };
+    }
+
+    public static Type fromDto(AssetDtoType dto) {
+      return switch (dto) {
+        case IMAGE -> IMAGE;
+        case AUDIO -> AUDIO;
+        case HANDLEBARS -> HANDLEBARS;
+        case HTML -> HTML;
+        case DATA -> DATA;
+        case MARKDOWN -> MARKDOWN;
+        case JAVASCRIPT -> JAVASCRIPT;
+        case CSS -> CSS;
+        case TEXT -> TEXT;
+        case JSON -> JSON;
+        case XML -> XML;
+        case PDF -> PDF;
+        case MTLIB -> MTLIB;
+        case INVALID -> INVALID;
+        case UNRECOGNIZED -> {
+          log.error("Urecognized asset type. Defaulting to {}", INVALID);
+          yield INVALID;
+        }
+      };
     }
 
     /**
@@ -660,7 +707,7 @@ public final class Asset {
         if (readers.hasNext()) {
           ImageReader reader = readers.next();
           reader.setInput(iis);
-          ext = reader.getFormatName().toLowerCase();
+          ext = reader.getFormatName().toLowerCase(Locale.ROOT);
         }
         // We can store more than images, eg HeroLabData in the form of a HashMap, assume this if
         // an image type can not be established
@@ -881,7 +928,7 @@ public final class Asset {
             dto.getName(),
             dtoData,
             dto.getExtension(),
-            Asset.Type.valueOf(dto.getType().name()),
+            Asset.Type.fromDto(dto.getType()),
             dtoData.length == 0);
     return asset;
   }
@@ -894,10 +941,10 @@ public final class Asset {
   public AssetDto toDto() {
     var builder =
         AssetDto.newBuilder()
-            .setMd5Key(getMD5Key().toString())
-            .setName(getName())
-            .setExtension(getExtension())
-            .setType(AssetDtoType.valueOf(getType().name()));
+            .setMd5Key(md5Key.toString())
+            .setName(name)
+            .setExtension(extension)
+            .setType(type.toDto());
 
     if (getData() != null) {
       builder.setData(ByteString.copyFrom(data));

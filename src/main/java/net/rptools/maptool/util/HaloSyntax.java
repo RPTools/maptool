@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 import net.rptools.lib.StringUtil;
 import net.rptools.maptool.client.MapTool;
@@ -215,7 +216,7 @@ public class HaloSyntax {
         HaloPart.HaloShapeType haloShapeType = haloPart.getHaloShapeType();
         if (haloShapeType != null) {
           if (!haloShapeType.equals(HaloPart.DEFAULT_HALO_SHAPE_TYPE)) {
-            parameters.put("", haloShapeType.name().toLowerCase());
+            parameters.put("", haloShapeType.name().toLowerCase(Locale.ROOT));
           }
 
           if (haloShapeType.isTransformable()) {
@@ -406,7 +407,7 @@ public class HaloSyntax {
       }
 
       // Angle designation
-      if (arg.toUpperCase().startsWith("ANGLE=")) {
+      if (arg.toUpperCase(Locale.ROOT).startsWith("ANGLE=")) {
         try {
           angle = Double.parseDouble(arg.substring(6));
           continue;
@@ -416,7 +417,7 @@ public class HaloSyntax {
       }
 
       // Offset designation
-      if (arg.toUpperCase().startsWith("OFFSET=")) {
+      if (arg.toUpperCase(Locale.ROOT).startsWith("OFFSET=")) {
         try {
           offset = Double.parseDouble(arg.substring(7));
           continue;
@@ -426,7 +427,7 @@ public class HaloSyntax {
       }
 
       // Rotate angle designation
-      if (arg.toUpperCase().startsWith("ROTATE=")) {
+      if (arg.toUpperCase(Locale.ROOT).startsWith("ROTATE=")) {
         try {
           rotate = Double.parseDouble(arg.substring(7));
           continue;
@@ -436,7 +437,7 @@ public class HaloSyntax {
       }
 
       // ScaleX angle designation
-      if (arg.toUpperCase().startsWith("SCALEX=")) {
+      if (arg.toUpperCase(Locale.ROOT).startsWith("SCALEX=")) {
         try {
           scaleX = Double.parseDouble(arg.substring(7));
           continue;
@@ -446,7 +447,7 @@ public class HaloSyntax {
       }
 
       // ScaleY angle designation
-      if (arg.toUpperCase().startsWith("SCALEY=")) {
+      if (arg.toUpperCase(Locale.ROOT).startsWith("SCALEY=")) {
         try {
           scaleY = Double.parseDouble(arg.substring(7));
           continue;
@@ -456,7 +457,7 @@ public class HaloSyntax {
       }
 
       // Vertices designation, used for Polygons and Stars
-      if (arg.toUpperCase().startsWith("VERTICES=")) {
+      if (arg.toUpperCase(Locale.ROOT).startsWith("VERTICES=")) {
         try {
           vertices = Integer.parseInt(arg.substring(9));
           continue;
@@ -466,7 +467,7 @@ public class HaloSyntax {
       }
 
       // Mini designation
-      if (arg.toUpperCase().startsWith("MINI=")) {
+      if (arg.toUpperCase(Locale.ROOT).startsWith("MINI=")) {
         try {
           mini = Integer.parseInt(arg.substring(5));
           continue;
@@ -476,7 +477,7 @@ public class HaloSyntax {
       }
 
       // Mini start designation
-      if (arg.toUpperCase().startsWith("MINISTART=")) {
+      if (arg.toUpperCase(Locale.ROOT).startsWith("MINISTART=")) {
         try {
           miniStart = Integer.parseInt(arg.substring(10));
           continue;
@@ -486,7 +487,7 @@ public class HaloSyntax {
       }
 
       // Mini stop designation
-      if (arg.toUpperCase().startsWith("MINISTOP=")) {
+      if (arg.toUpperCase(Locale.ROOT).startsWith("MINISTOP=")) {
         try {
           miniStop = Integer.parseInt(arg.substring(9));
           continue;
@@ -496,7 +497,7 @@ public class HaloSyntax {
       }
 
       // Mini rotate angle designation
-      if (arg.toUpperCase().startsWith("MINIROTATE=")) {
+      if (arg.toUpperCase(Locale.ROOT).startsWith("MINIROTATE=")) {
         try {
           miniRotate = Double.parseDouble(arg.substring(11));
           continue;
@@ -506,7 +507,7 @@ public class HaloSyntax {
       }
 
       // Mini speed of rotation designation
-      if (arg.toUpperCase().startsWith("MINISPIN=")) {
+      if (arg.toUpperCase(Locale.ROOT).startsWith("MINISPIN=")) {
         try {
           miniSpin = Double.parseDouble(arg.substring(9));
           continue;
@@ -517,7 +518,7 @@ public class HaloSyntax {
 
       // Shape designation
       try {
-        shape = HaloPart.HaloShapeType.valueOf(arg.toUpperCase());
+        shape = HaloPart.HaloShapeType.valueOf(arg.toUpperCase(Locale.ROOT));
         continue;
       } catch (IllegalArgumentException iae) {
         // Expected when not defining a shape
@@ -646,10 +647,10 @@ public class HaloSyntax {
     String hexRGBA;
     if ((dcp.getColor() & 0xFF000000) == 0xFF000000) {
       // no transparency, show as an RGB hex color
-      hexRGBA = String.format("#%06x", dcp.getColor() & 0x00FFFFFF).toLowerCase();
+      hexRGBA = String.format("#%06x", dcp.getColor() & 0x00FFFFFF).toLowerCase(Locale.ROOT);
     } else {
       // has transparency, get ARGB hex color
-      String hexARGB = String.format("#%08x", dcp.getColor()).toUpperCase();
+      String hexARGB = String.format("#%08x", dcp.getColor()).toUpperCase(Locale.ROOT);
       // ARGB to RGBA
       hexRGBA = hexARGB.charAt(0) + hexARGB.substring(3, 9) + hexARGB.substring(1, 3);
     }

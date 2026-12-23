@@ -612,7 +612,7 @@ public class LookupTable {
       if (mimeType == null) {
         return null;
       }
-      String cleanedMimeType = mimeType.toLowerCase().trim();
+      String cleanedMimeType = mimeType.toLowerCase(Locale.ROOT).trim();
       for (SupportedMetadataType style : values()) {
         if (style.getMimeType().equals(cleanedMimeType)) {
           return style;

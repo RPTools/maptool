@@ -139,20 +139,6 @@ public class LibraryManager {
   }
 
   /**
-   * Does the library exist.
-   *
-   * @param path the path for the library (can be full path or just part of path).
-   * @return {@code true} if the library exists {@code false} if it does not.
-   */
-  public CompletableFuture<Boolean> libraryExists(URL path) {
-    if (libraryTokenManager.handles(path)) {
-      return libraryTokenManager.getLibrary(path).thenApply(Optional::isPresent);
-    } else {
-      return CompletableFuture.completedFuture(Boolean.FALSE);
-    }
-  }
-
-  /**
    * Checks if the current namespace has an add-on library registered.
    *
    * @param namespace the namespace to check.
@@ -188,8 +174,7 @@ public class LibraryManager {
    *
    * @param addOn the library to publish
    */
-  private static void publishAddOnLibrary(AddOnLibrary addOn)
-      throws ExecutionException, InterruptedException {
+  private static void publishAddOnLibrary(AddOnLibrary addOn) {
     if (!MapTool.isHostingServer()) {
       Asset asset = AssetManager.getAsset(addOn.getAssetKey());
       if (asset == null) {
@@ -208,17 +193,11 @@ public class LibraryManager {
    *
    * @param addOn the Add On to register.
    */
-  public boolean registerAddOnLibrary(AddOnLibrary addOn) {
-    try {
-      addOnLibraryManager.registerLibrary(addOn);
-      if (publishesAddOnChanges()) {
-        publishAddOnLibrary(addOn);
-      }
-    } catch (ExecutionException | InterruptedException | IllegalStateException e) {
-      log.error("Error registering add-on in library", e);
-      return false;
+  public void registerAddOnLibrary(AddOnLibrary addOn) {
+    addOnLibraryManager.registerLibrary(addOn);
+    if (publishesAddOnChanges()) {
+      publishAddOnLibrary(addOn);
     }
-    return true;
   }
 
   /**
@@ -249,19 +228,11 @@ public class LibraryManager {
    *
    * @param addOnLibrary the add-on in library to register.
    */
-  public boolean reregisterAddOnLibrary(AddOnLibrary addOnLibrary) {
-    if (!reregisterAddOnLibraryLocally(addOnLibrary)) {
-      return false;
-    }
+  public void reregisterAddOnLibrary(AddOnLibrary addOnLibrary) {
+    reregisterAddOnLibraryLocally(addOnLibrary);
     if (publishesAddOnChanges()) {
-      try {
-        publishAddOnLibrary(addOnLibrary);
-      } catch (InterruptedException | ExecutionException e) {
-        log.error("Error publishing add-on library to the server", e);
-        return false;
-      }
+      publishAddOnLibrary(addOnLibrary);
     }
-    return true;
   }
 
   /**
@@ -272,17 +243,10 @@ public class LibraryManager {
    * publishing it again would send it straight back where it came from.
    *
    * @param addOnLibrary the add-on library to register.
-   * @return false if the library could not be registered.
    */
-  public boolean reregisterAddOnLibraryLocally(AddOnLibrary addOnLibrary) {
-    try {
-      addOnLibraryManager.deregisterLibrary(addOnLibrary.getNamespace().get());
-      addOnLibraryManager.registerLibrary(addOnLibrary);
-    } catch (InterruptedException | ExecutionException e) {
-      log.error("Error registering add-on in library", e);
-      return false;
-    }
-    return true;
+  public void reregisterAddOnLibraryLocally(AddOnLibrary addOnLibrary) {
+    addOnLibraryManager.deregisterLibrary(addOnLibrary.getNamespace());
+    addOnLibraryManager.registerLibrary(addOnLibrary);
   }
 
   /**
@@ -303,7 +267,7 @@ public class LibraryManager {
         };
 
     var libInfo = new ArrayList<LibraryInfo>();
-    libraries.forEach(l -> l.getLibraryInfo().thenAccept(libInfo::add));
+    libraries.forEach(l -> libInfo.add(l.getLibraryInfo()));
     return libInfo;
   }
 
@@ -312,17 +276,9 @@ public class LibraryManager {
    *
    * @param namespace the namespace of the library to get the information about.
    * @return the information for the library.
-   * @throws ExecutionException if an error occurs while extracting information about the library.
-   * @throws InterruptedException if an error occurs while extracting information about the library.
    */
-  public Optional<LibraryInfo> getLibraryInfo(String namespace)
-      throws ExecutionException, InterruptedException {
-    Optional<Library> library = getLibrary(namespace);
-    if (library.isPresent()) {
-      return Optional.ofNullable(library.get().getLibraryInfo().get());
-    } else {
-      return Optional.empty();
-    }
+  public Optional<LibraryInfo> getLibraryInfo(String namespace) {
+    return getLibrary(namespace).map(Library::getLibraryInfo);
   }
 
   /**
@@ -376,7 +332,7 @@ public class LibraryManager {
    *
    * @return the {@link AddOnLibraryListDto} containing all the add-on in libraries.
    */
-  public CompletableFuture<AddOnLibraryListDto> addOnLibrariesToDto() {
+  public AddOnLibraryListDto addOnLibrariesToDto() {
     return addOnLibraryManager.toDto();
   }
 
@@ -421,18 +377,6 @@ public class LibraryManager {
     if (library != null) {
       deregisterAddOnLibrary(namespace);
     }
-  }
-
-  /**
-   * Removes all add-on libraries from the library manager. The difference between this method and
-   * {@link #deregisterAddOnLibraries()} is that this method will flag the libraries as needing
-   * initialization next time they are added.
-   */
-  public void removeAddOnLibraries() {
-    for (var lib : addOnLibraryManager.getLibraries()) {
-      lib.getLibraryData().setNeedsToBeInitialized(true);
-    }
-    deregisterAddOnLibraries();
   }
 
   /**

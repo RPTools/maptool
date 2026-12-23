@@ -120,14 +120,6 @@ class AddOnLibraryUriTest {
   }
 
   @Test
-  void isAssetDoesNotNeedUriAccess() throws Exception {
-    var library = create(false);
-
-    assertTrue(library.isAsset(url("hello.js")).get());
-    assertFalse(library.isAsset(url("private/secret.js")).get());
-  }
-
-  @Test
   void assetKeyIsFoundForPublicFilesOnly() throws Exception {
     var library = create(false);
 

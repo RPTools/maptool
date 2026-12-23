@@ -505,7 +505,7 @@ public class TransferableHelper extends TransferHandler {
                 SwingUtilities.invokeLater(
                     () -> {
                       MapTool.showInformation(
-                          I18N.getText("library.imported", addOnLibrary.getNamespace().join()));
+                          I18N.getText("library.imported", addOnLibrary.getNamespace()));
                     });
               } catch (IOException e) {
                 SwingUtilities.invokeLater(

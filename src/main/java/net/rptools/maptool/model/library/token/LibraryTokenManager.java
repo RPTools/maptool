@@ -43,41 +43,14 @@ import net.rptools.maptool.util.threads.ThreadExecutionHelper;
 /** Class that represents Lib:Token libraries. */
 public class LibraryTokenManager {
 
-  /** Name of macro to divert calls to unknown macros on a lib macro to. */
-  private static final String UNKNOWN_LIB_MACRO = "!!unknown-macro!!";
-
   /** "Protocol" for library tokens. */
   private static final String LIBRARY_PROTOCOL = "lib";
-
-  /** The name of the property that holds the library version. */
-  private static final String LIB_VERSION_PROPERTY_NAME = "libversion";
-
-  /** The name of the property for the authors. */
-  private static final String LIB_AUTHORS_PROPERTY_NAME = "libauthors";
-
-  /** The name of the property for the website. */
-  private static final String LIB_WEBSITE_PROPERTY_NAME = "libwebsite";
-
-  /** The name of the property for the git url. */
-  private static final String LIB_GITURL_PROPERTY_NAME = "libgiturl";
-
-  /** The name of the property for the license information. */
-  private static final String LIB_LICENSE_PROPERTY_NAME = "liblicense";
-
-  /** The name of the property for the description of the library. */
-  private static final String LIB_DESCRIPTION_PROPERTY_NAME = "libdescription";
-
-  /** The name of the property for the short description of the library. */
-  private static final String LIB_SHORT_DESCRIPTION_PROPERTY_NAME = "libshortdescription";
-
-  /** The version number to return if the lin:token version is unknown. */
-  private static final String LIB_VERSION_UNKNOWN = "unknown";
 
   /** Map of library token names to library tokens. */
   private final Map<String, LibraryToken> libraryTokens = new ConcurrentHashMap<>();
 
   /** Class to listen to token changes. */
-  private TokenEventListener tokenEventListener = new TokenEventListener();
+  private final TokenEventListener tokenEventListener = new TokenEventListener();
 
   /** Removes all of the library tokens from the manager. */
   public void clearLibraries() {
@@ -131,9 +104,9 @@ public class LibraryTokenManager {
   private void addTokens(Collection<LibraryToken> libs) {
     libs.forEach(
         l -> {
-          String name = l.getName().join();
+          String name = l.getName();
           if (name.length() > 4 && name.toLowerCase(Locale.ROOT).startsWith("lib:")) {
-            String namespace = l.getNamespace().join();
+            String namespace = l.getNamespace();
             libraryTokens.put(namespace, l);
           }
         });
@@ -149,7 +122,7 @@ public class LibraryTokenManager {
           // name may have changed so we need to search by id
           GUID id = l.getId();
           var old = libraryTokens.values().stream().filter(l2 -> id.equals(l2.getId())).findFirst();
-          old.ifPresent(libraryToken -> removeTokens(List.of(libraryToken.getNamespace().join())));
+          old.ifPresent(libraryToken -> removeTokens(List.of(libraryToken.getNamespace())));
           addTokens(List.of(l));
         });
   }
@@ -176,7 +149,7 @@ public class LibraryTokenManager {
    * @return if the library at the path is handled by the LibraryToken class.
    */
   public boolean handles(URL path) {
-    if (path.getProtocol().toLowerCase().startsWith(LIBRARY_PROTOCOL)) {
+    if (path.getProtocol().toLowerCase(Locale.ROOT).startsWith(LIBRARY_PROTOCOL)) {
       return !new LibraryManager().usesReservedPrefix(path.getHost());
     } else {
       return false;
@@ -189,20 +162,6 @@ public class LibraryTokenManager {
    * @return list of library tokens
    */
   public CompletableFuture<List<LibraryToken>> getLibraries() {
-    return getMatchingLibraryList(null, null);
-  }
-
-  /**
-   * Returns a list of the library tokens filtered by those that have a given property and macro
-   * name. if either the property or macro name is null then it will match all tokens for that
-   * filter.
-   *
-   * @param property the name of the property to match or null to ignore
-   * @param macro the name of the macro to match or null to ignore
-   * @return list of library tokens that match the filters.
-   */
-  private CompletableFuture<List<LibraryToken>> getMatchingLibraryList(
-      String property, String macro) {
     return new ThreadExecutionHelper<List<LibraryToken>>()
         .runOnSwingThread(
             () -> {
@@ -213,8 +172,6 @@ public class LibraryTokenManager {
                         .getTokensFiltered(
                             t -> t.getName().toLowerCase(Locale.ROOT).startsWith("lib:"))
                         .stream()
-                        .filter(t -> property == null || t.getProperty(property) != null)
-                        .filter(t -> macro == null || t.getMacro(macro, false) != null)
                         .map(LibraryToken::new)
                         .toList());
               }
@@ -284,30 +241,12 @@ public class LibraryTokenManager {
    * @return list of tokens.
    */
   private static List<Token> getTokensWithName(String name) {
-    List<Token> tokenList = new ArrayList<Token>();
+    var tokenList = new ArrayList<Token>();
     for (var zone : MapTool.getCampaign().getZones()) {
       tokenList.addAll(zone.getTokensFiltered(t -> name.equalsIgnoreCase(t.getName())));
     }
 
     return tokenList;
-  }
-
-  /**
-   * Returns the {@link Token} for the library.
-   *
-   * @param id the id of the token Lib:Token to get.
-   * @return the Token for the library.
-   */
-  private Token findLibrary(GUID id) {
-    for (var zone : MapTool.getCampaign().getZones()) {
-      var token = zone.getToken(id);
-      if (token != null) {
-        return token;
-      }
-    }
-
-    throw new LibraryNotValidException(
-        Reason.MISSING_LIBRARY, I18N.getText("library.error.libtoken.missing"));
   }
 
   /**

@@ -25,7 +25,6 @@ import net.rptools.lib.MD5Key;
 import net.rptools.maptool.client.MapToolMacroContext;
 import net.rptools.maptool.client.macro.MacroManager.MacroDetails;
 import net.rptools.maptool.model.Asset;
-import net.rptools.maptool.model.Token;
 import net.rptools.maptool.model.library.LibraryInfo;
 import net.rptools.maptool.model.library.MTScriptMacroInfo;
 import net.rptools.maptool.model.library.addon.AddOnLibrary;
@@ -52,18 +51,8 @@ public class ClassPathAddOnLibrary implements BuiltInLibrary {
   public static final String BUILTIN_LIB_CLASSPATH_DIR = "net/rptools/maptool/libraries/builtin";
 
   @Override
-  public CompletableFuture<String> getVersion() {
-    return addOnLibrary.getVersion();
-  }
-
-  @Override
   public CompletableFuture<Boolean> locationExists(URL location) throws IOException {
     return addOnLibrary.locationExists(location);
-  }
-
-  @Override
-  public CompletableFuture<Boolean> isAsset(URL location) {
-    return addOnLibrary.isAsset(location);
   }
 
   @Override
@@ -82,52 +71,7 @@ public class ClassPathAddOnLibrary implements BuiltInLibrary {
   }
 
   @Override
-  public CompletableFuture<String> getWebsite() {
-    return addOnLibrary.getWebsite();
-  }
-
-  @Override
-  public CompletableFuture<String> getGitUrl() {
-    return addOnLibrary.getGitUrl();
-  }
-
-  @Override
-  public CompletableFuture<String[]> getAuthors() {
-    return addOnLibrary.getAuthors();
-  }
-
-  @Override
-  public CompletableFuture<String> getLicense() {
-    return addOnLibrary.getLicense();
-  }
-
-  @Override
-  public CompletableFuture<String> getNamespace() {
-    return addOnLibrary.getNamespace();
-  }
-
-  @Override
-  public CompletableFuture<String> getName() {
-    return addOnLibrary.getName();
-  }
-
-  @Override
-  public CompletableFuture<String> getDescription() {
-    return addOnLibrary.getDescription();
-  }
-
-  @Override
-  public CompletableFuture<String> getShortDescription() {
-    return addOnLibrary.getShortDescription();
-  }
-
-  @Override
-  public CompletableFuture<Boolean> allowsUriAccess() {
-    return addOnLibrary.allowsUriAccess();
-  }
-
-  @Override
-  public CompletableFuture<LibraryInfo> getLibraryInfo() {
+  public LibraryInfo getLibraryInfo() {
     return addOnLibrary.getLibraryInfo();
   }
 
@@ -160,11 +104,6 @@ public class ClassPathAddOnLibrary implements BuiltInLibrary {
   @Override
   public CompletableFuture<Optional<String>> getLegacyEventHandlerName(String eventName) {
     return addOnLibrary.getLegacyEventHandlerName(eventName);
-  }
-
-  @Override
-  public CompletableFuture<Optional<Token>> getAssociatedToken() {
-    return addOnLibrary.getAssociatedToken();
   }
 
   @Override

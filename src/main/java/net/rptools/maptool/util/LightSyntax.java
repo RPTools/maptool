@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 import net.rptools.lib.StringUtil;
 import net.rptools.maptool.client.MapTool;
@@ -173,11 +174,11 @@ public class LightSyntax {
       for (Light light : lightSource.getLightList()) {
         final var parameters = new HashMap<>();
 
-        parameters.put("", light.getShape().name().toLowerCase());
+        parameters.put("", light.getShape().name().toLowerCase(Locale.ROOT));
         switch (light.getShape()) {
           default:
             throw new RuntimeException(
-                "Unrecognized shape: " + light.getShape().toString().toLowerCase());
+                "Unrecognized shape: " + light.getShape().toString().toLowerCase(Locale.ROOT));
           case SQUARE, GRID, CIRCLE, HEX:
             break;
           case BEAM:
@@ -282,14 +283,14 @@ public class LightSyntax {
 
       // Shape designation ?
       try {
-        shape = ShapeType.valueOf(arg.toUpperCase());
+        shape = ShapeType.valueOf(arg.toUpperCase(Locale.ROOT));
         continue;
       } catch (IllegalArgumentException iae) {
         // Expected when not defining a shape
       }
 
       // Facing offset designation
-      if (arg.toUpperCase().startsWith("OFFSET=")) {
+      if (arg.toUpperCase(Locale.ROOT).startsWith("OFFSET=")) {
         try {
           offset = Integer.parseInt(arg.substring(7));
           continue;

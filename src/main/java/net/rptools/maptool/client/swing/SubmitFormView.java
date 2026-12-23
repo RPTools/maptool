@@ -21,6 +21,7 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import javax.swing.*;
@@ -87,7 +88,7 @@ public class SubmitFormView extends FormView {
     // Find the method
     String method = "get";
     if (att.getAttribute(HTML.Attribute.METHOD) != null) {
-      method = att.getAttribute(HTML.Attribute.METHOD).toString().toLowerCase();
+      method = att.getAttribute(HTML.Attribute.METHOD).toString().toLowerCase(Locale.ROOT);
     }
 
     // Find the link data

@@ -288,7 +288,7 @@ public class getInfoFunction extends AbstractFunction {
     JsonObject libInfo = new JsonObject();
     for (Zone zone : MapTool.getClient().getCampaign().getZones()) {
       for (Token token : zone.getAllTokens()) {
-        if (token.getName().toLowerCase().startsWith(prefix)) {
+        if (token.getName().toLowerCase(Locale.ROOT).startsWith(prefix)) {
           if (token.getProperty(versionProperty) != null) {
             libInfo.addProperty(token.getName(), token.getProperty(versionProperty).toString());
           } else {
