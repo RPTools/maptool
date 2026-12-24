@@ -19,6 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -124,5 +127,37 @@ public class JSONMacroFunctionsTest {
               ]
             }
             """));
+  }
+
+  @ParameterizedTest
+  @MethodSource("jsonPathModificationSource")
+  void testJsonPathModificationDoesNotChangeInput(
+      String functionName, List<Object> pathArguments, String expectedOutput) throws Exception {
+    var input = JsonParser.parseString("{\"a\": [{\"b\": 1, \"c\": 2}]}");
+    var originalInput = input.deepCopy();
+    var arguments = new ArrayList<Object>();
+    arguments.add(input);
+    arguments.addAll(pathArguments);
+
+    var output = jsonMacroFunctions.childEvaluate(null, null, functionName, arguments);
+
+    assertEquals(JsonParser.parseString(expectedOutput), output);
+    assertEquals(originalInput, input);
+  }
+
+  static List<Arguments> jsonPathModificationSource() {
+    return List.of(
+        Arguments.argumentSet(
+            "json.path.set",
+            "json.path.set",
+            List.of("$.a[0].b", BigDecimal.TEN),
+            "{\"a\": [{\"b\": 10, \"c\": 2}]}"),
+        Arguments.argumentSet(
+            "json.path.put",
+            "json.path.put",
+            List.of("$.a[0]", "d", BigDecimal.TEN),
+            "{\"a\": [{\"b\": 1, \"c\": 2, \"d\": 10}]}"),
+        Arguments.argumentSet(
+            "json.path.delete", "json.path.delete", List.of("$.a[0].b"), "{\"a\": [{\"c\": 2}]}"));
   }
 }
