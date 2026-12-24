@@ -1667,10 +1667,18 @@ public class ZoneRenderer extends JComponent implements DropTargetListener {
   /**
    * Sets the active layer.
    *
+   * <p>Switching to a different layer clears the token selection. If {@code layer} is already the
+   * active layer, nothing happens.
+   *
    * @param layer the layer to set active
    */
   public void setActiveLayer(Zone.Layer layer) {
-    activeLayer = Objects.requireNonNullElse(layer, Layer.getDefaultPlayerLayer());
+    layer = Objects.requireNonNullElse(layer, Layer.getDefaultPlayerLayer());
+    if (layer == activeLayer) {
+      return;
+    }
+
+    activeLayer = layer;
     selectionModel.replaceSelection(Collections.emptyList());
     repaintDebouncer.dispatch();
   }
