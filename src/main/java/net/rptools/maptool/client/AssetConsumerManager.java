@@ -69,10 +69,8 @@ public class AssetConsumerManager {
     if (consumer.isComplete()) {
       consumerMap.remove(consumer.getId());
       for (ConsumerListener listener : consumerListenerList) {
-        listener.assetComplete(consumer.getId(), consumer.getName(), consumer.getFilename());
+        listener.assetComplete(consumer.getId(), consumer.getName(), consumer.getData());
       }
-      // Now that everyone has been notified, remove the temp file
-      consumer.getFilename().delete();
     } else {
       for (ConsumerListener listener : consumerListenerList) {
         listener.assetUpdated(consumer.getId());

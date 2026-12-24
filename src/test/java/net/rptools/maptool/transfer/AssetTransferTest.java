@@ -17,7 +17,6 @@ package net.rptools.maptool.transfer;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import net.rptools.lib.MD5Key;
@@ -47,7 +46,7 @@ class AssetTransferTest {
     assertFalse(producer.isComplete());
 
     // CONSUMER
-    AssetConsumer consumer = new AssetConsumer(new File("."), header);
+    AssetConsumer consumer = new AssetConsumer(header);
 
     assertFalse(consumer.isComplete());
 
@@ -60,26 +59,16 @@ class AssetTransferTest {
 
     // CHECK
     assertTrue(consumer.isComplete());
-    assertTrue(consumer.getFilename().exists());
-    assertEquals(header.size(), consumer.getFilename().length());
 
-    int count = 0;
-    int val;
-    FileInputStream in = new FileInputStream(consumer.getFilename());
-    while ((val = in.read()) != -1) {
-      assertEquals(data[count], (byte) val);
-      count++;
-    }
-    in.close();
-    assertEquals(data.length, count);
+    var consumerData = consumer.getData();
+    assertEquals(data.length, consumerData.length);
+
+    assertArrayEquals(data, consumerData, "The consumer should have the same data as the original");
 
     // CLEANUP
     tmpFile.delete();
-    consumer.getFilename().delete();
   }
 
-  @Test
-  @DisplayName("Test Creating a temporary file.")
   File createTempFile(byte[] data) throws IOException {
 
     File file = new File("tmp.dat");
