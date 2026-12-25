@@ -83,11 +83,24 @@ public class HTMLOverlayPanel extends JFXPanel {
     front.addEventFilter(
         javafx.scene.input.MouseEvent.ANY,
         event -> {
+          // The overlays get copies of the event, but all copies share one drag detect flag. A
+          // WebView with nothing to drag clears it, so each overlay must start from the original
+          // value, and the flag must stay set if any overlay has a drag to start. Otherwise, that
+          // overlay waits forever for its drag and ignores the mouse.
+          final boolean dragDetect = event.isDragDetect();
+          boolean startDrag = false;
+
           // Passes the mouse event to all overlays
           for (HTMLOverlayManager overlay : overlays) {
             if (overlay.isVisible()) {
+              event.setDragDetect(dragDetect);
               overlay.getWebView().fireEvent(event);
+              startDrag |= event.isDragDetect();
             }
+          }
+
+          if (startDrag) {
+            event.setDragDetect(true);
           }
         });
 
