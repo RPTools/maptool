@@ -16,6 +16,8 @@ package net.rptools.maptool.client.walker.astar;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -25,6 +27,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.geom.Area;
 import java.awt.geom.Point2D;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -241,7 +244,7 @@ class AbstractAStarWalkerIndependentTest {
   }
 
   @Test
-  void explicitCalculationAppliesTerrainEvenWhenDesktopCanExemptIt() {
+  void addExemptionMatchesDesktopWithoutRebuildingTopology() {
     var zone = zone(new SquareGrid());
     var start = new CellPoint(0, 0);
     var goal = new CellPoint(1, 0);
@@ -249,24 +252,114 @@ class AbstractAStarWalkerIndependentTest {
     terrain.setTerrainModifierOperation(TerrainModifierOperation.ADD);
     terrain.setTerrainModifier(1);
 
+    var revision = new Object();
+    var builds = new AtomicInteger();
+    Supplier<MovementBlockingTopology> topology =
+        () -> {
+          builds.incrementAndGet();
+          return new MovementBlockingTopology();
+        };
+    var exemptions = EnumSet.of(TerrainModifierOperation.ADD);
+
     try (var desktop = squareWalker(zone);
         var independent = squareWalker(zone)) {
-      var explicit =
-          calculate(
-              independent,
-              start,
-              goal,
-              new Object(),
-              MovementBlockingTopology::new,
-              Optional.empty());
-      assertPath(zone, independent, explicit, List.of(start, goal), List.of(0.0, 2.0));
+      var normal = calculate(independent, start, goal, revision, topology, Optional.empty());
+      assertPath(zone, independent, normal, List.of(start, goal), List.of(0.0, 2.0));
 
       var fullTerrain =
           desktopPath(zone, desktop, new Area(), Set.of(TerrainModifierOperation.NONE));
       assertPath(zone, desktop, fullTerrain, List.of(start, goal), List.of(0.0, 2.0));
 
-      var exempt = desktopPath(zone, desktop, new Area(), Set.of(TerrainModifierOperation.ADD));
-      assertPath(zone, desktop, exempt, List.of(start, goal), List.of(0.0, 1.0));
+      var input = inputs(revision, topology, Optional.empty(), exemptions);
+      exemptions.clear();
+      var exempt = independent.calculatePath(start, goal, input);
+      assertPath(zone, independent, exempt, List.of(start, goal), List.of(0.0, 1.0));
+
+      var desktopExempt =
+          desktopPath(zone, desktop, new Area(), Set.of(TerrainModifierOperation.ADD));
+      assertPath(zone, desktop, desktopExempt, List.of(start, goal), List.of(0.0, 1.0));
+
+      var normalAgain = calculate(independent, start, goal, revision, topology, Optional.empty());
+      assertPath(zone, independent, normalAgain, List.of(start, goal), List.of(0.0, 2.0));
+      assertEquals(1, builds.get());
+    }
+  }
+
+  @Test
+  void blockExemptionMakesTerrainDestinationReachable() {
+    var zone = zone(new SquareGrid());
+    var start = new CellPoint(0, 0);
+    var goal = new CellPoint(1, 0);
+    var terrain = tokenAt(zone, goal);
+    terrain.setTerrainModifierOperation(TerrainModifierOperation.BLOCK);
+    var revision = new Object();
+
+    try (var walker = squareWalker(zone)) {
+      var blocked =
+          calculate(walker, start, goal, revision, MovementBlockingTopology::new, Optional.empty());
+      assertUnreachable(zone, walker, blocked, start, goal);
+
+      var freshGoal = new CellPoint(1, 0);
+      var exempt =
+          walker.calculatePath(
+              start,
+              freshGoal,
+              inputs(
+                  revision,
+                  MovementBlockingTopology::new,
+                  Optional.empty(),
+                  Set.of(TerrainModifierOperation.BLOCK)));
+      assertPath(zone, walker, exempt, List.of(start, freshGoal), List.of(0.0, 1.0));
+    }
+  }
+
+  @Test
+  void explicitCalculationRestoresMovementStateAfterFailureAndCancellation() {
+    var zone = zone(new SquareGrid());
+    var originalExemptions = Set.of(TerrainModifierOperation.MULTIPLY);
+    class WalkerWithPriorState extends AStarSquareEuclideanWalker {
+      WalkerWithPriorState(Zone testZone) {
+        super(testZone, WalkerMetric.NO_DIAGONALS);
+        terrainModifiersIgnored = originalExemptions;
+      }
+
+      void assertPriorState() {
+        assertFalse(restrictMovement);
+        assertSame(originalExemptions, terrainModifiersIgnored);
+      }
+    }
+
+    var start = new CellPoint(0, 0);
+    var failure = new IllegalStateException("test topology failure");
+    try (var walker = new WalkerWithPriorState(zone)) {
+      var failureInputs =
+          inputs(
+              new Object(),
+              () -> {
+                throw failure;
+              },
+              Optional.empty(),
+              Set.of(TerrainModifierOperation.ADD));
+      assertSame(
+          failure,
+          assertThrows(
+              IllegalStateException.class,
+              () -> walker.calculatePath(start, new CellPoint(1, 0), failureInputs)));
+      walker.assertPriorState();
+
+      var goal = new CellPoint(1, 0);
+      var expired =
+          new AbstractAStarWalker.CalculationInputs(
+              new Object(),
+              MovementBlockingTopology::new,
+              Optional.empty(),
+              Set.of(TerrainModifierOperation.BLOCK),
+              System.currentTimeMillis() - 10000,
+              5000,
+              false);
+      walker.calculatePath(start, goal, expired);
+      assertTrue(goal.isAStarCanceled());
+      walker.assertPriorState();
     }
   }
 
@@ -290,11 +383,16 @@ class AbstractAStarWalkerIndependentTest {
       Object revision,
       Supplier<MovementBlockingTopology> topology,
       Optional<Area> exposed) {
-    return walker.calculatePath(
-        start,
-        goal,
-        new AbstractAStarWalker.CalculationInputs(
-            revision, topology, exposed, System.currentTimeMillis(), 10000, false));
+    return walker.calculatePath(start, goal, inputs(revision, topology, exposed, Set.of()));
+  }
+
+  private static AbstractAStarWalker.CalculationInputs inputs(
+      Object revision,
+      Supplier<MovementBlockingTopology> topology,
+      Optional<Area> exposed,
+      Set<TerrainModifierOperation> exemptions) {
+    return new AbstractAStarWalker.CalculationInputs(
+        revision, topology, exposed, exemptions, System.currentTimeMillis(), 10000, false);
   }
 
   private static List<CellPoint> desktopPath(

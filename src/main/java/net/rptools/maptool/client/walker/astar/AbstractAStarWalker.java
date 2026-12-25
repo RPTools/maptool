@@ -212,6 +212,7 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
       Object topologyRevision,
       Supplier<MovementBlockingTopology> topology,
       Optional<Area> exposedArea,
+      Set<Token.TerrainModifierOperation> terrainModifiersIgnored,
       long startedAtMillis,
       long timeoutMillis,
       boolean desktopDebugEffects) {
@@ -219,6 +220,7 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
       Objects.requireNonNull(topologyRevision);
       Objects.requireNonNull(topology);
       Objects.requireNonNull(exposedArea);
+      terrainModifiersIgnored = Set.copyOf(terrainModifiersIgnored);
       if (timeoutMillis < 0) {
         throw new IllegalArgumentException("The pathfinding timeout must be nonnegative");
       }
@@ -238,14 +240,14 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
 
   /**
    * Calculates a restricted path using caller-supplied information. The caller owns the walker and
-   * must serialize calculations and changes to the native zone. All terrain modifiers apply.
+   * must serialize calculations and changes to the native zone.
    */
   List<CellPoint> calculatePath(CellPoint start, CellPoint goal, CalculationInputs inputs) {
     Objects.requireNonNull(inputs);
     var previousRestriction = restrictMovement;
     var previousExemptions = terrainModifiersIgnored;
     restrictMovement = true;
-    terrainModifiersIgnored = Set.of();
+    terrainModifiersIgnored = inputs.terrainModifiersIgnored();
     try {
       return calculatePath(
           start,

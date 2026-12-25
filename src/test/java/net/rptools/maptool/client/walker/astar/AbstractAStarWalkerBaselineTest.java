@@ -179,6 +179,7 @@ class AbstractAStarWalkerBaselineTest {
               revision,
               topology,
               Optional.of(new Area()),
+              Set.of(),
               System.currentTimeMillis(),
               10000,
               false);
@@ -188,14 +189,26 @@ class AbstractAStarWalkerBaselineTest {
       goal = new CellPoint(1, 0);
       var unrestricted =
           new AbstractAStarWalker.CalculationInputs(
-              revision, topology, Optional.empty(), System.currentTimeMillis(), 10000, false);
+              revision,
+              topology,
+              Optional.empty(),
+              Set.of(),
+              System.currentTimeMillis(),
+              10000,
+              false);
       assertEquals(List.of(start, goal), walker.calculatePath(start, goal, unrestricted));
       assertFalse(goal.isAStarCanceled());
       assertEquals(1, revisionsBuilt.get());
 
       var changed =
           new AbstractAStarWalker.CalculationInputs(
-              new Object(), topology, Optional.empty(), System.currentTimeMillis(), 10000, false);
+              new Object(),
+              topology,
+              Optional.empty(),
+              Set.of(),
+              System.currentTimeMillis(),
+              10000,
+              false);
       walker.calculatePath(start, goal, changed);
       assertEquals(2, revisionsBuilt.get());
     }
@@ -212,6 +225,7 @@ class AbstractAStarWalkerBaselineTest {
             new Object(),
             MovementBlockingTopology::new,
             Optional.empty(),
+            Set.of(),
             System.currentTimeMillis() - 10000,
             5000,
             false);
