@@ -24,12 +24,16 @@ import static org.mockito.Mockito.when;
 
 import java.awt.geom.Area;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.ui.MapToolFrame;
 import net.rptools.maptool.client.ui.zone.PlayerView;
 import net.rptools.maptool.client.ui.zone.ZoneView;
 import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
+import net.rptools.maptool.client.ui.zone.vbl.MovementBlockingTopology;
 import net.rptools.maptool.client.walker.WalkerMetric;
 import net.rptools.maptool.model.CellPoint;
 import net.rptools.maptool.model.SquareGrid;
@@ -155,6 +159,70 @@ class AbstractAStarWalkerBaselineTest {
       assertEquals(1.0, walker.getDistance());
       assertFalse(walker.getBlockedMoves().getOrDefault(goal, Set.of()).contains(start));
     }
+  }
+
+  @Test
+  void explicitInputsReuseTopologyOnlyForTheSameRevisionAndDistinguishEmptyFog() {
+    var zone = squareZone();
+    var revisionsBuilt = new AtomicInteger();
+    Supplier<MovementBlockingTopology> topology =
+        () -> {
+          revisionsBuilt.incrementAndGet();
+          return new MovementBlockingTopology();
+        };
+    var revision = new Object();
+    var start = new CellPoint(0, 0);
+    try (var walker = new AStarSquareEuclideanWalker(zone, WalkerMetric.ONE_ONE_ONE)) {
+      var goal = new CellPoint(1, 0);
+      var hidden =
+          new AbstractAStarWalker.CalculationInputs(
+              revision,
+              topology,
+              Optional.of(new Area()),
+              System.currentTimeMillis(),
+              10000,
+              false);
+      walker.calculatePath(start, goal, hidden);
+      assertTrue(goal.isAStarCanceled());
+
+      goal = new CellPoint(1, 0);
+      var unrestricted =
+          new AbstractAStarWalker.CalculationInputs(
+              revision, topology, Optional.empty(), System.currentTimeMillis(), 10000, false);
+      assertEquals(List.of(start, goal), walker.calculatePath(start, goal, unrestricted));
+      assertFalse(goal.isAStarCanceled());
+      assertEquals(1, revisionsBuilt.get());
+
+      var changed =
+          new AbstractAStarWalker.CalculationInputs(
+              new Object(), topology, Optional.empty(), System.currentTimeMillis(), 10000, false);
+      walker.calculatePath(start, goal, changed);
+      assertEquals(2, revisionsBuilt.get());
+    }
+    mapTool.verifyNoInteractions();
+  }
+
+  @Test
+  void explicitCalculationCountsTimeElapsedBeforeTheCall() {
+    var zone = squareZone();
+    var start = new CellPoint(0, 0);
+    var goal = new CellPoint(1, 0);
+    var expired =
+        new AbstractAStarWalker.CalculationInputs(
+            new Object(),
+            MovementBlockingTopology::new,
+            Optional.empty(),
+            System.currentTimeMillis() - 10000,
+            5000,
+            false);
+
+    try (var walker = new AStarSquareEuclideanWalker(zone, WalkerMetric.ONE_ONE_ONE)) {
+      walker.calculatePath(start, goal, expired);
+
+      assertTrue(goal.isAStarCanceled());
+      assertEquals(0.0, walker.getDistance());
+    }
+    mapTool.verifyNoInteractions();
   }
 
   private ZoneRenderer attachRenderer(Zone zone) {
