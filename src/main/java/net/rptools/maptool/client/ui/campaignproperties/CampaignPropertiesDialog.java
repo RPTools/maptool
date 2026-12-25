@@ -108,8 +108,7 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
         .addButton(ButtonKind.EXPORT, exportListener)
         .addButton(
             getImportPredefinedButton(), importPredefinedButtonListener, ButtonPanel.OTHER_BUTTON)
-        .addNonButton(getPredefinedPropertiesComboBox(), ButtonPanel.OTHER_BUTTON)
-        .onBeforeShow(e -> tokenPropertiesPanel.getTokenTypeList().setSelectedIndex(0));
+        .addNonButton(getPredefinedPropertiesComboBox(), ButtonPanel.OTHER_BUTTON);
   }
 
   public String showDialog() {
@@ -193,14 +192,19 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
         });
   }
 
-  private void accept() {
+  void accept() {
+    if (!finishTokenPropertyEdits()) {
+      return;
+    }
     try {
       MapTool.getFrame()
           .showFilledGlassPane(
               new StaticMessageDialog("campaignPropertiesDialog.tokenTypeNameRename"));
-      tokenPropertiesPanel.finalizeCellEditing();
-      tokenPropertiesPanel.getRenameTypes().forEach((o, n) -> campaign.renameTokenTypes(o, n));
-      MapTool.getFrame().hideGlassPane();
+      try {
+        tokenPropertiesPanel.getRenameTypes().forEach((o, n) -> campaign.renameTokenTypes(o, n));
+      } finally {
+        MapTool.getFrame().hideGlassPane();
+      }
       copyUIToCampaign();
       AssetManager.updateRepositoryList();
       dialogFactory.setDialogResult(GenericDialog.AFFIRM).closeDialog();
@@ -208,6 +212,16 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
     } catch (IllegalArgumentException iae) {
       MapTool.showError(iae.getMessage());
     }
+  }
+
+  private boolean finishTokenPropertyEdits() {
+    if (tokenPropertiesPanel.finishEditing()) {
+      return true;
+    }
+    var tabs =
+        (JTabbedPane) SwingUtilities.getAncestorOfClass(JTabbedPane.class, tokenPropertiesPanel);
+    tabs.setSelectedComponent(getComponent("propertiesPanel"));
+    return false;
   }
 
   public void setCampaign(Campaign campaign) {
@@ -330,20 +344,22 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
         if (chooser.showOpenDialog(MapTool.getFrame()) != JFileChooser.APPROVE_OPTION) return;
 
         final File selectedFile = chooser.getSelectedFile();
-        EventQueue.invokeLater(
-            () -> {
-              CampaignProperties properties = PersistenceUtil.loadCampaignProperties(selectedFile);
-              if (properties != null) {
-                MapTool.getCampaign().mergeCampaignProperties(properties);
-                copyCampaignToUI(properties);
-              }
-            });
+        EventQueue.invokeLater(() -> importProperties(selectedFile));
       };
+
+  private void importProperties(File file) {
+    CampaignProperties properties = PersistenceUtil.loadCampaignProperties(file);
+    if (properties == null
+        || (tokenPropertiesPanel.hasPendingDefinitionEdits(campaign)
+            && !MapTool.confirm("campaignPropertiesText.confirmImport"))) {
+      return;
+    }
+    campaign.mergeCampaignProperties(properties);
+    copyCampaignToUI(properties);
+  }
 
   private final ActionListener exportListener =
       e -> {
-        copyUIToCampaign();
-
         JFileChooser fileChooser = MapTool.getFrame().getSaveCampaignPropsFileChooser();
 
         boolean tryAgain = true;
@@ -370,7 +386,11 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
             return;
           }
         }
+        if (!finishTokenPropertyEdits()) {
+          return;
+        }
         try {
+          copyUIToCampaign();
           if (selectedFile.getName().endsWith(".mtprops")) {
             PersistenceUtil.saveCampaignProperties(campaign, fileChooser.getSelectedFile());
             MapTool.showInformation("Properties Saved.");
@@ -388,6 +408,8 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
 
         } catch (IOException ioe) {
           MapTool.showError("Could not save properties: ", ioe);
+        } catch (IllegalArgumentException iae) {
+          MapTool.showError(iae.getMessage());
         }
       };
 
@@ -404,15 +426,7 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
         @Override
         public void actionPerformed(ActionEvent e) {
           File selectedFile = getSelectedPropertyFile();
-          EventQueue.invokeLater(
-              () -> {
-                CampaignProperties properties =
-                    PersistenceUtil.loadCampaignProperties(selectedFile);
-                if (properties != null) {
-                  MapTool.getCampaign().mergeCampaignProperties(properties);
-                  copyCampaignToUI(properties);
-                }
-              });
+          EventQueue.invokeLater(() -> importProperties(selectedFile));
         }
       };
 

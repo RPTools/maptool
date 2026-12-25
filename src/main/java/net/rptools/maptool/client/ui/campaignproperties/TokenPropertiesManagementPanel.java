@@ -17,17 +17,16 @@ package net.rptools.maptool.client.ui.campaignproperties;
 import com.jidesoft.grid.TableUtils;
 import java.awt.*;
 import java.awt.event.MouseEvent;
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.StringReader;
 import java.util.*;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
-import net.rptools.CaseInsensitiveHashMap;
+import javax.swing.text.BadLocationException;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.swing.AbeillePanel;
 import net.rptools.maptool.client.swing.TableCellEditorEnumCombo;
@@ -46,58 +45,251 @@ import net.rptools.maptool.model.sheet.stats.StatSheetManager;
 import net.rptools.maptool.model.sheet.stats.StatSheetProperties;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.fife.ui.rtextarea.RTextArea;
 
 public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignProperties> {
   private static final Logger log = LogManager.getLogger(TokenPropertiesManagementPanel.class);
-  private Map<String, List<TokenProperty>> tokenTypeMap;
+  private final Map<String, List<TokenProperty>> tokenTypeMap = new HashMap<>();
   private final Map<String, StatSheetProperties> tokenTypeStatSheetMap = new HashMap<>();
   private String editingType;
+  private boolean changingType;
+  private boolean textMode;
+  private String loadedText = "";
+  private final RTextArea propertyText = new RTextArea(8, 30);
+  private final JTextArea textErrors = new JTextArea();
+  private final JScrollPane textErrorScroll = new JScrollPane(textErrors);
+  private final JLabel tableError = new JLabel();
+  private final JButton revertTextButton = new JButton(I18N.getText("Button.revert"));
 
   private final SortedMap<String, String> renameTypes = new TreeMap<>();
 
   private String defaultPropertyType;
 
-  CampaignProperties campaignProperties;
-
   public TokenPropertiesManagementPanel() {
     super(new TokenPropertiesManagementPanelView().getRootComponent());
 
     panelInit();
+    configurePropertyViews();
   }
 
   public void copyCampaignToUI(CampaignProperties cp) {
-    campaignProperties = cp;
+    var table = getTokenPropertiesTable();
+    if (table.isEditing()) {
+      table.getCellEditor().cancelCellEditing();
+    }
     defaultPropertyType = cp.getDefaultTokenPropertyType();
-
-    tokenTypeMap = new HashMap<>();
-    campaignProperties
-        .getTokenTypeMap()
+    renameTypes.clear();
+    tokenTypeStatSheetMap.clear();
+    tokenTypeMap.clear();
+    cp.getTokenTypeMap()
         .forEach(
-            (k, v) ->
-                tokenTypeMap.put(k, new ArrayList<>(v.stream().map(TokenProperty::new).toList())));
-    var ssManager = new StatSheetManager();
-    tokenTypeMap
-        .keySet()
-        .forEach(
-            tt ->
-                tokenTypeStatSheetMap.put(tt, campaignProperties.getTokenTypeDefaultStatSheet(tt)));
-    updateTypeList();
+            (type, properties) -> {
+              tokenTypeMap.put(type, copyDefinitions(properties));
+              tokenTypeStatSheetMap.put(type, cp.getTokenTypeDefaultStatSheet(type));
+            });
+    updateTypeList(editingType);
   }
 
   public void copyUIToCampaign(Campaign campaign) {
     campaign.getTokenTypeMap().clear();
-    campaign.getTokenTypeMap().putAll(tokenTypeMap);
-    campaign
-        .getTokenTypeMap()
-        .keySet()
-        .forEach(tt -> campaign.setTokenTypeDefaultSheetId(tt, tokenTypeStatSheetMap.get(tt)));
+    tokenTypeMap.forEach(
+        (type, properties) -> {
+          campaign.getTokenTypeMap().put(type, copyDefinitions(properties));
+          campaign.setTokenTypeDefaultSheetId(type, tokenTypeStatSheetMap.get(type));
+        });
     campaign.setDefaultTokenPropertyType(defaultPropertyType);
   }
 
-  public void finalizeCellEditing() {
-    if (getTokenPropertiesTable().isEditing()) {
-      getTokenPropertiesTable().getCellEditor().stopCellEditing();
+  private static List<TokenProperty> copyDefinitions(List<TokenProperty> properties) {
+    return new ArrayList<>(properties.stream().map(TokenProperty::new).toList());
+  }
+
+  private boolean finishCellEditing() {
+    var table = getTokenPropertiesTable();
+    return !table.isEditing() || table.getCellEditor().stopCellEditing();
+  }
+
+  boolean finishEditing() {
+    return textMode ? applyTextDraft() : finishCellEditing();
+  }
+
+  boolean hasPendingDefinitionEdits(Campaign campaign) {
+    var current = campaign.getTokenTypeMap();
+    return hasDirtyText()
+        || getTokenPropertiesTable().isEditing()
+        || !current.keySet().equals(tokenTypeMap.keySet())
+        || tokenTypeMap.entrySet().stream()
+            .anyMatch(
+                entry ->
+                    !TokenPropertyDefinitions.sameDefinitions(
+                        entry.getValue(), current.get(entry.getKey())));
+  }
+
+  private boolean hasDirtyText() {
+    return textMode && editingType != null && !loadedText.equals(propertyText.getText());
+  }
+
+  private void configurePropertyViews() {
+    var cards = (JPanel) getComponent("propertyViews");
+    var layout = new CardLayout();
+    var tableCard = new JPanel(new BorderLayout());
+    var scrollPane = getTableScrollPane();
+    cards.remove(scrollPane);
+    tableCard.add(scrollPane, BorderLayout.CENTER);
+    tableCard.add(tableError, BorderLayout.SOUTH);
+    tableError.setVisible(false);
+    cards.setLayout(layout);
+    cards.add(tableCard, "table");
+
+    var textCard = new JPanel(new BorderLayout(0, 4));
+    var textTools = new JPanel(new BorderLayout(4, 0));
+    var help = new JLabel(I18N.getText("campaignPropertiesText.help"));
+    help.setLabelFor(propertyText);
+    help.setToolTipText(I18N.getText("campaignPropertiesText.syntax"));
+    propertyText.getAccessibleContext().setAccessibleDescription(help.getToolTipText());
+    textTools.add(help, BorderLayout.CENTER);
+    textTools.add(revertTextButton, BorderLayout.LINE_END);
+    textCard.add(textTools, BorderLayout.NORTH);
+    propertyText.setLineWrap(true);
+    propertyText.setWrapStyleWord(true);
+    var focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+    propertyText.setFocusTraversalKeys(
+        KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS,
+        focusManager.getDefaultFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS));
+    propertyText.setFocusTraversalKeys(
+        KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS,
+        focusManager.getDefaultFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS));
+    textCard.add(new JScrollPane(propertyText), BorderLayout.CENTER);
+    textErrors.setEditable(false);
+    textErrors.setLineWrap(true);
+    textErrors.setWrapStyleWord(true);
+    textErrors.setRows(3);
+    textErrorScroll.setVisible(false);
+    textCard.add(textErrorScroll, BorderLayout.SOUTH);
+    cards.add(textCard, "text");
+
+    revertTextButton.addActionListener(
+        e -> {
+          loadTextDraft();
+          propertyText.requestFocusInWindow();
+        });
+    revertTextButton.setEnabled(false);
+    propertyText
+        .getDocument()
+        .addDocumentListener(
+            new DocumentListener() {
+              private void textChanged() {
+                textErrorScroll.setVisible(false);
+                revertTextButton.setEnabled(hasDirtyText());
+              }
+
+              @Override
+              public void insertUpdate(DocumentEvent event) {
+                textChanged();
+              }
+
+              @Override
+              public void removeUpdate(DocumentEvent event) {
+                textChanged();
+              }
+
+              @Override
+              public void changedUpdate(DocumentEvent event) {
+                textChanged();
+              }
+            });
+
+    var tableButton = (JRadioButton) getComponent("tableModeButton");
+    var textButton = (JRadioButton) getComponent("textModeButton");
+    var group = new ButtonGroup();
+    group.add(tableButton);
+    group.add(textButton);
+    tableButton.setSelected(true);
+    textButton.setEnabled(false);
+    tableButton.addActionListener(e -> switchMode(false, cards, layout));
+    textButton.addActionListener(e -> switchMode(true, cards, layout));
+  }
+
+  private void switchMode(boolean showText, JPanel cards, CardLayout layout) {
+    if (showText == textMode) {
+      return;
     }
+    if (!finishEditing()) {
+      ((JRadioButton) getComponent(textMode ? "textModeButton" : "tableModeButton"))
+          .setSelected(true);
+      return;
+    }
+    textMode = showText;
+    layout.show(cards, textMode ? "text" : "table");
+    updatePropertyButtons();
+    if (textMode) {
+      loadTextDraft();
+      propertyText.requestFocusInWindow();
+    } else {
+      getTokenPropertiesTable().requestFocusInWindow();
+    }
+  }
+
+  private void loadTextDraft() {
+    var definitions = tokenTypeMap.get(editingType);
+    loadedText = definitions == null ? "" : TokenPropertyTextCodec.format(definitions);
+    propertyText.setText(loadedText);
+    propertyText.setEditable(definitions != null);
+    propertyText.setCaretPosition(0);
+    propertyText.discardAllEdits();
+    textErrorScroll.setVisible(false);
+    revertTextButton.setEnabled(false);
+  }
+
+  private boolean applyTextDraft() {
+    if (!hasDirtyText()) {
+      return true;
+    }
+    String text = propertyText.getText();
+    var result = TokenPropertyTextCodec.parse(text);
+    if (!result.errors().isEmpty()) {
+      showTextErrors(result.errors());
+      return false;
+    }
+    if (result.properties().isEmpty()
+        && !tokenTypeMap.get(editingType).isEmpty()
+        && !MapTool.confirm("campaignPropertiesText.confirmClear", editingType)) {
+      propertyText.requestFocusInWindow();
+      return false;
+    }
+    tokenTypeMap.put(editingType, result.properties());
+    getTokenPropertiesTableModel().setPropertyType(editingType);
+    loadedText = text;
+    revertTextButton.setEnabled(false);
+    textErrorScroll.setVisible(false);
+    return true;
+  }
+
+  private void showTextErrors(List<TokenPropertyTextCodec.Diagnostic> errors) {
+    textErrors.setText(
+        String.join(
+            "\n",
+            errors.stream()
+                .map(
+                    error ->
+                        I18N.getText(
+                            "campaignPropertiesText.error.line",
+                            error.line(),
+                            I18N.getText(error.messageKey(), error.arguments())))
+                .toList()));
+    textErrors.setCaretPosition(0);
+    textErrorScroll.setVisible(true);
+    int line = errors.getFirst().line() - 1;
+    try {
+      int end = propertyText.getLineEndOffset(line);
+      if (line < propertyText.getLineCount() - 1) {
+        end--;
+      }
+      propertyText.select(propertyText.getLineStartOffset(line), end);
+    } catch (BadLocationException e) {
+      log.debug("Cannot select property text line {}", line + 1, e);
+    }
+    EventQueue.invokeLater(propertyText::requestFocusInWindow);
   }
 
   public JList getTokenTypeList() {
@@ -179,6 +371,9 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
         e ->
             EventQueue.invokeLater(
                 () -> {
+                  if (!finishEditing()) {
+                    return;
+                  }
                   // First find a unique name, there are so few entries we don't have to worry
                   // about being fancy
                   int seq = 1;
@@ -201,8 +396,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
                               name);
                   if (newName != null) {
                     tokenTypeMap.put(newName, new LinkedList<>());
-                    updateTypeList();
-                    getTokenTypeList().setSelectedValue(newName, true);
+                    updateTypeList(newName);
                   }
                 }));
   }
@@ -212,6 +406,9 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     button.setIcon(RessourceManager.getSmallIcon(Icons.ACTION_DELETE));
     button.addActionListener(
         e -> {
+          if (!finishEditing()) {
+            return;
+          }
           var type = (String) getTokenTypeList().getSelectedValue();
           if (type != null) {
             JPanel renameToPanel = new JPanel();
@@ -235,7 +432,8 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
               if (newType != null) {
                 renameTypes.put(type, newType);
                 tokenTypeMap.remove(type);
-                updateTypeList();
+                tokenTypeStatSheetMap.remove(type);
+                updateTypeList(newType);
               }
             }
           }
@@ -264,7 +462,9 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     var button = getPropertyMoveUpButton();
     button.addActionListener(
         l -> {
-          finalizeCellEditing();
+          if (!finishCellEditing()) {
+            return;
+          }
           JTable propertiesTable = getTokenPropertiesTable();
           var selectedRow = propertiesTable.getSelectedRow();
           if (selectedRow <= 0) {
@@ -284,7 +484,9 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     var button = getPropertyMoveDownButton();
     button.addActionListener(
         l -> {
-          finalizeCellEditing();
+          if (!finishCellEditing()) {
+            return;
+          }
           JTable propertiesTable = getTokenPropertiesTable();
           var selectedRow = propertiesTable.getSelectedRow();
           if (selectedRow < 0 || selectedRow >= propertiesTable.getRowCount() - 1) {
@@ -306,7 +508,9 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
         e ->
             EventQueue.invokeLater(
                 () -> {
-                  finalizeCellEditing();
+                  if (!finishCellEditing()) {
+                    return;
+                  }
                   JTable propertiesTable = getTokenPropertiesTable();
                   var model = getTokenPropertiesTableModel();
                   // selected row is -1 for no selection causing property to be appended to list
@@ -328,9 +532,14 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
         e ->
             EventQueue.invokeLater(
                 () -> {
-                  finalizeCellEditing();
+                  if (!finishCellEditing()) {
+                    return;
+                  }
                   var model = getTokenPropertiesTableModel();
-                  model.deleteProperty(getTokenPropertiesTable().getSelectedRow());
+                  int row = getTokenPropertiesTable().getSelectedRow();
+                  if (row >= 0) {
+                    model.deleteProperty(row);
+                  }
                 }));
     button.setEnabled(false);
   }
@@ -342,14 +551,15 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
         e ->
             EventQueue.invokeLater(
                 () -> {
+                  if (!finishEditing()) {
+                    return;
+                  }
                   log.info("Type Duplicate - button action");
                   var propertyType = (String) getTokenTypeList().getSelectedValue();
                   if (propertyType != null) {
                     String newName = propertyType + "@";
-                    tokenTypeMap.put(newName, tokenTypeMap.get(propertyType));
-                    updateTypeList();
-                    getTokenTypeList().setSelectedValue(newName, true);
-                    button.setEnabled(true);
+                    tokenTypeMap.put(newName, copyDefinitions(tokenTypeMap.get(propertyType)));
+                    updateTypeList(newName);
                   }
                 }));
     button.setEnabled(false);
@@ -382,26 +592,50 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
         LargeEditableText.class, new TextFieldEditorWithPopup().getAsCellEditor());
     propertyTable.setDefaultEditor(
         Permissions.class, new TableCellEditorEnumCombo(Permissions.class, true));
+    var nameField = new JTextField();
+    propertyTable
+        .getColumnModel()
+        .getColumn(0)
+        .setCellEditor(
+            new DefaultCellEditor(nameField) {
+              @Override
+              public boolean stopCellEditing() {
+                int row = propertyTable.convertRowIndexToModel(propertyTable.getEditingRow());
+                String error =
+                    getTokenPropertiesTableModel().getNameError(nameField.getText(), row);
+                tableError.setText(error);
+                tableError.setVisible(error != null);
+                if (error != null) {
+                  EventQueue.invokeLater(nameField::requestFocusInWindow);
+                  return false;
+                }
+                return super.stopCellEditing();
+              }
+
+              @Override
+              public void cancelCellEditing() {
+                tableError.setVisible(false);
+                super.cancelCellEditing();
+              }
+            });
     propertyTable
         .getSelectionModel()
         .addListSelectionListener(
             e -> {
-              if (e.getValueIsAdjusting()) {
-                return;
+              if (!e.getValueIsAdjusting()) {
+                updatePropertyButtons();
               }
-
-              var deleteButton = getPropertyDeleteButton();
-              deleteButton.setEnabled(getTokenPropertiesTable().getSelectedRow() >= 0);
-
-              var moveUpButton = getPropertyMoveUpButton();
-              moveUpButton.setEnabled(getTokenPropertiesTable().getSelectedRow() > 0);
-
-              var moveDownButton = getPropertyMoveDownButton();
-              // Note: this works even if selection is empty (getSelectedRow() == -1).
-              moveDownButton.setEnabled(
-                  getTokenPropertiesTable().getSelectedRow()
-                      < getTokenPropertiesTable().getRowCount() - 1);
             });
+  }
+
+  private void updatePropertyButtons() {
+    var table = getTokenPropertiesTable();
+    int row = table.getSelectedRow();
+    boolean showTable = !textMode && editingType != null;
+    getPropertyAddButton().setEnabled(showTable);
+    getPropertyDeleteButton().setEnabled(showTable && row >= 0);
+    getPropertyMoveUpButton().setEnabled(showTable && row > 0);
+    getPropertyMoveDownButton().setEnabled(showTable && row >= 0 && row < table.getRowCount() - 1);
   }
 
   public void initTokenTypeName() {
@@ -409,6 +643,9 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     field.setEditable(false);
     field.addActionListener(
         event -> {
+          if (!finishEditing()) {
+            return;
+          }
           int option =
               JOptionPane.showConfirmDialog(
                   this,
@@ -417,13 +654,12 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
                   JOptionPane.OK_CANCEL_OPTION,
                   JOptionPane.WARNING_MESSAGE);
           if (option == JOptionPane.OK_OPTION) {
-            var ttList = getTokenTypeList();
-            var oldName = (String) ttList.getSelectedValue();
+            var oldName = editingType;
             var newName = field.getText();
             tokenTypeMap.put(newName, tokenTypeMap.remove(oldName));
             tokenTypeStatSheetMap.put(newName, tokenTypeStatSheetMap.remove(oldName));
-            ttList.setSelectedValue(newName, true);
             updateExistingTokenTypes(oldName, newName);
+            updateTypeList(newName);
           }
         });
   }
@@ -442,39 +678,22 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     getTokenTypeList()
         .addListSelectionListener(
             e -> {
-              if (e.getValueIsAdjusting()) {
+              if (changingType || e.getValueIsAdjusting()) {
                 return;
               }
-
-              var propertyType =
-                  getTokenTypeList().getSelectedValue() == null
-                      ? null
-                      : getTokenTypeList().getSelectedValue().toString();
-
-              finalizeCellEditing();
-
-              if (propertyType == null) {
-                reset();
-                getPropertyAddButton().setEnabled(false);
-                getTypeDeleteButton().setEnabled(false);
-                getTypeDuplicateButton().setEnabled(false);
-                getTokenTypeName().setEditable(false);
-                getStatSheetComboBox().setEnabled(false);
-                getTypeSetAsDefault().setEnabled(false);
-              } else {
-                bind((String) getTokenTypeList().getSelectedValue());
-                getPropertyAddButton().setEnabled(true);
-                getTypeDuplicateButton().setEnabled(true);
-                getTokenTypeName().setEditable(true);
-                // Can't delete the default property
-                getTypeDeleteButton().setEnabled(!propertyType.equals(defaultPropertyType));
-                getStatSheetComboBox().setEnabled(true);
-                populateStatSheetComboBoxes(propertyType);
-                if (!propertyType.equals(defaultPropertyType)) {
-                  getTypeSetAsDefault().setEnabled(true);
+              var propertyType = (String) getTokenTypeList().getSelectedValue();
+              if (Objects.equals(propertyType, editingType)) {
+                return;
+              }
+              changingType = true;
+              try {
+                if (finishEditing()) {
+                  bind(propertyType);
                 } else {
-                  getTypeSetAsDefault().setEnabled(false);
+                  getTokenTypeList().setSelectedValue(editingType, true);
                 }
+              } finally {
+                changingType = false;
               }
             });
     getTokenTypeList().setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -503,7 +722,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     Arrays.stream(StatSheetLocation.values()).forEach(locationCombo::addItem);
     locationCombo.addActionListener(
         l -> {
-          if (getStatSheetLocationComboBox().hasFocus()) { // only if user has made change
+          if (!changingType && getStatSheetLocationComboBox().hasFocus()) {
             var location = (StatSheetLocation) locationCombo.getSelectedItem();
             var tokenType = (String) getTokenTypeList().getSelectedValue();
             if (location != null && tokenType != null) {
@@ -520,7 +739,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     combo.addActionListener(
         l -> {
           var ss = (StatSheet) combo.getSelectedItem();
-          if (getStatSheetComboBox().hasFocus()) { // Only if user has made change
+          if (!changingType && getStatSheetComboBox().hasFocus()) {
             var tokenType = (String) getTokenTypeList().getSelectedValue();
             if (ss != null && tokenType != null) {
               var id = ss.id();
@@ -539,163 +758,41 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
   }
 
   private void bind(String type) {
-
     editingType = type;
-
-    getTokenTypeName().setText(type != null ? type : "");
-    var model = getTokenPropertiesTableModel();
-    model.setPropertyType(type);
-  }
-
-  private void reset() {
-    bind((String) null);
-  }
-
-  private void updateTypeList() {
-    getTokenTypeList().setModel(new TypeListModel());
-    getTokenPropertiesTableModel().setPropertyTypeMap(tokenTypeMap);
-  }
-
-  private String compileTokenProperties(List<TokenProperty> propertyList) {
-
-    // Sanity
-    if (propertyList == null) {
-      return "";
+    boolean hasType = type != null;
+    boolean nonDefaultType = hasType && !type.equals(defaultPropertyType);
+    getTokenTypeName().setText(hasType ? type : "");
+    getTokenTypeName().setEditable(hasType);
+    getTokenPropertiesTableModel().setPropertyType(type);
+    getTypeDeleteButton().setEnabled(nonDefaultType);
+    getTypeDuplicateButton().setEnabled(hasType);
+    getTypeSetAsDefault().setEnabled(nonDefaultType);
+    getStatSheetComboBox().setEnabled(hasType);
+    ((JRadioButton) getComponent("textModeButton")).setEnabled(hasType);
+    if (hasType) {
+      populateStatSheetComboBoxes(type);
     }
-
-    StringBuilder builder = new StringBuilder();
-
-    for (TokenProperty property : propertyList) {
-      if (property.isShowOnStatSheet()) {
-        builder.append("*");
-      }
-      if (property.isOwnerOnly()) {
-        builder.append("@");
-      }
-      if (property.isGMOnly()) {
-        builder.append("#");
-      }
-      builder.append(property.getName());
-      if (property.getShortName() != null) {
-        builder.append(" (").append(property.getShortName()).append(")");
-      }
-      if (property.getDefaultValue() != null) {
-        builder.append(":").append(property.getDefaultValue());
-      }
-      builder.append("\n");
+    updatePropertyButtons();
+    if (textMode) {
+      loadTextDraft();
     }
-
-    return builder.toString();
   }
 
-  /**
-   * Given a string (normally from the JTextArea which holds the properties for a Property Type)
-   * this method converts those lines into a List of EditTokenProperty objects. It checks for
-   * duplicates along the way, ignoring any it finds. (Should produce a list of warnings to indicate
-   * which ones are duplicates. See the Light/Sight code for examples.)
-   *
-   * @param propertyText
-   * @return
-   */
-  private List<TokenProperty> parseTokenProperties(String propertyText)
-      throws IllegalArgumentException {
-    List<TokenProperty> propertyList = new ArrayList<TokenProperty>();
-    BufferedReader reader = new BufferedReader(new StringReader(propertyText));
-    CaseInsensitiveHashMap<String> caseCheck = new CaseInsensitiveHashMap<String>();
-    List<String> errlog = new LinkedList<String>();
+  private void updateTypeList(String selectedType) {
+    var types = getTokenTypeList();
+    changingType = true;
     try {
-      String original, line;
-      while ((original = reader.readLine()) != null) {
-        line = original = original.trim();
-        if (line.isEmpty()) {
-          continue;
-        }
-
-        TokenProperty property = new TokenProperty();
-
-        // Prefix
-        while (true) {
-          if (line.startsWith("*")) {
-            property.setStatSheetViewPermission(Permissions.ALL);
-            line = line.substring(1);
-            continue;
-          }
-          if (line.startsWith("@")) {
-            property.setStatSheetViewPermission(Permissions.OWNER);
-            line = line.substring(1);
-            continue;
-          }
-          if (line.startsWith("#")) {
-            property.setStatSheetViewPermission(Permissions.GM);
-            line = line.substring(1);
-            continue;
-          }
-
-          // Ran out of special characters
-          break;
-        }
-
-        // default value
-        // had to do this here since the short name is not built
-        // to take advantage of multiple opening/closing parenthesis
-        // in a single property line
-        int indexDefault = line.indexOf(':');
-        if (indexDefault > 0) {
-          String defaultVal = line.substring(indexDefault + 1).trim();
-          if (!defaultVal.isEmpty()) {
-            property.setDefaultValue(defaultVal);
-          }
-
-          // remove the default value from the end of the string...
-          line = line.substring(0, indexDefault);
-        }
-        // Suffix
-        // (Really should handle nested parens here)
-        int index = line.indexOf('(');
-        if (index > 0) {
-          int indexClose = line.lastIndexOf(')');
-          // Check for unenclosed parentheses. Fix #1575.
-          if (indexClose < index) {
-            MapTool.showError(I18N.getText("CampaignPropertyDialog.error.parenthesis", line));
-            throw new IllegalArgumentException("Missing parenthesis");
-          }
-          String shortName = line.substring(index + 1, indexClose).trim();
-          if (!shortName.isEmpty()) {
-            property.setShortName(shortName);
-          }
-          line = line.substring(0, index);
-        }
-        line = line.trim();
-        property.setName(line);
-        // Since property names are not case-sensitive, let's make sure that we don't
-        // already have this name represented somewhere in the list.
-        String old = caseCheck.get(line);
-        if (old != null) {
-          // Perhaps these properties should produce warnings at all, but what it someone
-          // is actually <b>using them as property names!</b>
-          if (old.startsWith("---"))
-            errlog.add(
-                I18N.getText("msg.error.mtprops.properties.duplicateComment", original, old));
-          else errlog.add(I18N.getText("msg.error.mtprops.properties.duplicate", original, old));
-        } else {
-          propertyList.add(property);
-          caseCheck.put(line, original);
-        }
+      getTokenPropertiesTableModel().setPropertyTypeMap(tokenTypeMap);
+      types.setModel(new TypeListModel());
+      if (tokenTypeMap.containsKey(selectedType)) {
+        types.setSelectedValue(selectedType, true);
+      } else if (!tokenTypeMap.isEmpty()) {
+        types.setSelectedIndex(0);
       }
-
-    } catch (IOException ioe) {
-      // If this happens, I'll check into the nearest insane asylum
-      MapTool.showError("IOException during parsing of properties?!", ioe);
+      bind((String) types.getSelectedValue());
+    } finally {
+      changingType = false;
     }
-    caseCheck.clear();
-    if (!errlog.isEmpty()) {
-      errlog.add(0, I18N.getText("msg.error.mtprops.properties.title", editingType));
-      errlog.add(I18N.getText("msg.error.mtprops.properties.ending"));
-      MapTool.showFeedback(errlog.toArray());
-      errlog.clear();
-      throw new IllegalArgumentException(); // Don't save the properties...
-    }
-    return propertyList;
   }
 
   public void prettify() {

@@ -15,15 +15,29 @@
 package net.rptools.maptool.client.ui.campaignproperties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Container;
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.FutureTask;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JEditorPane;
+import javax.swing.JRadioButton;
+import javax.swing.JTabbedPane;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import net.rptools.maptool.client.AppConstants;
 import net.rptools.maptool.client.swing.table.*;
 import net.rptools.maptool.language.I18N;
+import net.rptools.maptool.model.Campaign;
+import net.rptools.maptool.model.TokenProperty;
+import org.fife.ui.rtextarea.RTextArea;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -88,5 +102,194 @@ public class CampaignPropertiesDialogTest {
           assertEquals(comboBox.getModel().getElementAt(0), "a");
           assertEquals(comboBox.getModel().getElementAt(1), "b");
         });
+  }
+
+  @Test
+  void switchesViewsAndKeepsUnsavedEditsAcrossTypes() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var campaign = sampleCampaign();
+          var panel = new TokenPropertiesManagementPanel();
+          panel.copyCampaignToUI(campaign.getCampaignProperties());
+          var table = panel.getTokenPropertiesTable();
+          panel.getTokenTypeList().setSelectedValue("Basic", true);
+          assertTrue(table.editCellAt(0, 0));
+          ((JTextField) table.getEditorComponent()).setText("EditedMorale");
+          modeButton(panel, "textModeButton").doClick(0);
+          var text = findComponent(panel, RTextArea.class);
+          assertTrue(text.getText().contains("EditedMorale"));
+          text.setText(text.getText().replace("Corruption", "Corruption:5"));
+          text.append("FactionReputation\nSpirit:2\n");
+          assertTrue(panel.hasPendingDefinitionEdits(campaign));
+
+          panel.getTokenTypeList().setSelectedValue("Other", true);
+          assertEquals("Luck\n", text.getText());
+          text.append("Resolve:3\n");
+          modeButton(panel, "tableModeButton").doClick(0);
+          assertEquals("Resolve", table.getValueAt(1, 0));
+          panel.getTokenTypeList().setSelectedValue("Basic", true);
+          assertEquals(4, table.getRowCount());
+          assertEquals("5", table.getValueAt(1, 3));
+          assertEquals("FactionReputation", table.getValueAt(2, 0));
+          assertEquals("Spirit", table.getValueAt(3, 0));
+          assertEquals("Morale", campaign.getTokenTypeMap().get("Basic").getFirst().getName());
+          assertEquals(2, campaign.getTokenTypeMap().get("Basic").size());
+
+          panel.copyUIToCampaign(campaign);
+          table.setValueAt("StillInDraft", 0, 0);
+          assertEquals(
+              "EditedMorale", campaign.getTokenTypeMap().get("Basic").getFirst().getName());
+        });
+  }
+
+  @Test
+  void invalidTextBlocksSwitchAndAcceptWithoutTouchingCampaign() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var campaign = sampleCampaign();
+          var dialog = new CampaignPropertiesDialog();
+          dialog.setCampaign(campaign);
+          var panel = findComponent(dialog, TokenPropertiesManagementPanel.class);
+          panel.getTokenTypeList().setSelectedValue("Basic", true);
+          modeButton(panel, "textModeButton").doClick(0);
+          var text = findComponent(panel, RTextArea.class);
+          String invalid = text.getText() + "mORale\n";
+          text.setText(invalid);
+          modeButton(panel, "tableModeButton").doClick(0);
+          assertTrue(modeButton(panel, "textModeButton").isSelected());
+          panel.getTokenTypeList().setSelectedValue("Other", true);
+          assertEquals("Basic", panel.getTokenTypeList().getSelectedValue());
+
+          var tabs = (JTabbedPane) SwingUtilities.getAncestorOfClass(JTabbedPane.class, panel);
+          tabs.setSelectedIndex(1);
+          dialog.accept();
+          assertEquals(dialog.getComponent("propertiesPanel"), tabs.getSelectedComponent());
+          assertEquals(invalid, text.getText());
+          assertEquals(2, panel.getTokenPropertiesTable().getRowCount());
+          assertEquals(2, campaign.getTokenTypeMap().get("Basic").size());
+        });
+  }
+
+  @Test
+  void invalidCellStaysActiveUntilCorrected() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var panel = new TokenPropertiesManagementPanel();
+          panel.copyCampaignToUI(sampleCampaign().getCampaignProperties());
+          panel.getTokenTypeList().setSelectedValue("Basic", true);
+          var table = panel.getTokenPropertiesTable();
+          assertTrue(table.editCellAt(0, 0));
+          var field = (JTextField) table.getEditorComponent();
+          field.setText("cORRuption");
+          modeButton(panel, "textModeButton").doClick(0);
+          assertTrue(table.isEditing());
+          assertTrue(modeButton(panel, "tableModeButton").isSelected());
+          assertEquals("Morale", table.getValueAt(0, 0));
+
+          field.setText("Reputation");
+          modeButton(panel, "textModeButton").doClick(0);
+          assertFalse(table.isEditing());
+          assertTrue(modeButton(panel, "textModeButton").isSelected());
+          assertEquals("Reputation\nCorruption\n", findComponent(panel, RTextArea.class).getText());
+        });
+  }
+
+  @Test
+  void panelReloadPreservesSelectionAndOtherTabEdits() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var campaign = sampleCampaign();
+          var dialog = new CampaignPropertiesDialog();
+          dialog.setCampaign(campaign);
+          var lights = (JEditorPane) dialog.getComponent("lightPanel");
+          lights.setText("Pending light edit");
+          var panel = findComponent(dialog, TokenPropertiesManagementPanel.class);
+          panel.getTokenTypeList().setSelectedValue("Other", true);
+          modeButton(panel, "textModeButton").doClick(0);
+          var text = findComponent(panel, RTextArea.class);
+          text.append("DiscardedByReload\n");
+
+          campaign.getTokenTypeMap().get("Other").add(new TokenProperty("Reloaded"));
+          panel.copyCampaignToUI(campaign.getCampaignProperties());
+          assertEquals("Other", panel.getTokenTypeList().getSelectedValue());
+          assertEquals("Luck\nReloaded\n", text.getText());
+          assertEquals("Pending light edit", lights.getText());
+          assertFalse(panel.hasPendingDefinitionEdits(campaign));
+        });
+  }
+
+  @Test
+  void duplicateOwnsItsDefinitions() throws Exception {
+    var setup =
+        new FutureTask<>(
+            () -> {
+              var panel = new TokenPropertiesManagementPanel();
+              panel.copyCampaignToUI(sampleCampaign().getCampaignProperties());
+              panel.getTokenTypeList().setSelectedValue("Basic", true);
+              panel.getTypeDuplicateButton().doClick(0);
+              return panel;
+            });
+    SwingUtilities.invokeAndWait(setup);
+    var panel = setup.get();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          assertEquals("Basic@", panel.getTokenTypeList().getSelectedValue());
+          panel.getTokenPropertiesTable().setValueAt("DuplicateOnly", 0, 0);
+          panel.getTokenTypeList().setSelectedValue("Basic", true);
+          assertEquals("Morale", panel.getTokenPropertiesTable().getValueAt(0, 0));
+        });
+  }
+
+  @Test
+  void switchingAnUnchangedLegacyDuplicateListPreservesIt() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var campaign = sampleCampaign();
+          campaign.getTokenTypeMap().get("Basic").add(new TokenProperty("morale"));
+          var panel = new TokenPropertiesManagementPanel();
+          panel.copyCampaignToUI(campaign.getCampaignProperties());
+          panel.getTokenTypeList().setSelectedValue("Basic", true);
+          modeButton(panel, "textModeButton").doClick(0);
+          assertTrue(panel.finishEditing());
+          modeButton(panel, "tableModeButton").doClick(0);
+          assertEquals(3, panel.getTokenPropertiesTable().getRowCount());
+        });
+  }
+
+  private static Campaign sampleCampaign() {
+    var campaign = new Campaign();
+    campaign
+        .getTokenTypeMap()
+        .put(
+            "Basic",
+            new ArrayList<>(List.of(new TokenProperty("Morale"), new TokenProperty("Corruption"))));
+    campaign.getTokenTypeMap().put("Other", new ArrayList<>(List.of(new TokenProperty("Luck"))));
+    campaign.setDefaultTokenPropertyType("Basic");
+    return campaign;
+  }
+
+  private static JRadioButton modeButton(TokenPropertiesManagementPanel panel, String name) {
+    return (JRadioButton) panel.getComponent(name);
+  }
+
+  private static <T> T findComponent(Container container, Class<T> type) {
+    T component = findDescendant(container, type);
+    assertNotNull(component);
+    return component;
+  }
+
+  private static <T> T findDescendant(Container container, Class<T> type) {
+    for (var child : container.getComponents()) {
+      if (type.isInstance(child)) {
+        return type.cast(child);
+      }
+      if (child instanceof Container nested) {
+        T component = findDescendant(nested, type);
+        if (component != null) {
+          return component;
+        }
+      }
+    }
+    return null;
   }
 }

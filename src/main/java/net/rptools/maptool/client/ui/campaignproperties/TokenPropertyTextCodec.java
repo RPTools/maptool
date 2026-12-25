@@ -1,0 +1,195 @@
+/*
+ * This software Copyright by the RPTools.net development team, and
+ * licensed under the Affero GPL Version 3 or, at your option, any later
+ * version.
+ *
+ * MapTool Source Code is distributed in the hope that it will be
+ * useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ *
+ * You should have received a copy of the GNU Affero General Public
+ * License * along with this source Code.  If not, please visit
+ * <https://www.gnu.org/licenses/> and specifically the Affero license
+ * text at <https://www.gnu.org/licenses/agpl.html>.
+ */
+package net.rptools.maptool.client.ui.campaignproperties;
+
+import com.google.protobuf.InvalidProtocolBufferException;
+import com.google.protobuf.util.JsonFormat;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import net.rptools.maptool.model.TokenProperty;
+import net.rptools.maptool.model.TokenPropertyDefinitions;
+import net.rptools.maptool.model.permissions.Permissions;
+import net.rptools.maptool.server.proto.TokenPropertyDto;
+
+final class TokenPropertyTextCodec {
+  private static final String JSON_ROW = "!{";
+  private static final JsonFormat.Printer JSON =
+      JsonFormat.printer().omittingInsignificantWhitespace();
+  private static final JsonFormat.Parser JSON_PARSER = JsonFormat.parser();
+
+  record Diagnostic(int line, String messageKey, Object... arguments) {}
+
+  record ParseResult(List<TokenProperty> properties, List<Diagnostic> errors) {}
+
+  private record Row(TokenProperty property, Diagnostic error) {}
+
+  private TokenPropertyTextCodec() {}
+
+  static String format(List<TokenProperty> properties) {
+    var text = new StringBuilder();
+    for (TokenProperty property : properties) {
+      String shorthand = formatShorthand(property);
+      if (shorthand != null && canRoundTrip(shorthand, property)) {
+        text.append(shorthand);
+      } else {
+        try {
+          // The DTO name is required by the builder. A legacy missing name can be shown
+          // as empty and left intact until the user edits the buffer.
+          TokenProperty row = property;
+          if (property.getName() == null) {
+            row = new TokenProperty(property);
+            row.setName("");
+          }
+          text.append('!').append(JSON.print(row.toDto()));
+        } catch (InvalidProtocolBufferException e) {
+          throw new IllegalStateException("Cannot format token property", e);
+        }
+      }
+      text.append('\n');
+    }
+    return text.toString();
+  }
+
+  private static String formatShorthand(TokenProperty property) {
+    String prefix =
+        switch (property.getStatSheetViewPermission()) {
+          case NONE -> "";
+          case ALL -> "*";
+          case OWNER -> "@";
+          case GM -> "#";
+          default -> null;
+        };
+    if (prefix == null || TokenPropertyDefinitions.isMissingName(property.getName())) {
+      return null;
+    }
+    String shortName = property.getShortName();
+    String defaultValue = property.getDefaultValue();
+    return prefix
+        + property.getName()
+        + (shortName == null ? "" : " (" + shortName + ")")
+        + (defaultValue == null ? "" : ":" + defaultValue);
+  }
+
+  private static boolean canRoundTrip(String line, TokenProperty property) {
+    if (line.indexOf('\n') >= 0 || line.indexOf('\r') >= 0 || line.startsWith(JSON_ROW)) {
+      return false;
+    }
+    TokenProperty result = parseShorthand(line, 1).property();
+    return result != null
+        && !TokenPropertyDefinitions.isMissingName(result.getName())
+        && result.toDto().equals(property.toDto());
+  }
+
+  static ParseResult parse(String text) {
+    var properties = new ArrayList<TokenProperty>();
+    var lines = new ArrayList<Integer>();
+    var errors = new ArrayList<Diagnostic>();
+    String[] input = text.split("\\r\\n|\\r|\\n");
+    for (int index = 0; index < input.length; index++) {
+      String line = input[index].stripLeading();
+      if (line.isBlank()) {
+        continue;
+      }
+      int number = index + 1;
+      Row row = line.startsWith(JSON_ROW) ? parseJson(line, number) : parseShorthand(line, number);
+      if (row.error() != null) {
+        errors.add(row.error());
+      } else {
+        properties.add(row.property());
+        lines.add(number);
+      }
+    }
+    for (var problem : TokenPropertyDefinitions.validateNames(properties)) {
+      int number = lines.get(problem.row());
+      if (problem.firstRow() < 0) {
+        errors.add(new Diagnostic(number, "campaignPropertiesText.error.name"));
+      } else {
+        errors.add(
+            new Diagnostic(
+                number,
+                "campaignPropertiesText.error.duplicate",
+                properties.get(problem.row()).getName(),
+                lines.get(problem.firstRow())));
+      }
+    }
+    errors.sort(Comparator.comparingInt(Diagnostic::line));
+    return new ParseResult(errors.isEmpty() ? properties : List.of(), errors);
+  }
+
+  private static Row parseShorthand(String line, int number) {
+    var property = new TokenProperty("");
+    int start = 0;
+    while (start < line.length()) {
+      Permissions visibility =
+          switch (line.charAt(start)) {
+            case '*' -> Permissions.ALL;
+            case '@' -> Permissions.OWNER;
+            case '#' -> Permissions.GM;
+            default -> null;
+          };
+      if (visibility == null) {
+        break;
+      }
+      property.setStatSheetViewPermission(visibility);
+      start++;
+    }
+
+    int colon = line.indexOf(':', start);
+    String name = (colon < 0 ? line.substring(start) : line.substring(start, colon)).strip();
+    int open = name.indexOf('(');
+    int close = name.indexOf(')');
+    if (open >= 0 || close >= 0) {
+      if (open < 0
+          || close <= open
+          || close != name.length() - 1
+          || name.indexOf('(', open + 1) >= 0) {
+        return new Row(null, new Diagnostic(number, "campaignPropertiesText.error.shortName"));
+      }
+      property.setShortName(name.substring(open + 1, close).strip());
+      name = name.substring(0, open).stripTrailing();
+    }
+    property.setName(name);
+    if (colon >= 0) {
+      property.setDefaultValue(line.substring(colon + 1));
+    }
+    return new Row(property, null);
+  }
+
+  private static Row parseJson(String line, int number) {
+    var builder = TokenPropertyDto.newBuilder();
+    try {
+      JSON_PARSER.merge(line.substring(1), builder);
+    } catch (InvalidProtocolBufferException e) {
+      return new Row(null, new Diagnostic(number, "campaignPropertiesText.error.json"));
+    }
+    var dto = builder.build();
+    if (!isPermission(dto.getStatSheetViewPermission())
+        || !isPermission(dto.getEditorViewPermission())
+        || !isPermission(dto.getEditorEditPermission())) {
+      return new Row(null, new Diagnostic(number, "campaignPropertiesText.error.permission"));
+    }
+    return new Row(TokenProperty.fromDto(dto), null);
+  }
+
+  private static boolean isPermission(String value) {
+    try {
+      Permissions.valueOf(value);
+      return true;
+    } catch (IllegalArgumentException e) {
+      return false;
+    }
+  }
+}
