@@ -16,17 +16,27 @@ package net.rptools.maptool.client.walker.astar;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.when;
 
+import java.awt.geom.Area;
 import java.util.List;
+import java.util.Set;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.ui.MapToolFrame;
+import net.rptools.maptool.client.ui.zone.PlayerView;
+import net.rptools.maptool.client.ui.zone.ZoneView;
+import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
 import net.rptools.maptool.client.walker.WalkerMetric;
 import net.rptools.maptool.model.CellPoint;
 import net.rptools.maptool.model.SquareGrid;
+import net.rptools.maptool.model.Token.TerrainModifierOperation;
 import net.rptools.maptool.model.Zone;
 import net.rptools.maptool.model.player.LocalPlayer;
+import net.rptools.maptool.server.ServerPolicy;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,10 +46,12 @@ class AbstractAStarWalkerBaselineTest {
 
   private MockedStatic<MapTool> mapTool;
 
+  private MapToolFrame frame;
+
   @BeforeEach
   void installMapToolContext() {
     // The app frame exists, but this empty zone has no renderer.
-    var frame = mock(MapToolFrame.class);
+    frame = mock(MapToolFrame.class);
     var player = mock(LocalPlayer.class);
     mapTool = mockStatic(MapTool.class);
     mapTool.when(MapTool::getFrame).thenReturn(frame);
@@ -92,10 +104,75 @@ class AbstractAStarWalkerBaselineTest {
     }
   }
 
+  @Test
+  void topologyRefreshesOnlyAfterInvalidation() {
+    var zone = squareZone();
+    attachRenderer(zone);
+    try (var walker = new AStarSquareEuclideanWalker(zone, WalkerMetric.ONE_ONE_ONE)) {
+      walker.setWaypoints(new CellPoint(0, 0), new CellPoint(1, 0));
+      walker.setWaypoints(new CellPoint(0, 0), new CellPoint(1, 0));
+
+      mapTool.verify(MapTool::getServerPolicy);
+
+      zone.replaceWalls(zone.getWalls());
+      walker.setWaypoints(new CellPoint(0, 0), new CellPoint(1, 0));
+
+      mapTool.verify(MapTool::getServerPolicy, times(2));
+    }
+  }
+
+  @Test
+  void changedFogClearsCachedBlockedMove() {
+    var zone = squareZone();
+    zone.setHasFog(true);
+    var renderer = attachRenderer(zone);
+    var zoneView = mock(ZoneView.class);
+    var playerView = mock(PlayerView.class);
+    when(renderer.getZoneView()).thenReturn(zoneView);
+    when(renderer.getPlayerView()).thenReturn(playerView);
+
+    var start = new CellPoint(0, 0);
+    var goal = new CellPoint(1, 0);
+    var startBounds = zone.getGrid().getBounds(start);
+    var goalBounds = zone.getGrid().getBounds(goal);
+    var restricted = new Area(startBounds);
+    var expanded = new Area(startBounds.union(goalBounds));
+    when(zoneView.getVisibility(playerView))
+        .thenReturn(
+            new ZoneView.Visibility(new Area(), restricted, new Area(), new Area()),
+            new ZoneView.Visibility(new Area(), restricted, new Area(), new Area()),
+            new ZoneView.Visibility(new Area(), expanded, new Area(), new Area()));
+
+    try (var walker = new AStarSquareEuclideanWalker(zone, WalkerMetric.ONE_ONE_ONE)) {
+      walker.setWaypoints(start, new CellPoint(0, 0));
+      walker.replaceLastWaypoint(goal, true, Set.of(TerrainModifierOperation.NONE), null);
+      assertTrue(walker.getBlockedMoves().get(goal).contains(start));
+
+      walker.replaceLastWaypoint(
+          new CellPoint(1, 0), true, Set.of(TerrainModifierOperation.NONE), null);
+
+      assertEquals(List.of(start, new CellPoint(1, 0)), walker.getPath().getCellPath());
+      assertEquals(1.0, walker.getDistance());
+      assertFalse(walker.getBlockedMoves().getOrDefault(goal, Set.of()).contains(start));
+    }
+  }
+
+  private ZoneRenderer attachRenderer(Zone zone) {
+    var renderer = mock(ZoneRenderer.class);
+    var serverPolicy = mock(ServerPolicy.class);
+    when(frame.getZoneRenderer(zone)).thenReturn(renderer);
+    mapTool.when(MapTool::getServerPolicy).thenReturn(serverPolicy);
+    return renderer;
+  }
+
   private static AStarSquareEuclideanWalker walker(WalkerMetric metric) {
+    return new AStarSquareEuclideanWalker(squareZone(), metric);
+  }
+
+  private static Zone squareZone() {
     var zone = new Zone();
     zone.setGrid(new SquareGrid());
     zone.setUnitsPerCell(1);
-    return new AStarSquareEuclideanWalker(zone, metric);
+    return zone;
   }
 }

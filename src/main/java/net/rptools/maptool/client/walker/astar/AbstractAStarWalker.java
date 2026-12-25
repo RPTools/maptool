@@ -208,55 +208,8 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
     openList.add(startNode);
     openSet.put(startNode, startNode);
 
-    AStarCellPoint currentNode = null;
-
-    // Get current VBL for map...
-    // Using JTS because AWT Area can only intersect with Area and we want to use simple lines here.
-    // Render VBL to Geometry class once and store.
-    // Note: zoneRenderer will be null if map is not visible to players.
-    Area newFowExposedArea = new Area();
-    final var zoneRenderer = MapTool.getFrame().getZoneRenderer(zone);
-    if (zoneRenderer != null) {
-      final var zoneView = zoneRenderer.getZoneView();
-
-      if (invalidatedTopology.compareAndSet(true, false)) {
-        // The move cache may no longer accurately reflect the VBL limitations.
-        this.vblBlockedMovesByGoal.clear();
-
-        var topologyTypes =
-            MapTool.getServerPolicy().getVblBlocksMove()
-                ? EnumSet.allOf(Zone.TopologyType.class)
-                : EnumSet.of(Zone.TopologyType.MBL);
-        this.preparedTopology =
-            new MovementBlockingTopology(
-                zone.getWalls(),
-                zone.getMasks(topologyTypes, keyToken == null ? null : keyToken.getId()));
-      }
-
-      var view = zoneRenderer.getPlayerView();
-      newFowExposedArea =
-          zone.hasFog() && !view.isGMView()
-              ? zoneView.getVisibility(view).exposedArea()
-              : new Area();
-    }
-
-    if (!Objects.equals(newFowExposedArea, fowExposedArea)) {
-      // The move cache may no longer accurately reflect the FOW limitations.
-      this.fowBlockedMovesByGoal.clear();
-
-      fowExposedArea = newFowExposedArea;
-      // FoW has changed. Let's update the JTS geometry to match.
-      if (fowExposedArea.isEmpty()) {
-        this.fowExposedAreaGeometry = null;
-      } else {
-        try {
-          this.fowExposedAreaGeometry =
-              PreparedGeometryFactory.prepare(GeometryUtil.toJts(fowExposedArea));
-        } catch (Exception e) {
-          log.info("FoW Geometry oh oh: ", e);
-        }
-      }
-    }
+    // State refresh counts toward the existing search timeout.
+    update();
 
     // Erase previous debug labels.
     EventQueue.invokeLater(
@@ -271,6 +224,21 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
     if (MapTool.getPlayer().isGM()) {
       estimatedTimeoutNeeded = estimatedTimeoutNeeded / 2;
     }
+
+    return calculatePath(
+        start, goal, timeOut, estimatedTimeoutNeeded, openList, openSet, closedSet);
+  }
+
+  private List<CellPoint> calculatePath(
+      CellPoint start,
+      CellPoint goal,
+      long timeOut,
+      double estimatedTimeoutNeeded,
+      Queue<AStarCellPoint> openList,
+      Map<AStarCellPoint, AStarCellPoint> openSet,
+      Set<AStarCellPoint> closedSet) {
+
+    AStarCellPoint currentNode = null;
 
     Rectangle2D pathfindingBounds = this.getPathfindingBounds(start, goal);
 
@@ -361,6 +329,56 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
     }
 
     return returnedCellPointList;
+  }
+
+  private void update() {
+    // Get current VBL for map...
+    // Using JTS because AWT Area can only intersect with Area and we want to use simple lines here.
+    // Render VBL to Geometry class once and store.
+    // Note: zoneRenderer will be null if map is not visible to players.
+    Area newFowExposedArea = new Area();
+    final var zoneRenderer = MapTool.getFrame().getZoneRenderer(zone);
+    if (zoneRenderer != null) {
+      final var zoneView = zoneRenderer.getZoneView();
+
+      if (invalidatedTopology.compareAndSet(true, false)) {
+        // The move cache may no longer accurately reflect the VBL limitations.
+        this.vblBlockedMovesByGoal.clear();
+
+        var topologyTypes =
+            MapTool.getServerPolicy().getVblBlocksMove()
+                ? EnumSet.allOf(Zone.TopologyType.class)
+                : EnumSet.of(Zone.TopologyType.MBL);
+        this.preparedTopology =
+            new MovementBlockingTopology(
+                zone.getWalls(),
+                zone.getMasks(topologyTypes, keyToken == null ? null : keyToken.getId()));
+      }
+
+      var view = zoneRenderer.getPlayerView();
+      newFowExposedArea =
+          zone.hasFog() && !view.isGMView()
+              ? zoneView.getVisibility(view).exposedArea()
+              : new Area();
+    }
+
+    if (!Objects.equals(newFowExposedArea, fowExposedArea)) {
+      // The move cache may no longer accurately reflect the FOW limitations.
+      this.fowBlockedMovesByGoal.clear();
+
+      fowExposedArea = newFowExposedArea;
+      // FoW has changed. Let's update the JTS geometry to match.
+      if (fowExposedArea.isEmpty()) {
+        this.fowExposedAreaGeometry = null;
+      } else {
+        try {
+          this.fowExposedAreaGeometry =
+              PreparedGeometryFactory.prepare(GeometryUtil.toJts(fowExposedArea));
+        } catch (Exception e) {
+          log.info("FoW Geometry oh oh: ", e);
+        }
+      }
+    }
   }
 
   /**
