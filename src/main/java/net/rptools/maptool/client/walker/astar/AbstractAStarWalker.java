@@ -229,7 +229,7 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
 
   @Override
   protected List<CellPoint> calculatePath(CellPoint start, CellPoint goal) {
-    return calculatePath(
+    return prepareAndSearch(
         start,
         goal,
         this::updateFromDesktop,
@@ -239,8 +239,19 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
   }
 
   /**
-   * Calculates a restricted path using caller-supplied information. The caller owns the walker and
-   * must serialize calculations and changes to the native zone.
+   * Calculates a restricted path using caller-supplied information.
+   *
+   * <p>An unreachable, timed-out, or interrupted search returns a fallback list containing the
+   * start and goal, sets the supplied goal's A* cancellation flag, and sets the walker distance to
+   * zero. Check the final cell's cancellation flag before using the result as a route. The caller
+   * owns both mutable endpoints and must keep them stable during the call. Use a fresh goal for
+   * each request, since failure mutates it and the fallback list retains both supplied endpoints.
+   *
+   * <p>The caller owns the walker and must serialize calculations and changes to the native zone.
+   * Reuse the same topology revision object only while the supplied topology, movement policy, and
+   * acting token remain unchanged. Terrain modifiers and units per cell are captured when the
+   * walker is constructed. Create a new walker when that information changes during the model's
+   * lifetime.
    */
   List<CellPoint> calculatePath(CellPoint start, CellPoint goal, CalculationInputs inputs) {
     Objects.requireNonNull(inputs);
@@ -249,7 +260,7 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
     restrictMovement = true;
     terrainModifiersIgnored = inputs.terrainModifiersIgnored();
     try {
-      return calculatePath(
+      return prepareAndSearch(
           start,
           goal,
           () -> {
@@ -265,7 +276,7 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
     }
   }
 
-  private List<CellPoint> calculatePath(
+  private List<CellPoint> prepareAndSearch(
       CellPoint start,
       CellPoint goal,
       Runnable refresh,
@@ -300,7 +311,7 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
           });
     }
 
-    return calculatePath(
+    return searchPath(
         start,
         goal,
         timeOut,
@@ -311,7 +322,7 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
         desktopDebugEffects);
   }
 
-  private List<CellPoint> calculatePath(
+  private List<CellPoint> searchPath(
       CellPoint start,
       CellPoint goal,
       long timeOut,

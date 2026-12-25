@@ -244,6 +244,68 @@ class AbstractAStarWalkerIndependentTest {
   }
 
   @Test
+  void desktopAndExplicitCalculationsDoNotReuseIncompatibleGeometryOnTheSameWalker() {
+    var zone = zone(new SquareGrid());
+    zone.setHasFog(true);
+    var start = new CellPoint(0, 0);
+    var goal = new CellPoint(1, 0);
+    var startOnly = new Area(zone.getGrid().getBounds(start));
+    var walls = detourWall(zone);
+    var revision = new Object();
+    var builds = new AtomicInteger();
+    Supplier<MovementBlockingTopology> explicitTopology =
+        () -> {
+          builds.incrementAndGet();
+          return new MovementBlockingTopology(walls, List.of());
+        };
+
+    try (var walker = squareWalker(zone)) {
+      assertDetour(
+          zone,
+          walker,
+          calculate(walker, start, goal, revision, explicitTopology, Optional.empty()));
+      assertUnreachable(
+          zone,
+          walker,
+          calculate(
+              walker,
+              start,
+              new CellPoint(1, 0),
+              revision,
+              explicitTopology,
+              Optional.of(startOnly)),
+          start,
+          goal);
+      assertEquals(1, builds.get());
+
+      // Without a renderer, the desktop path must drop both explicit restrictions.
+      var frame = mock(MapToolFrame.class);
+      var player = mock(LocalPlayer.class);
+      try (var mapTool = mockStatic(MapTool.class)) {
+        mapTool.when(MapTool::getFrame).thenReturn(frame);
+        mapTool.when(MapTool::getPlayer).thenReturn(player);
+        walker.setWaypoints(new CellPoint(0, 0), new CellPoint(0, 0));
+        walker.replaceLastWaypoint(
+            new CellPoint(1, 0), true, Set.of(TerrainModifierOperation.NONE), null);
+        assertPath(
+            zone, walker, walker.getPath().getCellPath(), List.of(start, goal), List.of(0.0, 1.0));
+      }
+
+      // A renderer supplies its own fog restriction, with no movement-blocking walls.
+      var desktop = desktopPath(zone, walker, startOnly, Set.of(TerrainModifierOperation.NONE));
+      assertUnreachable(zone, walker, desktop, start, goal);
+
+      // Returning to explicit mode rebuilds its topology and drops the desktop fog.
+      assertDetour(
+          zone,
+          walker,
+          calculate(
+              walker, start, new CellPoint(1, 0), revision, explicitTopology, Optional.empty()));
+      assertEquals(2, builds.get());
+    }
+  }
+
+  @Test
   void addExemptionMatchesDesktopWithoutRebuildingTopology() {
     var zone = zone(new SquareGrid());
     var start = new CellPoint(0, 0);
