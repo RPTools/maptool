@@ -182,8 +182,8 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(UpdateTokenMoveMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          var keyToken = GUID.valueOf(msg.getKeyTokenId());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
+          var keyToken = GUID.fromDto(msg.getKeyTokenId());
 
           var renderer = MapTool.getFrame().getZoneRenderer(zoneGUID);
           renderer.updateMoveSelectionSet(
@@ -194,8 +194,8 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(UpdateExposedAreaMetaMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          var tokenGUID = msg.hasTokenGuid() ? GUID.valueOf(msg.getTokenGuid().getValue()) : null;
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
+          var tokenGUID = msg.hasTokenGuid() ? GUID.fromDto(msg.getTokenGuid()) : null;
           var area = Mapper.map(msg.getArea());
 
           var zone = client.getCampaign().getZone(zoneGUID);
@@ -235,8 +235,8 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(UpdateTokenInitiativeMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          var tokenGUID = GUID.valueOf(msg.getTokenGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
+          var tokenGUID = GUID.fromDto(msg.getTokenGuid());
 
           var zone = client.getCampaign().getZone(zoneGUID);
           if (zone == null) {
@@ -310,8 +310,8 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(ToggleTokenMoveWaypointMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          var keyToken = GUID.valueOf(msg.getKeyTokenId());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
+          var keyToken = GUID.fromDto(msg.getKeyTokenId());
           ZonePoint zp = new ZonePoint(msg.getPoint().getX(), msg.getPoint().getY());
 
           var renderer = MapTool.getFrame().getZoneRenderer(zoneGUID);
@@ -322,8 +322,8 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(StopTokenMoveMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          var keyToken = GUID.valueOf(msg.getKeyTokenId());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
+          var keyToken = GUID.fromDto(msg.getKeyTokenId());
 
           var renderer = MapTool.getFrame().getZoneRenderer(zoneGUID);
           renderer.removeMoveSelectionSet(keyToken);
@@ -334,10 +334,10 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           var playerId = msg.getPlayerId();
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          var keyToken = GUID.valueOf(msg.getKeyTokenId());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
+          var keyToken = GUID.fromDto(msg.getKeyTokenId());
           var selectedSet =
-              msg.getSelectedTokensList().stream().map(GUID::valueOf).collect(Collectors.toSet());
+              msg.getSelectedTokensList().stream().map(GUID::fromDto).collect(Collectors.toSet());
 
           var renderer = MapTool.getFrame().getZoneRenderer(zoneGUID);
           renderer.addMoveSelectionSet(playerId, keyToken, selectedSet);
@@ -357,7 +357,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(SetZoneVisibilityMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
           boolean visible = msg.getIsVisible();
 
           var zone = client.getCampaign().getZone(zoneGUID);
@@ -390,8 +390,8 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(UndoDrawMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          GUID drawableId = GUID.valueOf(msg.getDrawableGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
+          GUID drawableId = GUID.fromDto(msg.getDrawableGuid());
 
           var zone = client.getCampaign().getZone(zoneGUID);
           if (zone == null) {
@@ -408,7 +408,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(UpdateDrawingMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
           Pen p = Pen.fromDto(msg.getPen());
           DrawnElement de = DrawnElement.fromDto(msg.getDrawing());
 
@@ -524,7 +524,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(SetZoneHasFowMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
           boolean hasFog = msg.getHasFow();
 
           var zone = client.getCampaign().getZone(zoneGUID);
@@ -541,7 +541,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(SetZoneGridSizeMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
           int xOffset = msg.getXOffset();
           int yOffset = msg.getYOffset();
           int size = msg.getSize();
@@ -562,7 +562,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(SetVisionTypeMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
           VisionType visionType = VisionType.valueOf(msg.getVision().name());
 
           var zone = client.getCampaign().getZone(zoneGUID);
@@ -595,10 +595,10 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(SetFowMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
           var area = Mapper.map(msg.getArea());
           var selectedTokens =
-              msg.getSelectedTokensList().stream().map(GUID::valueOf).collect(Collectors.toSet());
+              msg.getSelectedTokensList().stream().map(GUID::fromDto).collect(Collectors.toSet());
 
           var zone = client.getCampaign().getZone(zoneGUID);
           if (zone == null) {
@@ -622,7 +622,7 @@ public class ClientMessageHandler implements MessageHandler {
     EventQueue.invokeLater(
         () -> {
           if (msg.hasLandingMapId()) {
-            client.getCampaign().setLandingMapId(GUID.valueOf(msg.getLandingMapId()));
+            client.getCampaign().setLandingMapId(GUID.fromDto(msg.getLandingMapId()));
           } else {
             client.getCampaign().setLandingMapId(null);
           }
@@ -643,7 +643,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(SetBoardMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
 
           var zone = client.getCampaign().getZone(zoneGUID);
           if (zone == null) {
@@ -659,7 +659,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(RestoreZoneViewMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
           MapTool.getFrame().getZoneRenderer(zoneGUID).restoreView();
         });
   }
@@ -667,7 +667,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(RenameZoneMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
           String name = msg.getName();
 
           var zone = client.getCampaign().getZone(zoneGUID);
@@ -683,7 +683,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(RemoveZoneMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
 
           var zone = client.getCampaign().removeZone(zoneGUID);
           if (zone == null) {
@@ -706,9 +706,9 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(RemoveTokensMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
           var tokenGUIDs =
-              msg.getTokenGuidList().stream().map(GUID::valueOf).collect(Collectors.toList());
+              msg.getTokenGuidList().stream().map(GUID::fromDto).collect(Collectors.toList());
 
           var zone = client.getCampaign().getZone(zoneGUID);
           if (zone == null) {
@@ -723,8 +723,8 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(RemoveLabelMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
-          GUID labelGUID = GUID.valueOf(msg.getLabelGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
+          GUID labelGUID = GUID.fromDto(msg.getLabelGuid());
 
           var zone = client.getCampaign().getZone(zoneGUID);
           if (zone == null) {
@@ -757,7 +757,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(PutLabelMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
           Label label = Label.fromDto(msg.getLabel());
 
           var zone = client.getCampaign().getZone(zoneGUID);
@@ -846,10 +846,10 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(HideFowMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
           var area = Mapper.map(msg.getArea());
           var selectedTokens =
-              msg.getTokenGuidList().stream().map(GUID::valueOf).collect(Collectors.toSet());
+              msg.getTokenGuidList().stream().map(GUID::fromDto).collect(Collectors.toSet());
 
           var zone = client.getCampaign().getZone(zoneGUID);
           if (zone == null) {
@@ -864,10 +864,10 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(ExposeFowMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
           Area area = Mapper.map(msg.getArea());
           var selectedTokens =
-              msg.getTokenGuidList().stream().map(GUID::valueOf).collect(Collectors.toSet());
+              msg.getTokenGuidList().stream().map(GUID::fromDto).collect(Collectors.toSet());
 
           var zone = client.getCampaign().getZone(zoneGUID);
           if (zone == null) {
@@ -897,7 +897,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(EnforceZoneViewMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
           int x = msg.getX();
           int y = msg.getY();
           double scale = msg.getScale();
@@ -919,7 +919,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(EnforceZoneMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
 
           var zone = client.getCampaign().getZone(zoneGUID);
           if (zone == null) {
@@ -943,7 +943,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(PutTokenMsg putTokenMsg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(putTokenMsg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(putTokenMsg.getZoneGuid());
           var token = Token.fromDto(putTokenMsg.getToken());
 
           var zone = client.getCampaign().getZone(zoneGUID);
@@ -959,7 +959,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(EditTokenMsg editTokenMsg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(editTokenMsg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(editTokenMsg.getZoneGuid());
           var token = Token.fromDto(editTokenMsg.getToken());
 
           var zone = client.getCampaign().getZone(zoneGUID);
@@ -975,7 +975,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(DrawMsg drawMsg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(drawMsg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(drawMsg.getZoneGuid());
           Pen pen = Pen.fromDto(drawMsg.getPen());
           Drawable drawable = Drawable.fromDto(drawMsg.getDrawable());
 
@@ -992,7 +992,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(ClearExposedAreaMsg clearExposedAreaMsg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(clearExposedAreaMsg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(clearExposedAreaMsg.getZoneGuid());
           var globalOnly = clearExposedAreaMsg.getGlobalOnly();
 
           var zone = client.getCampaign().getZone(zoneGUID);
@@ -1007,7 +1007,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(ClearAllDrawingsMsg clearAllDrawingsMsg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(clearAllDrawingsMsg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(clearAllDrawingsMsg.getZoneGuid());
           var layer = Zone.Layer.valueOf(clearAllDrawingsMsg.getLayer());
 
           var zone = client.getCampaign().getZone(zoneGUID);
@@ -1023,7 +1023,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(ChangeZoneDisplayNameMsg changeZoneDisplayNameMsg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(changeZoneDisplayNameMsg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(changeZoneDisplayNameMsg.getZoneGuid());
           String displayName = changeZoneDisplayNameMsg.getName();
 
           var zone = client.getCampaign().getZone(zoneGUID);
@@ -1039,7 +1039,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(UpdateMaskTopologyMsg updateMaskTopologyMsg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(updateMaskTopologyMsg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(updateMaskTopologyMsg.getZoneGuid());
           var area = Mapper.map(updateMaskTopologyMsg.getArea());
           var erase = updateMaskTopologyMsg.getErase();
           var topologyType = Zone.TopologyType.valueOf(updateMaskTopologyMsg.getType().name());
@@ -1065,7 +1065,10 @@ public class ClientMessageHandler implements MessageHandler {
 
   private void handle(UpdatePlayerStatusMsg updatePlayerStatusMsg) {
     var playerName = updatePlayerStatusMsg.getPlayer();
-    var zoneGUID = GUID.valueOf(updatePlayerStatusMsg.getZoneGuid());
+    var zoneGUID =
+        updatePlayerStatusMsg.hasZoneGuid()
+            ? GUID.fromDto(updatePlayerStatusMsg.getZoneGuid())
+            : null;
     var loaded = updatePlayerStatusMsg.getLoaded();
 
     Player player =
@@ -1089,7 +1092,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(SetWallTopologyMsg setWallTopologyMsg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneId = new GUID(setWallTopologyMsg.getZoneGuid());
+          var zoneId = GUID.fromDto(setWallTopologyMsg.getZoneGuid());
           var topology = WallTopology.fromDto(setWallTopologyMsg.getTopology());
 
           var zone = client.getCampaign().getZone(zoneId);
@@ -1105,7 +1108,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(UpdateWallDataMsg updateWallDataMsg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneId = new GUID(updateWallDataMsg.getZoneGuid());
+          var zoneId = GUID.fromDto(updateWallDataMsg.getZoneGuid());
           var wall = Wall.fromDto(updateWallDataMsg.getWall());
 
           var zone = client.getCampaign().getZone(zoneId);
@@ -1138,7 +1141,7 @@ public class ClientMessageHandler implements MessageHandler {
   private void handle(SetShowCoordinatesMsg msg) {
     EventQueue.invokeLater(
         () -> {
-          var zoneGUID = GUID.valueOf(msg.getZoneGuid());
+          var zoneGUID = GUID.fromDto(msg.getZoneGuid());
           ShowCoordinates showCoordinates =
               ShowCoordinates.valueOf(msg.getShowCoordinates().name());
 
