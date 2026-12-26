@@ -197,6 +197,37 @@ public class CampaignPropertiesDialogTest {
   }
 
   @Test
+  void duplicateNameShowsFeedbackAboveTableAndEscapeRestoresName() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var panel = new TokenPropertiesManagementPanel();
+          panel.copyCampaignToUI(sampleCampaign().getCampaignProperties());
+          panel.getTokenTypeList().setSelectedValue("Basic", true);
+          var table = panel.getTokenPropertiesTable();
+          assertTrue(table.editCellAt(0, 0));
+          var field = (JTextField) table.getEditorComponent();
+          field.setText("corruption");
+          field.postActionEvent();
+
+          var card = panel.getTableScrollPane().getParent();
+          var layout = (java.awt.BorderLayout) card.getLayout();
+          var error = (javax.swing.JLabel) layout.getLayoutComponent(java.awt.BorderLayout.NORTH);
+          assertTrue(error.isVisible());
+          assertTrue(error.getText().contains("corruption"));
+          assertTrue(table.isEditing());
+
+          var escape = javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0);
+          var actionKey = table.getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+              .get(escape);
+          table.getActionMap().get(actionKey).actionPerformed(
+              new java.awt.event.ActionEvent(table, java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
+          assertFalse(table.isEditing());
+          assertFalse(error.isVisible());
+          assertEquals("Morale", table.getValueAt(0, 0));
+        });
+  }
+
+  @Test
   void panelReloadPreservesSelectionAndOtherTabEdits() throws Exception {
     SwingUtilities.invokeAndWait(
         () -> {

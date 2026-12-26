@@ -144,7 +144,8 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     var scrollPane = getTableScrollPane();
     cards.remove(scrollPane);
     tableCard.add(scrollPane, BorderLayout.CENTER);
-    tableCard.add(tableError, BorderLayout.SOUTH);
+    // Keep feedback above the rows, even when the selected row is near the bottom.
+    tableCard.add(tableError, BorderLayout.NORTH);
     tableError.setVisible(false);
     cards.setLayout(layout);
     cards.add(tableCard, "table");
@@ -616,8 +617,13 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
                 int row = propertyTable.convertRowIndexToModel(propertyTable.getEditingRow());
                 String error =
                     getTokenPropertiesTableModel().getNameError(nameField.getText(), row);
-                tableError.setText(error);
+                String feedback =
+                    error == null
+                        ? null
+                        : I18N.getText("campaignPropertiesTable.error.recover", error);
+                tableError.setText(feedback);
                 tableError.setVisible(error != null);
+                nameField.getAccessibleContext().setAccessibleDescription(feedback);
                 if (error != null) {
                   EventQueue.invokeLater(nameField::requestFocusInWindow);
                   return false;
@@ -628,6 +634,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
               @Override
               public void cancelCellEditing() {
                 tableError.setVisible(false);
+                nameField.getAccessibleContext().setAccessibleDescription(null);
                 super.cancelCellEditing();
               }
             });
