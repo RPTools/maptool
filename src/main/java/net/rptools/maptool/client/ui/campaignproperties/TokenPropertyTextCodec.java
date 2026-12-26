@@ -118,11 +118,18 @@ final class TokenPropertyTextCodec {
       Row row = line.startsWith(JSON_ROW) ? parseJson(line, number) : parseShorthand(line, number);
       if (row.error() != null) {
         errors.add(row.error());
-      } else if (!hasSupportedEditorPermissions(row.property(), existing)) {
-        errors.add(new Diagnostic(number, "campaignPropertiesText.error.editorPermission"));
       } else {
         properties.add(row.property());
         lines.add(number);
+      }
+    }
+    var existingNames = new HashSet<>(existing.stream().map(TokenProperty::getName).toList());
+    var parsedNames = new HashSet<>(properties.stream().map(TokenProperty::getName).toList());
+    var removed = existing.stream().filter(p -> !parsedNames.contains(p.getName())).toList();
+    var added = properties.stream().filter(p -> !existingNames.contains(p.getName())).toList();
+    for (int row = 0; row < properties.size(); row++) {
+      if (!hasSupportedEditorPermissions(properties.get(row), existing, removed, added)) {
+        errors.add(new Diagnostic(lines.get(row), "campaignPropertiesText.error.editorPermission"));
       }
     }
     for (var problem : TokenPropertyDefinitions.validateNames(properties)) {
@@ -254,16 +261,37 @@ final class TokenPropertyTextCodec {
   }
 
   private static boolean hasSupportedEditorPermissions(
-      TokenProperty property, List<TokenProperty> existing) {
+      TokenProperty property,
+      List<TokenProperty> existing,
+      List<TokenProperty> removed,
+      List<TokenProperty> added) {
     var view = property.getEditorViewPermission();
     var edit = property.getEditorEditPermission();
-    return TokenPropertyDefinitions.hasSupportedEditorPermissions(view, edit)
+    if (TokenPropertyDefinitions.hasSupportedEditorPermissions(view, edit)
         || existing.stream()
             .anyMatch(
                 previous ->
                     Objects.equals(previous.getName(), property.getName())
                         && previous.getEditorViewPermission() == view
-                        && previous.getEditorEditPermission() == edit);
+                        && previous.getEditorEditPermission() == edit)) {
+      return true;
+    }
+    // Without row IDs, accept a rename only when the name is the sole change and the
+    // old and new rows match one-to-one. A row that still exists cannot license a copy.
+    if (!added.contains(property)) {
+      return false;
+    }
+    var definition = property.toDto().toBuilder().clearName().build();
+    return countMatchingDefinitions(removed, definition) == 1
+        && countMatchingDefinitions(added, definition) == 1;
+  }
+
+  private static long countMatchingDefinitions(
+      List<TokenProperty> properties, TokenPropertyDto definition) {
+    return properties.stream()
+        .filter(property -> property.getName() != null)
+        .filter(property -> property.toDto().toBuilder().clearName().build().equals(definition))
+        .count();
   }
 
   private static boolean isPermission(String value) {

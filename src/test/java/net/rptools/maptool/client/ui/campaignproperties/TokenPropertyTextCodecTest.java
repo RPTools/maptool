@@ -143,7 +143,6 @@ class TokenPropertyTextCodecTest {
     model.setPropertyType("Basic");
     model.setValueAt(false, 0, 4);
     assertFalse(model.isCellEditable(0, 5));
-    model.setValueAt(true, 0, 5);
     assertEquals(Permissions.GM, property.getEditorEditPermission());
     assertRoundTrip(List.of(property));
 
@@ -151,6 +150,48 @@ class TokenPropertyTextCodecTest {
     model.setValueAt(true, 0, 5);
     assertEquals(Permissions.OWNER, property.getEditorEditPermission());
     assertRoundTrip(List.of(property));
+  }
+
+  @Test
+  void extendedEditorPermissionsSurviveUnrelatedTextEditsAndRenames() {
+    var property = new TokenProperty("Legacy");
+    property.setEditorViewPermission(Permissions.ALL);
+    property.setEditorEditPermission(Permissions.GM);
+    var renamed = new TokenProperty(property);
+    renamed.setName("RenamedLegacy");
+    var result =
+        TokenPropertyTextCodec.parse(
+            TokenPropertyTextCodec.format(List.of(renamed)) + "Morale\n", List.of(property));
+    assertTrue(result.errors().isEmpty());
+    assertEquals("RenamedLegacy", result.properties().getFirst().getName());
+    assertEquals(Permissions.ALL, result.properties().getFirst().getEditorViewPermission());
+    assertEquals(Permissions.GM, result.properties().getFirst().getEditorEditPermission());
+  }
+
+  @Test
+  void rejectsCopyAmbiguousRenameAndUnrelatedUseOfLegacyPermissions() {
+    var legacy = new TokenProperty("Legacy");
+    legacy.setEditorViewPermission(Permissions.ALL);
+    legacy.setEditorEditPermission(Permissions.GM);
+    legacy.setDefaultValue("original");
+    var renamed = new TokenProperty(legacy);
+    renamed.setName("Renamed");
+    var other = new TokenProperty(legacy);
+    other.setName("Other");
+
+    assertLegacyPermissionRejected(List.of(legacy, renamed), List.of(legacy));
+    assertLegacyPermissionRejected(List.of(renamed, other), List.of(legacy));
+    assertLegacyPermissionRejected(List.of(renamed), List.of(legacy, other));
+    renamed.setDefaultValue("different");
+    assertLegacyPermissionRejected(List.of(renamed), List.of(legacy));
+  }
+
+  private static void assertLegacyPermissionRejected(
+      List<TokenProperty> draft, List<TokenProperty> existing) {
+    var result = TokenPropertyTextCodec.parse(TokenPropertyTextCodec.format(draft), existing);
+    assertTrue(result.properties().isEmpty());
+    assertEquals(
+        "campaignPropertiesText.error.editorPermission", result.errors().getFirst().messageKey());
   }
 
   @Test

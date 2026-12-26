@@ -24,7 +24,7 @@ Coverage labels describe the evidence in the current tests:
 - **When:** Append `Morale:0`, `@Corruption (Cor):0`, and `FactionReputation`, then switch to Table.
 - **Then:** All three properties appear at the end in that order; Corruption has short name `Cor` and Owner stat-sheet visibility.
 - **Verify:** Compare the Table rows and fields, then switch back and compare the text buffer.
-- **Coverage:** **Partially automated** — `TokenPropertyTextCodecTest.readsShorthandInOrderWithOpaqueDefaults`, `CampaignPropertiesDialogTest.switchesViewsAndKeepsUnsavedEditsAcrossTypes`, and `CampaignPropertiesDialogTest.statSheetCheckboxesRoundTripThroughTextAndCampaignDto` cover parsing/order, switching, and permissions separately. No one test performs this exact full scenario.
+- **Coverage:** **Partially automated** — `TokenPropertyTextCodecTest.readsShorthandInOrderWithOpaqueDefaults`, `CampaignPropertiesDialogTest.switchesViewsAndKeepsUnsavedEditsAcrossTypes`, and `CampaignPropertiesDialogTest.statSheetPermissionsRoundTripThroughTableTextAndCampaignDto` cover parsing/order, switching, and permissions separately. No one test performs this exact full scenario.
 
 #### S06 — Edit, reorder, delete lines, and confirm empty-list deletion
 
@@ -48,7 +48,7 @@ Coverage labels describe the evidence in the current tests:
 - **When:** Edit both before OK; edit display name, newer stat-sheet permission, and a multiline default in Table; round-trip through Text.
 - **Then:** Each type retains its own draft, and rich field values are unchanged after the round-trip.
 - **Verify:** Compare each type’s ordered definitions and exact field values before applying; inspect the applied campaign afterward.
-- **Coverage:** **Partially automated** — `CampaignPropertiesDialogTest.switchesViewsAndKeepsUnsavedEditsAcrossTypes`, `CampaignPropertiesDialogTest.statSheetCheckboxesRoundTripThroughTextAndCampaignDto`, and `TokenPropertyTextCodecTest.formatsBasicAndRichDefinitionsLosslesslyAlongsideShorthand` cover separate pieces. The multi-type plus multiline-default workflow is not one tested path.
+- **Coverage:** **Partially automated** — `CampaignPropertiesDialogTest.switchesViewsAndKeepsUnsavedEditsAcrossTypes`, `CampaignPropertiesDialogTest.statSheetPermissionsRoundTripThroughTableTextAndCampaignDto`, and `TokenPropertyTextCodecTest.formatsBasicAndRichDefinitionsLosslesslyAlongsideShorthand` cover separate pieces. The multi-type plus multiline-default workflow is not one tested path.
 
 #### S16 — Existing Table row controls and editability
 
@@ -157,26 +157,40 @@ Coverage labels describe the evidence in the current tests:
 #### S14 — Table/Text permission parity and legacy permission preservation
 
 - **Given:** A normal new property and, separately, an existing legacy property with an editor permission combination not authorable by Table.
-- **When:** Disable player viewing, try an invalid new JSON permission combination, and add a different property/switch views with the legacy row present.
-- **Then:** Table and Text apply consistent new-property rules; player edit cannot remain enabled while viewing is off; the legacy row is preserved when unchanged.
-- **Verify:** Compare exact permission fields on parsed/model definitions before and after the unrelated edit.
-- **Coverage:** **Automated** — `TokenPropertyTextCodecTest.tableAndTextAgreeOnPlayerEditPermission`, `rejectsNewEditorPermissionsThatTheTableCannotAuthor`, and `preservesLegacyEditorPermissionsWhenApplyingAnUnrelatedTextEdit` test the named invariants.
+- **When:** Disable player viewing, try an invalid new JSON permission combination, and add another property or rename the legacy row in Text.
+- **Then:** Player edit clears when viewing is turned off. Text preserves the legacy permission pair for an existing row and for an unambiguous rename that changes only its name. A copy, ambiguous match, or unrelated new definition cannot reuse that pair.
+- **Verify:** Compare the exact editor permission fields and confirm rejected drafts produce an editor permission diagnostic.
+- **Coverage:** **Automated** — `TokenPropertyTextCodecTest` covers the Table permission transition, new combinations, unrelated edits, renames, and rejected copies and ambiguous matches.
 
-#### S27 — GM/Owner stat-sheet checkbox combinations and round-trip
+#### S27 — Stat-Sheet dropdown permissions and round-trip
 
-- **Given:** Four test properties.
-- **When:** Set the GM/Owner checkbox combinations to neither, GM, Owner, and both; edit another Text field, switch back, export/import `.mtprops`, and reopen.
-- **Then:** The combinations map to NONE, GM, OWNER, and ALL and retain order through the full file round-trip.
-- **Verify:** Compare both checkbox values and authoritative serialized permission values before and after import.
-- **Coverage:** **Partially automated** — `CampaignPropertiesDialogTest.statSheetCheckboxesRoundTripThroughTextAndCampaignDto` verifies all four combinations through Text and DTO conversion. It does not execute `.mtprops` file serialization/import or reopen.
+- **Given:** A GM editing a token property in Table.
+- **When:** Select each of the nine Stat-Sheet options, switch to Text, add an unrelated property, and switch back. Export and reimport `.mtprops` and reopen the dialog.
+- **Then:** Each option retains its exact permission value and the properties retain their order.
+- **Verify:** Compare the selected option and the serialized permission before and after import.
+- **Coverage:** **Partially automated** — `CampaignPropertiesDialogTest.statSheetPermissionsRoundTripThroughTableTextAndCampaignDto` checks the actual dropdown, a dirty Text round-trip, and DTO conversion for each value. File import and reopening remain manual.
 
 #### S28 — Preserve extended Stat-Sheet permission in Text
 
 - **Given:** A Text JSON property with `statSheetViewPermission` set to an extended permission such as ALLIED.
-- **When:** Switch to Table, inspect the unavailable permission display/tooltip, change another field, and return to Text.
-- **Then:** Table does not silently map the extended value to a checkbox combination; Text retains ALLIED.
-- **Verify:** Inspect Table display and tooltip, then compare the exact permission string in Text/model.
-- **Coverage:** **Partially automated** — `CampaignPropertiesDialogTest.statSheetCheckboxesRoundTripThroughTextAndCampaignDto` checks non-editability and DTO preservation for ALLIED. The specific dash/tooltip presentation is not asserted.
+- **When:** Switch to Table, inspect the selected dropdown option, change another field, and return to Text.
+- **Then:** Table displays Allies and Text retains `ALLIED`.
+- **Verify:** Compare the displayed value and the stored permission.
+- **Coverage:** **Partially automated** — `CampaignPropertiesDialogTest.statSheetPermissionsRoundTripThroughTableTextAndCampaignDto` verifies `ALLIED` through a dirty Text round-trip. Rendering the label in the running application remains a manual check.
+
+The property-level audience for each option follows [GateKeeper](../../src/main/java/net/rptools/maptool/model/permissions/GateKeeper.java).
+
+| Dropdown | Stored value | Audience |
+| --- | --- | --- |
+| None | `NONE` | Nobody |
+| GM | `GM` | GMs |
+| Owner | `OWNER` | GMs and owners |
+| Allies | `ALLIED` | GMs, owners, and allied non-owners |
+| All | `ALL` | Everyone |
+| Owner Only | `OWNER_ONLY` | Owners only |
+| Allies Only | `ALLIED_ONLY` | Allied non-owners only |
+| Owner and Allies Only | `OWNER_ALLIED_ONLY` | Owners and allied non-owners |
+| Opponents | `OPPONENT_ONLY` | Opposing non-owners only |
 
 ### Import, export, and campaign persistence
 
@@ -218,7 +232,7 @@ Coverage labels describe the evidence in the current tests:
 - **When:** Apply, save a `.cmpgn`, close/reopen it, export `.mtprops`, and import into a fresh disposable campaign.
 - **Then:** Definitions and representative output remain equivalent after each persistence boundary.
 - **Verify:** Load the saved campaign and imported properties from disk and compare definitions, order, and representative outputs.
-- **Coverage:** **Partially automated** — `TokenPropertiesTest.testDto`, `CampaignPropertiesDialogTest.statSheetCheckboxesRoundTripThroughTextAndCampaignDto`, and codec round-trip tests verify in-memory DTO/codec pieces. No located test performs this full disk-backed campaign and archive round-trip.
+- **Coverage:** **Partially automated** — `TokenPropertiesTest.testDto`, `CampaignPropertiesDialogTest.statSheetPermissionsRoundTripThroughTableTextAndCampaignDto`, and codec round-trip tests verify in-memory DTO/codec pieces. No located test performs this full disk-backed campaign and archive round-trip.
 
 #### S23 — Invalid Lights via OK retains both Text and Light drafts
 
@@ -299,7 +313,7 @@ These cases were reported during the manual acceptance effort and have correspon
 - **Repeated duplication and Add/Rename name collisions could overwrite or alias types:** `repeatedDuplicationKeepsFirstCopiesEdits`, `addAndRenameKeepExistingTypeWhenNameCollides`, and `duplicateOwnsItsDefinitions` cover those defects.
 - **Import dirty-state checks omitted default type or stat-sheet metadata:** `decliningImportPreservesPendingPanelMetadata` covers these pending settings.
 - **Duplicate Table names could leave the user without feedback; footer controls could overlap at narrow widths:** `duplicateNameShowsFeedbackAboveTableAndEscapeRestoresName` and `footerWrapsAtNarrowWidthsAndReturnsToOneRow` protect these paths.
-- **Checkbox presentation replaced a single Stat-Sheet selector:** `statSheetCheckboxesRoundTripThroughTextAndCampaignDto` protects four standard values and preservation of an extended permission. Tooltip presentation and real `.mtprops` round-trip remain manual/gap items.
+- **The replacement checkboxes exposed only four Stat-Sheet values.** The upstream dropdown is restored, and `statSheetPermissionsRoundTripThroughTableTextAndCampaignDto` protects all nine options and their round-trip through Text. A real `.mtprops` round-trip remains a manual check.
 
 ## Relevant implementation and test references
 
@@ -326,7 +340,7 @@ Run focused checks proportional to the code touched. Add the full suite when a c
 | Campaign Properties UI or Table/Text workflow | `CampaignPropertiesDialogTest` and `CampaignPropertiesWorkflowTest`; add `TokenPropertyTextCodecTest` when parsing/formatting is affected. Manually check actual focus/layout when widgets or window sizing change. |
 | Import/export behavior | `CampaignPropertiesWorkflowTest`, plus a real archive round-trip when changing archive encoding, merge, chooser, or cancellation behavior. |
 | Campaign serialization | `PersistenceUtil` campaign save/load tests and DTO/model tests; include a disk-backed CampaignProperties round-trip. |
-| Permission behavior | `TokenPropertiesTest`, `TokenPropertyTextCodecTest`, and `CampaignPropertiesDialogTest.statSheetCheckboxesRoundTripThroughTextAndCampaignDto`; manually inspect UI presentation when permission controls/tooltips change. |
+| Permission behavior | `TokenPropertiesTest`, `TokenPropertyTextCodecTest`, and `CampaignPropertiesDialogTest.statSheetPermissionsRoundTripThroughTableTextAndCampaignDto`; manually inspect UI presentation when permission controls/tooltips change. |
 | Campaign synchronization | No dedicated coverage is established by this Campaign Properties inventory. Add/extend server/client synchronization tests around the authoritative campaign update message and verify a connected-client scenario when the wire behavior changes. Do not infer synchronization coverage from local dialog tests. |
 
 Examples from the repository root:

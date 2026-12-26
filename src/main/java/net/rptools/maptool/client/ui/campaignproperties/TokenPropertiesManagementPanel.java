@@ -23,13 +23,13 @@ import java.util.stream.Stream;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
 import javax.swing.text.BadLocationException;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.swing.AbeillePanel;
+import net.rptools.maptool.client.swing.TableCellEditorEnumCombo;
 import net.rptools.maptool.client.swing.TextFieldEditorWithPopup;
 import net.rptools.maptool.client.swing.table.MultiLineTableHeaderRenderer;
 import net.rptools.maptool.client.ui.campaignproperties.TokenPropertiesTableModel.LargeEditableText;
@@ -604,31 +604,8 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
 
     propertyTable.setDefaultEditor(
         LargeEditableText.class, new TextFieldEditorWithPopup().getAsCellEditor());
-    var checkBoxRenderer = propertyTable.getDefaultRenderer(Boolean.class);
-    var textRenderer = new DefaultTableCellRenderer();
-    TableCellRenderer statSheetRenderer =
-        (table, value, selected, focused, row, column) -> {
-          if (value instanceof Permissions permission) {
-            var label =
-                (JLabel)
-                    textRenderer.getTableCellRendererComponent(
-                        table, "—", selected, focused, row, column);
-            label.setHorizontalAlignment(SwingConstants.CENTER);
-            label.setToolTipText(
-                I18N.getText(
-                    "campaignPropertiesTable.statSheet.editExtendedInText",
-                    permission.getDisplayName()));
-            return label;
-          }
-          return checkBoxRenderer.getTableCellRendererComponent(
-              table, value, selected, focused, row, column);
-        };
-    for (int column :
-        new int[] {
-          TokenPropertiesTableModel.STAT_SHEET_GM, TokenPropertiesTableModel.STAT_SHEET_OWNER
-        }) {
-      propertyTable.getColumnModel().getColumn(column).setCellRenderer(statSheetRenderer);
-    }
+    propertyTable.setDefaultEditor(
+        Permissions.class, new TableCellEditorEnumCombo(Permissions.class, true));
     var nameField = new JTextField();
     propertyTable
         .getColumnModel()

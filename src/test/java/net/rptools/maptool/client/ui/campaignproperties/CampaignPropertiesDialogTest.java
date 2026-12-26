@@ -236,7 +236,7 @@ public class CampaignPropertiesDialogTest {
   }
 
   @Test
-  void statSheetCheckboxesRoundTripThroughTextAndCampaignDto() throws Exception {
+  void statSheetPermissionsRoundTripThroughTableTextAndCampaignDto() throws Exception {
     SwingUtilities.invokeAndWait(
         () -> {
           var campaign = sampleCampaign();
@@ -248,24 +248,39 @@ public class CampaignPropertiesDialogTest {
           panel.copyCampaignToUI(campaign.getCampaignProperties());
           panel.getTokenTypeList().setSelectedValue("Basic", true);
           var table = panel.getTokenPropertiesTable();
-          int gmColumn = TokenPropertiesTableModel.STAT_SHEET_GM;
-          int ownerColumn = TokenPropertiesTableModel.STAT_SHEET_OWNER;
-          assertFalse(table.isCellEditable(1, gmColumn));
-          assertFalse(table.isCellEditable(1, ownerColumn));
+          int statSheetColumn = TokenPropertiesTableModel.STAT_SHEET;
+          assertEquals(7, table.getColumnCount());
+          assertEquals(Permissions.class, table.getColumnClass(statSheetColumn));
+          assertTrue(table.isCellEditable(1, statSheetColumn));
 
-          for (var permission :
-              List.of(Permissions.NONE, Permissions.GM, Permissions.ALL, Permissions.OWNER)) {
-            boolean gm = permission == Permissions.GM || permission == Permissions.ALL;
-            boolean owner = permission == Permissions.OWNER || permission == Permissions.ALL;
-            table.setValueAt(gm, 0, gmColumn);
-            table.setValueAt(owner, 0, ownerColumn);
+          var permissions =
+              List.of(
+                  Permissions.NONE,
+                  Permissions.GM,
+                  Permissions.OWNER,
+                  Permissions.ALLIED,
+                  Permissions.ALL,
+                  Permissions.OWNER_ONLY,
+                  Permissions.ALLIED_ONLY,
+                  Permissions.OWNER_ALLIED_ONLY,
+                  Permissions.OPPONENT_ONLY);
+          for (var permission : permissions) {
+            assertTrue(table.editCellAt(0, statSheetColumn));
+            var dropdown = (JComboBox<?>) table.getEditorComponent();
+            assertTrue(dropdown.isEnabled());
+            assertEquals(permissions.size(), dropdown.getItemCount());
+            for (int index = 0; index < permissions.size(); index++) {
+              assertEquals(permissions.get(index), dropdown.getItemAt(index));
+            }
+            dropdown.setSelectedItem(permission);
+            assertTrue(table.getCellEditor().stopCellEditing());
 
             modeButton(panel, "textModeButton").doClick(0);
-            // Make the buffer dirty so switching back exercises the parser.
-            findComponent(panel, RTextArea.class).append("\n");
+            var addedName = "RoundTrip" + permission.ordinal();
+            findComponent(panel, RTextArea.class).append(addedName + "\n");
             modeButton(panel, "tableModeButton").doClick(0);
-            assertEquals(gm, table.getValueAt(0, gmColumn));
-            assertEquals(owner, table.getValueAt(0, ownerColumn));
+            assertEquals(addedName, table.getValueAt(table.getRowCount() - 1, 0));
+            assertEquals(permission, table.getValueAt(0, statSheetColumn));
 
             var saved = new Campaign();
             panel.copyUIToCampaign(saved);
