@@ -35,6 +35,8 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
   public record LargeEditableText(String text) {}
 
   @Serial private static final long serialVersionUID = 3256444702936019250L;
+  static final int STAT_SHEET_GM = 6;
+  static final int STAT_SHEET_OWNER = 7;
 
   /**
    * Copy of the token type map from the campaign properties. This is used to populate the table. We
@@ -64,7 +66,7 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
 
   @Override
   public int getColumnCount() {
-    return 7;
+    return 8;
   }
 
   @Override
@@ -78,7 +80,8 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
       case 3 -> property.getDefaultValue();
       case 4 -> property.getEditorViewPermission().equals(Permissions.OWNER);
       case 5 -> property.getEditorEditPermission().equals(Permissions.OWNER);
-      case 6 -> property.getStatSheetViewPermission();
+      case STAT_SHEET_GM, STAT_SHEET_OWNER ->
+          statSheetCheckbox(property.getStatSheetViewPermission(), columnIndex);
       default -> null;
     };
   }
@@ -91,7 +94,8 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
       case 3 -> I18N.getText("campaignPropertiesTable.column.default.description");
       case 4 -> I18N.getText("campaignPropertiesTable.column.playerViewable.description");
       case 5 -> I18N.getText("campaignPropertiesTable.column.playerEditable.description");
-      case 6 -> I18N.getText("campaignPropertiesTable.column.statSheet.description");
+      case STAT_SHEET_GM, STAT_SHEET_OWNER ->
+          I18N.getText("campaignPropertiesTable.column.statSheet.checkboxes");
       default -> "";
     };
   }
@@ -105,7 +109,8 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
       case 3 -> I18N.getText("campaignPropertiesTable.column.defaultValue");
       case 4 -> I18N.getText("campaignPropertiesTable.column.playerViewable");
       case 5 -> I18N.getText("campaignPropertiesTable.column.playerEditable");
-      case 6 -> I18N.getText("campaignPropertiesTable.column.statSheetVisibility");
+      case STAT_SHEET_GM -> I18N.getText("campaignPropertiesTable.column.statSheetGm");
+      case STAT_SHEET_OWNER -> I18N.getText("campaignPropertiesTable.column.statSheetOwner");
       default -> "";
     };
   }
@@ -115,8 +120,7 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
     return switch (columnIndex) {
       case 0, 1, 2 -> String.class;
       case 3 -> LargeEditableText.class;
-      case 4, 5 -> Boolean.class;
-      case 6 -> Permissions.class;
+      case 4, 5, STAT_SHEET_GM, STAT_SHEET_OWNER -> Boolean.class;
       default -> null;
     };
   }
@@ -125,6 +129,9 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
   public boolean isCellEditable(int rowIndex, int columnIndex) {
     if (columnIndex == 5) {
       return (boolean) getValueAt(rowIndex, 4);
+    }
+    if (columnIndex == STAT_SHEET_GM || columnIndex == STAT_SHEET_OWNER) {
+      return getValueAt(rowIndex, columnIndex) instanceof Boolean;
     }
     return true;
   }
@@ -150,6 +157,7 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
             tokenProperty.getEditorViewPermission(), tokenProperty.getEditorEditPermission())) {
           tokenProperty.setEditorEditPermission(Permissions.GM);
         }
+        fireTableCellUpdated(rowIndex, 5);
       }
       case 5 -> {
         var edit = (boolean) aValue ? Permissions.OWNER : Permissions.GM;
@@ -158,8 +166,35 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
           tokenProperty.setEditorEditPermission(edit);
         }
       }
-      case 6 -> tokenProperty.setStatSheetViewPermission((Permissions) aValue);
+      case STAT_SHEET_GM, STAT_SHEET_OWNER -> {
+        if (isCellEditable(rowIndex, columnIndex)) {
+          boolean gm =
+              columnIndex == STAT_SHEET_GM
+                  ? (boolean) aValue
+                  : (boolean) getValueAt(rowIndex, STAT_SHEET_GM);
+          boolean owner =
+              columnIndex == STAT_SHEET_OWNER
+                  ? (boolean) aValue
+                  : (boolean) getValueAt(rowIndex, STAT_SHEET_OWNER);
+          tokenProperty.setStatSheetViewPermission(
+              gm
+                  ? (owner ? Permissions.ALL : Permissions.GM)
+                  : (owner ? Permissions.OWNER : Permissions.NONE));
+          fireTableCellUpdated(rowIndex, columnIndex);
+        }
+      }
     }
+  }
+
+  private static Object statSheetCheckbox(Permissions permission, int column) {
+    return switch (permission) {
+      case NONE -> false;
+      case ALL -> true;
+      case GM -> column == STAT_SHEET_GM;
+      case OWNER -> column == STAT_SHEET_OWNER;
+      // Extended values can still be shown and edited in Text.
+      default -> permission;
+    };
   }
 
   String getNameError(String name, int row) {

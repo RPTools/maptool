@@ -37,6 +37,7 @@ import net.rptools.maptool.client.swing.table.*;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.Campaign;
 import net.rptools.maptool.model.TokenProperty;
+import net.rptools.maptool.model.permissions.Permissions;
 import org.fife.ui.rtextarea.RTextArea;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -162,7 +163,8 @@ public class CampaignPropertiesDialogTest {
 
           var tabs = (JTabbedPane) SwingUtilities.getAncestorOfClass(JTabbedPane.class, panel);
           tabs.setSelectedIndex(1);
-          ((net.rptools.maptool.client.swing.GenericDialog) SwingUtilities.getWindowAncestor(dialog))
+          ((net.rptools.maptool.client.swing.GenericDialog)
+                  SwingUtilities.getWindowAncestor(dialog))
               .getOKButton()
               .doClick(0);
           assertEquals(dialog.getComponent("propertiesPanel"), tabs.getSelectedComponent());
@@ -217,13 +219,62 @@ public class CampaignPropertiesDialogTest {
           assertTrue(table.isEditing());
 
           var escape = javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0);
-          var actionKey = table.getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
-              .get(escape);
-          table.getActionMap().get(actionKey).actionPerformed(
-              new java.awt.event.ActionEvent(table, java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
+          var actionKey =
+              table
+                  .getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+                  .get(escape);
+          table
+              .getActionMap()
+              .get(actionKey)
+              .actionPerformed(
+                  new java.awt.event.ActionEvent(
+                      table, java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
           assertFalse(table.isEditing());
           assertFalse(error.isVisible());
           assertEquals("Morale", table.getValueAt(0, 0));
+        });
+  }
+
+  @Test
+  void statSheetCheckboxesRoundTripThroughTextAndCampaignDto() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var campaign = sampleCampaign();
+          campaign
+              .getTokenPropertyList("Basic")
+              .get(1)
+              .setStatSheetViewPermission(Permissions.ALLIED);
+          var panel = new TokenPropertiesManagementPanel();
+          panel.copyCampaignToUI(campaign.getCampaignProperties());
+          panel.getTokenTypeList().setSelectedValue("Basic", true);
+          var table = panel.getTokenPropertiesTable();
+          int gmColumn = TokenPropertiesTableModel.STAT_SHEET_GM;
+          int ownerColumn = TokenPropertiesTableModel.STAT_SHEET_OWNER;
+          assertFalse(table.isCellEditable(1, gmColumn));
+          assertFalse(table.isCellEditable(1, ownerColumn));
+
+          for (var permission :
+              List.of(Permissions.NONE, Permissions.GM, Permissions.ALL, Permissions.OWNER)) {
+            boolean gm = permission == Permissions.GM || permission == Permissions.ALL;
+            boolean owner = permission == Permissions.OWNER || permission == Permissions.ALL;
+            table.setValueAt(gm, 0, gmColumn);
+            table.setValueAt(owner, 0, ownerColumn);
+
+            modeButton(panel, "textModeButton").doClick(0);
+            // Make the buffer dirty so switching back exercises the parser.
+            findComponent(panel, RTextArea.class).append("\n");
+            modeButton(panel, "tableModeButton").doClick(0);
+            assertEquals(gm, table.getValueAt(0, gmColumn));
+            assertEquals(owner, table.getValueAt(0, ownerColumn));
+
+            var saved = new Campaign();
+            panel.copyUIToCampaign(saved);
+            var definitions = saved.getTokenPropertyList("Basic");
+            assertEquals(
+                permission,
+                TokenProperty.fromDto(definitions.get(0).toDto()).getStatSheetViewPermission());
+            assertEquals(Permissions.ALLIED, definitions.get(1).getStatSheetViewPermission());
+          }
         });
   }
 
