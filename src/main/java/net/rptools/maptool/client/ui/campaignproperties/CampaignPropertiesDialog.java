@@ -197,6 +197,7 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
       return;
     }
     try {
+      var parsed = parseSettings();
       MapTool.getFrame()
           .showFilledGlassPane(
               new StaticMessageDialog("campaignPropertiesDialog.tokenTypeNameRename"));
@@ -205,7 +206,7 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
       } finally {
         MapTool.getFrame().hideGlassPane();
       }
-      copyUIToCampaign();
+      copyUIToCampaign(parsed);
       AssetManager.updateRepositoryList();
       dialogFactory.setDialogResult(GenericDialog.AFFIRM).closeDialog();
 
@@ -282,7 +283,24 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
     return this.getList("repoList");
   }
 
-  private void copyUIToCampaign() {
+  private record ParsedSettings(CategorizedLights lights, CategorizedHalos halos, Sights sights) {}
+
+  private ParsedSettings parseSettings() {
+    CategorizedLights existingLightSources = campaign.getLightSources();
+
+    CategorizedLights lights =
+        new LightSyntax().parseCategorizedLights(getLightPanel().getText(), existingLightSources);
+    CategorizedLights auras =
+        new AuraSyntax().parseCategorizedAuras(getAuraPanel().getText(), existingLightSources);
+    lights.addAll(auras);
+
+    CategorizedHalos oldCategorizedHalos = campaign.getCategorizedHalos();
+    CategorizedHalos halos =
+        new HaloSyntax().parseCategorizedHalos(getHaloPanel().getText(), oldCategorizedHalos);
+    return new ParsedSettings(lights, halos, new SightSyntax().parse(getSightPanel().getText()));
+  }
+
+  private void copyUIToCampaign(ParsedSettings parsed) {
     tokenPropertiesPanel.copyUIToCampaign(campaign);
 
     campaign.getRemoteRepositoryList().clear();
@@ -291,22 +309,9 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
       campaign.getRemoteRepositoryList().add(repo);
     }
 
-    CategorizedLights existingLightSources = campaign.getLightSources();
-
-    CategorizedLights lights =
-        new LightSyntax().parseCategorizedLights(getLightPanel().getText(), existingLightSources);
-    CategorizedLights auras =
-        new AuraSyntax().parseCategorizedAuras(getAuraPanel().getText(), existingLightSources);
-    lights.addAll(auras);
-    campaign.setLightSources(lights);
-
-    CategorizedHalos oldCategorizedHalos = campaign.getCategorizedHalos();
-    CategorizedHalos newCategorizedHalos =
-        new HaloSyntax().parseCategorizedHalos(getHaloPanel().getText(), oldCategorizedHalos);
-    campaign.setCategorizedHalos(newCategorizedHalos);
-
-    Sights sightMap = commitSightMap(getSightPanel().getText());
-    campaign.setSightTypes(sightMap);
+    campaign.setLightSources(parsed.lights());
+    campaign.setCategorizedHalos(parsed.halos());
+    campaign.setSightTypes(parsed.sights());
 
     tokenStatesController.copyUIToCampaign(campaign);
     tokenBarController.copyUIToCampaign(campaign);
@@ -318,10 +323,6 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
       zr.flushLight();
       MapTool.getFrame().refresh();
     }
-  }
-
-  private Sights commitSightMap(final String text) {
-    return new SightSyntax().parse(text);
   }
 
   private final JButton importPredefined =
@@ -355,7 +356,10 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
       return;
     }
     campaign.mergeCampaignProperties(properties);
-    copyCampaignToUI(properties);
+    var merged = campaign.getCampaignProperties();
+    // The merge combines repository URLs in the import object. Keep them in the dialog draft.
+    merged.setRemoteRepositoryList(properties.getRemoteRepositoryList());
+    copyCampaignToUI(merged);
   }
 
   private final ActionListener exportListener =
@@ -390,7 +394,7 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
           return;
         }
         try {
-          copyUIToCampaign();
+          copyUIToCampaign(parseSettings());
           if (selectedFile.getName().endsWith(".mtprops")) {
             PersistenceUtil.saveCampaignProperties(campaign, fileChooser.getSelectedFile());
             MapTool.showInformation("Properties Saved.");

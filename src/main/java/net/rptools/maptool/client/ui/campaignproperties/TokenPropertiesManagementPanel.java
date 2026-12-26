@@ -117,7 +117,15 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     var current = campaign.getTokenTypeMap();
     return hasDirtyText()
         || getTokenPropertiesTable().isEditing()
+        || !renameTypes.isEmpty()
+        || !Objects.equals(
+            defaultPropertyType, campaign.getCampaignProperties().getDefaultTokenPropertyType())
         || !current.keySet().equals(tokenTypeMap.keySet())
+        || tokenTypeStatSheetMap.entrySet().stream()
+            .anyMatch(
+                entry ->
+                    !Objects.equals(
+                        entry.getValue(), campaign.getTokenTypeDefaultSheetId(entry.getKey())))
         || tokenTypeMap.entrySet().stream()
             .anyMatch(
                 entry ->
@@ -379,7 +387,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
                   int seq = 1;
                   String name =
                       I18N.getText("campaignPropertiesDialog.newTokenTypeDefaultName", seq);
-                  while (tokenTypeMap.containsKey(name)) {
+                  while (hasTypeNameConflict(name, null)) {
                     seq++;
                     name = I18N.getText("campaignPropertiesDialog.newTokenTypeDefaultName", seq);
                   }
@@ -394,7 +402,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
                               null,
                               null,
                               name);
-                  if (newName != null) {
+                  if (newName != null && checkTypeName(newName, null)) {
                     tokenTypeMap.put(newName, new LinkedList<>());
                     updateTypeList(newName);
                   }
@@ -557,7 +565,12 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
                   log.info("Type Duplicate - button action");
                   var propertyType = (String) getTokenTypeList().getSelectedValue();
                   if (propertyType != null) {
-                    String newName = propertyType + "@";
+                    String baseName = propertyType + "@";
+                    String newName = baseName;
+                    int suffix = 2;
+                    while (hasTypeNameConflict(newName, null)) {
+                      newName = baseName + suffix++;
+                    }
                     tokenTypeMap.put(newName, copyDefinitions(tokenTypeMap.get(propertyType)));
                     updateTypeList(newName);
                   }
@@ -646,6 +659,12 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
           if (!finishEditing()) {
             return;
           }
+          var oldName = editingType;
+          var newName = field.getText();
+          if (!checkTypeName(newName, oldName)) {
+            field.selectAll();
+            return;
+          }
           int option =
               JOptionPane.showConfirmDialog(
                   this,
@@ -654,14 +673,29 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
                   JOptionPane.OK_CANCEL_OPTION,
                   JOptionPane.WARNING_MESSAGE);
           if (option == JOptionPane.OK_OPTION) {
-            var oldName = editingType;
-            var newName = field.getText();
             tokenTypeMap.put(newName, tokenTypeMap.remove(oldName));
             tokenTypeStatSheetMap.put(newName, tokenTypeStatSheetMap.remove(oldName));
             updateExistingTokenTypes(oldName, newName);
             updateTypeList(newName);
           }
         });
+  }
+
+  private boolean checkTypeName(String name, String currentName) {
+    if (hasTypeNameConflict(name, currentName)) {
+      JOptionPane.showMessageDialog(
+          this,
+          I18N.getText("campaignPropertiesDialog.tokenTypeNameExists", name),
+          I18N.getText("msg.title.messageDialogError"),
+          JOptionPane.ERROR_MESSAGE);
+      return false;
+    }
+    return true;
+  }
+
+  private boolean hasTypeNameConflict(String name, String currentName) {
+    return tokenTypeMap.keySet().stream()
+        .anyMatch(type -> !type.equals(currentName) && name.equalsIgnoreCase(type));
   }
 
   private void updateExistingTokenTypes(String oldName, String newName) {
