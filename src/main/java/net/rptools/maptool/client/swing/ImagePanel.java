@@ -286,7 +286,7 @@ public class ImagePanel extends JComponent
                   .paintAround(g, bounds.x, bounds.y, bounds.width, bounds.height);
             }
             // Decorations
-            Image[] decorations = model.getDecorations(i);
+            Image[] decorations = bounds.intersects(clipBounds) ? model.getDecorations(i) : null;
             if (decorations != null) {
               int offx = x;
               int offy = y + gridSize;

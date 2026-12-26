@@ -29,8 +29,10 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -77,6 +79,7 @@ public class ImageFileImagePanelModel implements ImagePanelModel {
   private boolean extractRenderedPages;
   private List<File> fileList = new ArrayList<File>();
   private List<Directory> subDirList;
+  private final Map<File, Image[]> decorationCache = new ConcurrentHashMap<>();
 
   private static int pagesProcessed = 0;
   private static PdfExtractor extractorSwingWorker;
@@ -90,6 +93,7 @@ public class ImageFileImagePanelModel implements ImagePanelModel {
 
   public void rescan(Directory dir) {
     this.dir = dir;
+    decorationCache.clear();
 
     if (dir.isPDF()) {
       refreshPDF(true);
@@ -130,10 +134,16 @@ public class ImageFileImagePanelModel implements ImagePanelModel {
   }
 
   public Image[] getDecorations(int index) {
-    if (!Token.isTokenFile(fileList.get(index).getName())) {
+    File file = fileList.get(index);
+    if (!Token.isTokenFile(file.getName())) {
       return null;
     }
-    try (PackedFile pakFile = new PackedFile(fileList.get(index))) {
+    // Opening the token file is slow, and the decorations are needed for each repaint.
+    return decorationCache.computeIfAbsent(file, this::loadDecorations);
+  }
+
+  private Image[] loadDecorations(File file) {
+    try (PackedFile pakFile = new PackedFile(file)) {
       Object isHeroLab = pakFile.getProperty(PersistenceUtil.HERO_LAB);
       if (isHeroLab != null && (boolean) isHeroLab) {
         return new Image[] {herolabDecorationImage};
