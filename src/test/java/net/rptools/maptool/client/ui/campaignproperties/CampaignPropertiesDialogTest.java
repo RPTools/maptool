@@ -162,7 +162,9 @@ public class CampaignPropertiesDialogTest {
 
           var tabs = (JTabbedPane) SwingUtilities.getAncestorOfClass(JTabbedPane.class, panel);
           tabs.setSelectedIndex(1);
-          dialog.accept();
+          ((net.rptools.maptool.client.swing.GenericDialog) SwingUtilities.getWindowAncestor(dialog))
+              .getOKButton()
+              .doClick(0);
           assertEquals(dialog.getComponent("propertiesPanel"), tabs.getSelectedComponent());
           assertEquals(invalid, text.getText());
           assertEquals(2, panel.getTokenPropertiesTable().getRowCount());

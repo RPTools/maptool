@@ -133,7 +133,8 @@ class CampaignPropertiesWorkflowTest {
           when(frame.getSaveCampaignPropsFileChooser()).thenReturn(chooser);
           when(chooser.showSaveDialog(frame)).thenReturn(JFileChooser.APPROVE_OPTION);
           when(chooser.getSelectedFile()).thenReturn(target);
-          try (var mapTool = mockStatic(MapTool.class)) {
+          try (var mapTool = mockStatic(MapTool.class);
+              var assets = mockStatic(AssetManager.class)) {
             mapTool.when(MapTool::getFrame).thenReturn(frame);
             mapTool.when(MapTool::getCampaign).thenReturn(campaign);
             ((JRadioButton) panel.getComponent("textModeButton")).doClick(0);
@@ -146,7 +147,7 @@ class CampaignPropertiesWorkflowTest {
             if (export) {
               window(dialog).getButton(ButtonKind.EXPORT).doClick(0);
             } else {
-              dialog.accept();
+              window(dialog).getRootPane().getDefaultButton().doClick(0);
             }
 
             assertEquals(before, campaign.getCampaignProperties().toDto());
@@ -154,6 +155,11 @@ class CampaignPropertiesWorkflowTest {
             assertTrue(editor.getText().contains("PendingMorale:3"));
             assertFalse(target.exists());
             mapTool.verify(() -> MapTool.showError("msg.error.mtprops.light.definition"));
+            assertEquals(GenericDialog.DENY, window(dialog).getDialogResult());
+            ((JEditorPane) dialog.getComponent("lightPanel")).setText("Category\nTorch: 20");
+            window(dialog).getOKButton().doClick(0);
+            assertEquals(GenericDialog.AFFIRM, window(dialog).getDialogResult());
+            assertEquals("PendingMorale", campaign.getTokenPropertyList("Basic").get(1).getName());
           } finally {
             window(dialog).dispose();
           }

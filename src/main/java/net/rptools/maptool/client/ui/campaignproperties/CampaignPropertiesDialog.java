@@ -100,10 +100,16 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
         .setContent(this)
         .setButtonOrder(dialogFactory.getButtonOrder().replace("O", ""))
         .setOppositeButtonOrder("HO")
-        .addButton(ButtonKind.OK, e -> accept())
-        .setDefaultButton(ButtonKind.OK)
         .addButton(
-            ButtonKind.CANCEL, e -> dialogFactory.setDialogResult(GenericDialog.DENY).closeDialog())
+            ButtonKind.OK,
+            new AbstractAction(I18N.getText("Button.ok")) {
+              @Override
+              public void actionPerformed(ActionEvent event) {
+                CampaignPropertiesDialog.this.accept();
+              }
+            })
+        .setDefaultButton(ButtonKind.OK)
+        .addButton(ButtonKind.CANCEL)
         .addButton(ButtonKind.IMPORT, importListener)
         .addButton(ButtonKind.EXPORT, exportListener)
         .addButton(
@@ -192,7 +198,7 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
         });
   }
 
-  void accept() {
+  private void accept() {
     if (!finishTokenPropertyEdits()) {
       return;
     }
