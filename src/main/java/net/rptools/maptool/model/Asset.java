@@ -23,7 +23,6 @@ import com.thoughtworks.xstream.annotations.XStreamAlias;
 import com.thoughtworks.xstream.annotations.XStreamConverter;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
@@ -455,22 +454,6 @@ public final class Asset {
   public static Asset createAssetDetectType(String name, byte[] data) throws IOException {
     MediaType mediaType = getMediaType(name, data);
     var factory = Type.fromMediaType(mediaType).getFactory();
-    return factory.apply(name, data);
-  }
-
-  /**
-   * Creates an Asset detecting the type.
-   *
-   * @param name the name of the asset.
-   * @param data the data for the asset.
-   * @param file the file for the asset (or null if no file).
-   * @return the newly created asset.
-   * @throws IOException if there is an error.
-   */
-  public static Asset createAssetDetectType(String name, byte[] data, File file)
-      throws IOException {
-    MediaType mediaType = getMediaType(name, data);
-    var factory = Type.fromMediaType(mediaType, file.getPath()).getFactory();
     return factory.apply(name, data);
   }
 
