@@ -144,8 +144,20 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
       case 1 -> tokenProperty.setShortName((String) aValue);
       case 2 -> tokenProperty.setDisplayName((String) aValue);
       case 3 -> tokenProperty.setDefaultValue((String) aValue);
-      case 4 -> tokenProperty.setEditorViewPermission((boolean) aValue);
-      case 5 -> tokenProperty.setEditorEditPermission((boolean) aValue);
+      case 4 -> {
+        tokenProperty.setEditorViewPermission((boolean) aValue);
+        if (!TokenPropertyDefinitions.hasSupportedEditorPermissions(
+            tokenProperty.getEditorViewPermission(), tokenProperty.getEditorEditPermission())) {
+          tokenProperty.setEditorEditPermission(Permissions.GM);
+        }
+      }
+      case 5 -> {
+        var edit = (boolean) aValue ? Permissions.OWNER : Permissions.GM;
+        if (TokenPropertyDefinitions.hasSupportedEditorPermissions(
+            tokenProperty.getEditorViewPermission(), edit)) {
+          tokenProperty.setEditorEditPermission(edit);
+        }
+      }
       case 6 -> tokenProperty.setStatSheetViewPermission((Permissions) aValue);
     }
   }

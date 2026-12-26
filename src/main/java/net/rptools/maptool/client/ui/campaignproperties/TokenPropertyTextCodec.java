@@ -14,11 +14,18 @@
  */
 package net.rptools.maptool.client.ui.campaignproperties;
 
+import com.google.gson.Strictness;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.util.JsonFormat;
+import java.io.IOException;
+import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import net.rptools.maptool.model.TokenProperty;
 import net.rptools.maptool.model.TokenPropertyDefinitions;
 import net.rptools.maptool.model.permissions.Permissions;
@@ -94,6 +101,10 @@ final class TokenPropertyTextCodec {
   }
 
   static ParseResult parse(String text) {
+    return parse(text, List.of());
+  }
+
+  static ParseResult parse(String text, List<TokenProperty> existing) {
     var properties = new ArrayList<TokenProperty>();
     var lines = new ArrayList<Integer>();
     var errors = new ArrayList<Diagnostic>();
@@ -107,6 +118,8 @@ final class TokenPropertyTextCodec {
       Row row = line.startsWith(JSON_ROW) ? parseJson(line, number) : parseShorthand(line, number);
       if (row.error() != null) {
         errors.add(row.error());
+      } else if (!hasSupportedEditorPermissions(row.property(), existing)) {
+        errors.add(new Diagnostic(number, "campaignPropertiesText.error.editorPermission"));
       } else {
         properties.add(row.property());
         lines.add(number);
@@ -147,32 +160,58 @@ final class TokenPropertyTextCodec {
       start++;
     }
 
-    int colon = line.indexOf(':', start);
-    String name = (colon < 0 ? line.substring(start) : line.substring(start, colon)).strip();
-    int open = name.indexOf('(');
-    int close = name.indexOf(')');
-    if (open >= 0 || close >= 0) {
-      if (open < 0
-          || close <= open
-          || close != name.length() - 1
-          || name.indexOf('(', open + 1) >= 0) {
-        return new Row(null, new Diagnostic(number, "campaignPropertiesText.error.shortName"));
+    int open = -1;
+    int close = -1;
+    int depth = 0;
+    int end = start;
+    for (; end < line.length(); end++) {
+      char ch = line.charAt(end);
+      if (depth == 0 && ch == ':') {
+        break;
       }
-      property.setShortName(name.substring(open + 1, close).strip());
-      name = name.substring(0, open).stripTrailing();
+      if (ch == '(') {
+        if (depth == 0) {
+          if (open >= 0) {
+            return shortNameError(number);
+          }
+          open = end;
+        }
+        depth++;
+      } else if (ch == ')') {
+        if (--depth < 0) {
+          return shortNameError(number);
+        }
+        if (depth == 0) {
+          close = end;
+        }
+      }
     }
-    property.setName(name);
-    if (colon >= 0) {
-      property.setDefaultValue(line.substring(colon + 1));
+    if (open >= 0) {
+      if (depth != 0 || !line.substring(close + 1, end).isBlank()) {
+        return shortNameError(number);
+      }
+      property.setShortName(line.substring(open + 1, close).strip());
+    }
+    property.setName(line.substring(start, open >= 0 ? open : end).strip());
+    if (end < line.length()) {
+      property.setDefaultValue(line.substring(end + 1));
     }
     return new Row(property, null);
   }
 
+  private static Row shortNameError(int number) {
+    return new Row(null, new Diagnostic(number, "campaignPropertiesText.error.shortName"));
+  }
+
   private static Row parseJson(String line, int number) {
     var builder = TokenPropertyDto.newBuilder();
+    String json = line.substring(1);
     try {
-      JSON_PARSER.merge(line.substring(1), builder);
-    } catch (InvalidProtocolBufferException e) {
+      if (!isStrictJsonRow(json)) {
+        return new Row(null, new Diagnostic(number, "campaignPropertiesText.error.json"));
+      }
+      JSON_PARSER.merge(json, builder);
+    } catch (IOException e) {
       return new Row(null, new Diagnostic(number, "campaignPropertiesText.error.json"));
     }
     var dto = builder.build();
@@ -182,6 +221,49 @@ final class TokenPropertyTextCodec {
       return new Row(null, new Diagnostic(number, "campaignPropertiesText.error.permission"));
     }
     return new Row(TokenProperty.fromDto(dto), null);
+  }
+
+  private static boolean isStrictJsonRow(String json) throws IOException {
+    // JsonFormat accepts lenient syntax and can discard repeated keys before validating the DTO.
+    var descriptor = TokenPropertyDto.getDescriptor();
+    var fieldsSeen = new HashSet<Integer>();
+    try (var reader = new JsonReader(new StringReader(json))) {
+      reader.setStrictness(Strictness.STRICT);
+      reader.beginObject();
+      while (reader.hasNext()) {
+        String name = reader.nextName();
+        var field = descriptor.findFieldByName(name);
+        if (field == null) {
+          field =
+              descriptor.getFields().stream()
+                  .filter(f -> f.getJsonName().equals(name))
+                  .findFirst()
+                  .orElse(null);
+        }
+        var value = reader.peek();
+        if (field == null
+            || !fieldsSeen.add(field.getNumber())
+            || (value != JsonToken.STRING && value != JsonToken.NULL)) {
+          return false;
+        }
+        reader.skipValue();
+      }
+      reader.endObject();
+      return reader.peek() == JsonToken.END_DOCUMENT;
+    }
+  }
+
+  private static boolean hasSupportedEditorPermissions(
+      TokenProperty property, List<TokenProperty> existing) {
+    var view = property.getEditorViewPermission();
+    var edit = property.getEditorEditPermission();
+    return TokenPropertyDefinitions.hasSupportedEditorPermissions(view, edit)
+        || existing.stream()
+            .anyMatch(
+                previous ->
+                    Objects.equals(previous.getName(), property.getName())
+                        && previous.getEditorViewPermission() == view
+                        && previous.getEditorEditPermission() == edit);
   }
 
   private static boolean isPermission(String value) {

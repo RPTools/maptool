@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.TreeMap;
+import net.rptools.maptool.model.permissions.Permissions;
 
 /** Name validation for ordered token property definitions within a single property type. */
 public final class TokenPropertyDefinitions {
@@ -45,6 +46,12 @@ public final class TokenPropertyDefinitions {
 
   public static boolean isMissingName(String name) {
     return name == null || name.isBlank();
+  }
+
+  /** Returns whether the permissions can be authored using the campaign table's checkboxes. */
+  public static boolean hasSupportedEditorPermissions(Permissions view, Permissions edit) {
+    return (view == Permissions.OWNER && edit == Permissions.OWNER)
+        || ((view == Permissions.OWNER || view == Permissions.GM) && edit == Permissions.GM);
   }
 
   /** Finds a case-insensitive match while excluding the row being renamed. */

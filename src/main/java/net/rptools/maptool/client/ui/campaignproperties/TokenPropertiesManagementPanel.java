@@ -246,7 +246,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
       return true;
     }
     String text = propertyText.getText();
-    var result = TokenPropertyTextCodec.parse(text);
+    var result = TokenPropertyTextCodec.parse(text, tokenTypeMap.get(editingType));
     if (!result.errors().isEmpty()) {
       showTextErrors(result.errors());
       return false;

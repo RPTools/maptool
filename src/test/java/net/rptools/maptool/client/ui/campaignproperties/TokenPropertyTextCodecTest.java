@@ -15,10 +15,12 @@
 package net.rptools.maptool.client.ui.campaignproperties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 import net.rptools.maptool.model.CampaignProperties;
 import net.rptools.maptool.model.TokenProperty;
 import net.rptools.maptool.model.TokenPropertyDefinitions;
@@ -90,6 +92,87 @@ class TokenPropertyTextCodecTest {
         List.of(
             "campaignPropertiesText.error.permission", "campaignPropertiesText.error.permission"),
         result.errors().stream().map(TokenPropertyTextCodec.Diagnostic::messageKey).toList());
+  }
+
+  @Test
+  void rejectsNonstandardJsonAndDuplicateFieldNames() {
+    String permissions =
+        "\"statSheetViewPermission\":\"NONE\",\"editorViewPermission\":\"OWNER\","
+            + "\"editorEditPermission\":\"OWNER\"";
+    for (String invalid :
+        List.of(
+            "!{\"name\":\"First\"," + permissions + "} trailing",
+            "!{\"name\":\"First\"," + permissions + "} {}",
+            "!{'name':'First'," + permissions + "}",
+            "!{\"name\":\"First\",\"name\":\"Last\"," + permissions + "}",
+            "!{\"name\":\"First\",\"editor_view_permission\":\"GM\"," + permissions + "}")) {
+      var result = TokenPropertyTextCodec.parse(invalid);
+      assertTrue(result.properties().isEmpty(), invalid);
+      assertEquals("campaignPropertiesText.error.json", result.errors().getFirst().messageKey());
+    }
+  }
+
+  @Test
+  void acceptsBalancedNestedShortNamesAndKeepsDefaultsOpaque() {
+    var result = TokenPropertyTextCodec.parse("@Status (A (B)): [r: (1 + 2)]\n");
+    assertTrue(result.errors().isEmpty());
+    var property = result.properties().getFirst();
+    assertEquals("A (B)", property.getShortName());
+    assertEquals(" [r: (1 + 2)]", property.getDefaultValue());
+    assertEquals(
+        "@Status (A (B)): [r: (1 + 2)]\n", TokenPropertyTextCodec.format(result.properties()));
+    assertTrue(TokenPropertyTextCodec.parse("Status (A (B)\n").properties().isEmpty());
+  }
+
+  @Test
+  void rejectsNewEditorPermissionsThatTheTableCannotAuthor() {
+    var property = new TokenProperty("Secret");
+    property.setEditorViewPermission(Permissions.GM);
+    property.setEditorEditPermission(Permissions.OWNER);
+    var result = TokenPropertyTextCodec.parse(TokenPropertyTextCodec.format(List.of(property)));
+    assertTrue(result.properties().isEmpty());
+    assertEquals(
+        "campaignPropertiesText.error.editorPermission", result.errors().getFirst().messageKey());
+  }
+
+  @Test
+  void tableAndTextAgreeOnPlayerEditPermission() {
+    var property = new TokenProperty("Secret");
+    var model = new TokenPropertiesTableModel();
+    model.setPropertyTypeMap(Map.of("Basic", List.of(property)));
+    model.setPropertyType("Basic");
+    model.setValueAt(false, 0, 4);
+    assertFalse(model.isCellEditable(0, 5));
+    model.setValueAt(true, 0, 5);
+    assertEquals(Permissions.GM, property.getEditorEditPermission());
+    assertRoundTrip(List.of(property));
+
+    model.setValueAt(true, 0, 4);
+    model.setValueAt(true, 0, 5);
+    assertEquals(Permissions.OWNER, property.getEditorEditPermission());
+    assertRoundTrip(List.of(property));
+  }
+
+  @Test
+  void preservesLegacyEditorPermissionsWhenApplyingAnUnrelatedTextEdit() {
+    var property = new TokenProperty("Legacy");
+    property.setEditorViewPermission(Permissions.ALL);
+    property.setEditorEditPermission(Permissions.GM);
+    var existing = List.of(property);
+    var result =
+        TokenPropertyTextCodec.parse(
+            TokenPropertyTextCodec.format(existing) + "Morale\n", existing);
+    assertTrue(result.errors().isEmpty());
+    assertTrue(
+        TokenPropertyDefinitions.sameDefinitions(existing, result.properties().subList(0, 1)));
+
+    var changed = new TokenProperty(property);
+    changed.setEditorEditPermission(Permissions.OWNER);
+    var invalid =
+        TokenPropertyTextCodec.parse(TokenPropertyTextCodec.format(List.of(changed)), existing);
+    assertTrue(invalid.properties().isEmpty());
+    assertEquals(
+        "campaignPropertiesText.error.editorPermission", invalid.errors().getFirst().messageKey());
   }
 
   @Test
