@@ -175,10 +175,11 @@ public class GridTool extends DefaultTool {
     Grid grid = zone.getGrid();
 
     updateSecondDimension(grid, false);
-    updateSecondDimension(grid, true);
     grid.setOffset(getInt(gridOffsetXTextField, 0), getInt(gridOffsetYTextField, 0));
     zone.setGridColor(colorWell.getColor().getRGB());
     grid.setSize(Math.max((Integer) gridSizeSpinner.getValue(), Grid.MIN_GRID_SIZE));
+    // Setting the size scales the second dimension with it.
+    updateSecondDimension(grid, true);
 
     new MapToolEventBus().getMainEventBus().post(new GridChanged(zone));
   }
