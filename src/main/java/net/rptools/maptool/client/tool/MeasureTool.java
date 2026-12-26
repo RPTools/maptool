@@ -33,6 +33,7 @@ import net.rptools.maptool.client.ScreenPoint;
 import net.rptools.maptool.client.swing.SwingUtil;
 import net.rptools.maptool.client.ui.theme.Images;
 import net.rptools.maptool.client.ui.theme.RessourceManager;
+import net.rptools.maptool.client.ui.zone.DesktopPathInputs;
 import net.rptools.maptool.client.ui.zone.ZoneOverlay;
 import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
 import net.rptools.maptool.client.walker.ZoneWalker;
@@ -167,7 +168,7 @@ public class MeasureTool extends DefaultTool implements ZoneOverlay {
                       .convert(
                           new ScreenPoint(mouseX, mouseY)
                               .convertToZone(renderer.getViewModel().getZoneScale()));
-              walker.toggleWaypoint(cp);
+              walker.toggleWaypoint(() -> DesktopPathInputs.unrestricted(renderer.getZone()), cp);
             } else if (gridlessPath != null) {
               gridlessPath.appendWaypoint(currentGridlessPoint);
             }
@@ -185,7 +186,8 @@ public class MeasureTool extends DefaultTool implements ZoneOverlay {
       if (renderer.getZone().getGrid().getCapabilities().isPathingSupported()) {
         CellPoint cellPoint = renderer.getCellAt(new ScreenPoint(e.getX(), e.getY()));
         walker = renderer.getZone().getGrid().createZoneWalker();
-        walker.addWaypoints(cellPoint, cellPoint);
+        walker.addWaypoints(
+            () -> DesktopPathInputs.unrestricted(renderer.getZone()), cellPoint, cellPoint);
       } else {
         currentGridlessPoint =
             new ScreenPoint(e.getX(), e.getY())
@@ -226,7 +228,8 @@ public class MeasureTool extends DefaultTool implements ZoneOverlay {
       ZoneRenderer renderer = (ZoneRenderer) e.getSource();
       if (walker != null && renderer.getZone().getGrid().getCapabilities().isPathingSupported()) {
         CellPoint cellPoint = renderer.getCellAt(new ScreenPoint(e.getX(), e.getY()));
-        walker.replaceLastWaypoint(cellPoint);
+        walker.replaceLastWaypoint(
+            () -> DesktopPathInputs.unrestricted(renderer.getZone()), cellPoint);
       } else if (gridlessPath != null) {
         currentGridlessPoint =
             new ScreenPoint(e.getX(), e.getY())

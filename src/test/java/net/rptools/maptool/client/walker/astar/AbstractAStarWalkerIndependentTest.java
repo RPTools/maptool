@@ -35,10 +35,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.ui.MapToolFrame;
+import net.rptools.maptool.client.ui.zone.DesktopPathInputs;
 import net.rptools.maptool.client.ui.zone.PlayerView;
 import net.rptools.maptool.client.ui.zone.ZoneView;
 import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
 import net.rptools.maptool.client.ui.zone.vbl.MovementBlockingTopology;
+import net.rptools.maptool.client.walker.CalculationInputs;
 import net.rptools.maptool.client.walker.WalkerMetric;
 import net.rptools.maptool.model.CellPoint;
 import net.rptools.maptool.model.Grid;
@@ -284,9 +286,13 @@ class AbstractAStarWalkerIndependentTest {
       try (var mapTool = mockStatic(MapTool.class)) {
         mapTool.when(MapTool::getFrame).thenReturn(frame);
         mapTool.when(MapTool::getPlayer).thenReturn(player);
-        walker.setWaypoints(new CellPoint(0, 0), new CellPoint(0, 0));
+        walker.setWaypoints(
+            () -> DesktopPathInputs.unrestricted(walker.getZone()),
+            new CellPoint(0, 0),
+            new CellPoint(0, 0));
         walker.replaceLastWaypoint(
-            new CellPoint(1, 0), true, Set.of(TerrainModifierOperation.NONE), null);
+            () -> DesktopPathInputs.forLeg(zone, true, Set.of(TerrainModifierOperation.NONE), null),
+            new CellPoint(1, 0));
         assertPath(
             zone, walker, walker.getPath().getCellPath(), List.of(start, goal), List.of(0.0, 1.0));
       }
@@ -376,24 +382,11 @@ class AbstractAStarWalkerIndependentTest {
   }
 
   @Test
-  void explicitCalculationRestoresMovementStateAfterFailureAndCancellation() {
+  void explicitCalculationCanBeReusedAfterFailureAndCancellation() {
     var zone = zone(new SquareGrid());
-    var originalExemptions = Set.of(TerrainModifierOperation.MULTIPLY);
-    class WalkerWithPriorState extends AStarSquareEuclideanWalker {
-      WalkerWithPriorState(Zone testZone) {
-        super(testZone, WalkerMetric.NO_DIAGONALS);
-        terrainModifiersIgnored = originalExemptions;
-      }
-
-      void assertPriorState() {
-        assertFalse(restrictMovement);
-        assertSame(originalExemptions, terrainModifiersIgnored);
-      }
-    }
-
     var start = new CellPoint(0, 0);
     var failure = new IllegalStateException("test topology failure");
-    try (var walker = new WalkerWithPriorState(zone)) {
+    try (var walker = squareWalker(zone)) {
       var failureInputs =
           inputs(
               new Object(),
@@ -407,21 +400,30 @@ class AbstractAStarWalkerIndependentTest {
           assertThrows(
               IllegalStateException.class,
               () -> walker.calculatePath(start, new CellPoint(1, 0), failureInputs)));
-      walker.assertPriorState();
 
       var goal = new CellPoint(1, 0);
       var expired =
-          new AbstractAStarWalker.CalculationInputs(
+          new CalculationInputs(
               new Object(),
               MovementBlockingTopology::new,
               Optional.empty(),
+              true,
               Set.of(TerrainModifierOperation.BLOCK),
               System.currentTimeMillis() - 10000,
               5000,
-              false);
+              null);
       walker.calculatePath(start, goal, expired);
       assertTrue(goal.isAStarCanceled());
-      walker.assertPriorState();
+      var freshGoal = new CellPoint(1, 0);
+      var path =
+          calculate(
+              walker,
+              start,
+              freshGoal,
+              new Object(),
+              MovementBlockingTopology::new,
+              Optional.empty());
+      assertPath(zone, walker, path, List.of(start, freshGoal), List.of(0.0, 1.0));
     }
   }
 
@@ -448,13 +450,13 @@ class AbstractAStarWalkerIndependentTest {
     return walker.calculatePath(start, goal, inputs(revision, topology, exposed, Set.of()));
   }
 
-  private static AbstractAStarWalker.CalculationInputs inputs(
+  private static CalculationInputs inputs(
       Object revision,
       Supplier<MovementBlockingTopology> topology,
       Optional<Area> exposed,
       Set<TerrainModifierOperation> exemptions) {
-    return new AbstractAStarWalker.CalculationInputs(
-        revision, topology, exposed, exemptions, System.currentTimeMillis(), 10000, false);
+    return new CalculationInputs(
+        revision, topology, exposed, true, exemptions, System.currentTimeMillis(), 10000, null);
   }
 
   private static List<CellPoint> desktopPath(
@@ -477,8 +479,12 @@ class AbstractAStarWalkerIndependentTest {
       mapTool.when(MapTool::getFrame).thenReturn(frame);
       mapTool.when(MapTool::getPlayer).thenReturn(player);
       mapTool.when(MapTool::getServerPolicy).thenReturn(policy);
-      walker.setWaypoints(new CellPoint(0, 0), new CellPoint(0, 0));
-      walker.replaceLastWaypoint(new CellPoint(1, 0), true, exemptions, null);
+      walker.setWaypoints(
+          () -> DesktopPathInputs.unrestricted(walker.getZone()),
+          new CellPoint(0, 0),
+          new CellPoint(0, 0));
+      walker.replaceLastWaypoint(
+          () -> DesktopPathInputs.forLeg(zone, true, exemptions, null), new CellPoint(1, 0));
       return walker.getPath().getCellPath();
     }
   }

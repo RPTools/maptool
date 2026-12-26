@@ -15,16 +15,12 @@
 package net.rptools.maptool.client.walker.astar;
 
 import com.google.common.eventbus.Subscribe;
-import java.awt.Color;
-import java.awt.EventQueue;
 import java.awt.Rectangle;
 import java.awt.geom.Area;
 import java.awt.geom.Rectangle2D;
-import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -33,24 +29,19 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.PriorityQueue;
-import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import net.rptools.lib.GeometryUtil;
-import net.rptools.maptool.client.DeveloperOptions;
-import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.ui.zone.vbl.MovementBlockingTopology;
 import net.rptools.maptool.client.walker.AbstractZoneWalker;
+import net.rptools.maptool.client.walker.CalculationInputs;
 import net.rptools.maptool.events.MapToolEventBus;
 import net.rptools.maptool.model.CellPoint;
-import net.rptools.maptool.model.GUID;
-import net.rptools.maptool.model.Label;
 import net.rptools.maptool.model.Token;
 import net.rptools.maptool.model.TokenFootprint;
 import net.rptools.maptool.model.Zone;
@@ -74,30 +65,22 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
   }
 
   private static final Logger log = LogManager.getLogger(AbstractAStarWalker.class);
-  private static final Object DESKTOP_TOPOLOGY = new Object();
 
   private final GeometryFactory geometryFactory = new GeometryFactory();
   protected int crossX = 0;
   protected int crossY = 0;
   private Area fowExposedArea = new Area();
   private boolean fogRestricted;
-  private boolean explicitFog;
   private double cell_cost = zone.getUnitsPerCell();
   private double distance = -1;
   private final AtomicBoolean invalidatedTopology = new AtomicBoolean(true);
-  private Object topologyRevision = DESKTOP_TOPOLOGY;
+  private Object topologyRevision;
   private @Nonnull MovementBlockingTopology preparedTopology = new MovementBlockingTopology();
   private PreparedGeometry fowExposedAreaGeometry = null;
   private TokenFootprint footprint = new TokenFootprint();
   private Map<CellPoint, Map<CellPoint, Boolean>> vblBlockedMovesByGoal = new ConcurrentHashMap<>();
   private Map<CellPoint, Map<CellPoint, Boolean>> fowBlockedMovesByGoal = new ConcurrentHashMap<>();
   private final Map<CellPoint, List<TerrainModifier>> terrainCells = new HashMap<>();
-
-  /**
-   * The IDs of all debugging labels, so we can remove them again later. Only access this on the
-   * Swing thread _or else_.
-   */
-  private static final List<GUID> debugLabels = new ArrayList<>();
 
   public AbstractAStarWalker(Zone zone) {
     super(zone);
@@ -198,140 +181,28 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
   }
 
   /**
-   * Information resolved by the caller for a restricted movement calculation.
-   *
-   * <p>Reuse the same revision object only while the topology source, movement policy, and acting
-   * token are unchanged. Supply a new revision when any of them changes. The supplier is invoked
-   * only on a cache miss or zone topology invalidation.
-   *
-   * <p>Use {@code Optional.empty()} to explicitly disable fog restrictions. A supplied empty area
-   * exposes no cells. The area must be stable while it is copied at the start of the request. Both
-   * times use milliseconds, with the start on the {@link System#currentTimeMillis()} clock.
+   * Calculates one leg from caller-supplied information. The caller serializes access to the walker
+   * and its native model. On failure the supplied goal is flagged and the legacy fallback is
+   * returned.
    */
-  record CalculationInputs(
-      Object topologyRevision,
-      Supplier<MovementBlockingTopology> topology,
-      Optional<Area> exposedArea,
-      Set<Token.TerrainModifierOperation> terrainModifiersIgnored,
-      long startedAtMillis,
-      long timeoutMillis,
-      boolean desktopDebugEffects) {
-    CalculationInputs {
-      Objects.requireNonNull(topologyRevision);
-      Objects.requireNonNull(topology);
-      Objects.requireNonNull(exposedArea);
-      terrainModifiersIgnored = Set.copyOf(terrainModifiersIgnored);
-      if (timeoutMillis < 0) {
-        throw new IllegalArgumentException("The pathfinding timeout must be nonnegative");
-      }
-    }
-  }
-
   @Override
-  protected List<CellPoint> calculatePath(CellPoint start, CellPoint goal) {
-    return prepareAndSearch(
-        start,
-        goal,
-        this::updateFromDesktop,
-        System::currentTimeMillis,
-        () -> MapTool.getPlayer().isGM() ? 5000 : 10000,
-        true);
-  }
-
-  /**
-   * Calculates a restricted path using caller-supplied information.
-   *
-   * <p>An unreachable, timed-out, or interrupted search returns a fallback list containing the
-   * start and goal, sets the supplied goal's A* cancellation flag, and sets the walker distance to
-   * zero. Check the final cell's cancellation flag before using the result as a route. The caller
-   * owns both mutable endpoints and must keep them stable during the call. Use a fresh goal for
-   * each request, since failure mutates it and the fallback list retains both supplied endpoints.
-   *
-   * <p>The caller owns the walker and must serialize calculations and changes to the native zone.
-   * Reuse the same topology revision object only while the supplied topology, movement policy, and
-   * acting token remain unchanged. Terrain modifiers and units per cell are captured when the
-   * walker is constructed. Create a new walker when that information changes during the model's
-   * lifetime.
-   */
-  List<CellPoint> calculatePath(CellPoint start, CellPoint goal, CalculationInputs inputs) {
-    Objects.requireNonNull(inputs);
-    var previousRestriction = restrictMovement;
-    var previousExemptions = terrainModifiersIgnored;
-    restrictMovement = true;
-    terrainModifiersIgnored = inputs.terrainModifiersIgnored();
-    try {
-      return prepareAndSearch(
-          start,
-          goal,
-          () -> {
-            updateTopology(inputs.topologyRevision(), inputs.topology());
-            updateFog(inputs.exposedArea().map(Area::new).orElse(null), true);
-          },
-          inputs::startedAtMillis,
-          inputs::timeoutMillis,
-          inputs.desktopDebugEffects());
-    } finally {
-      restrictMovement = previousRestriction;
-      terrainModifiersIgnored = previousExemptions;
-    }
-  }
-
-  private List<CellPoint> prepareAndSearch(
-      CellPoint start,
-      CellPoint goal,
-      Runnable refresh,
-      LongSupplier startedAtMillis,
-      LongSupplier timeoutMillis,
-      boolean desktopDebugEffects) {
+  public List<CellPoint> calculatePath(CellPoint start, CellPoint goal, CalculationInputs inputs) {
     crossX = start.x - goal.x;
     crossY = start.y - goal.y;
 
-    Queue<AStarCellPoint> openList =
-        new PriorityQueue<>(Comparator.comparingDouble(AStarCellPoint::fCost));
+    var openList = new PriorityQueue<>(Comparator.comparingDouble(AStarCellPoint::fCost));
     Map<AStarCellPoint, AStarCellPoint> openSet = new HashMap<>(); // For faster lookups
     Set<AStarCellPoint> closedSet = new HashSet<>();
 
-    long timeOut = startedAtMillis.getAsLong();
+    long timeOut = inputs.startedAtMillis();
 
     var startNode = new AStarCellPoint(start, !isInteger(start.distanceTraveledWithoutTerrain));
     openList.add(startNode);
     openSet.put(startNode, startNode);
 
-    // State refresh counts toward the existing search timeout.
-    refresh.run();
-
-    if (desktopDebugEffects) {
-      // Erase previous debug labels.
-      EventQueue.invokeLater(
-          () -> {
-            for (GUID labelId : debugLabels) {
-              zone.removeLabel(labelId);
-            }
-            debugLabels.clear();
-          });
-    }
-
-    return searchPath(
-        start,
-        goal,
-        timeOut,
-        timeoutMillis.getAsLong(),
-        openList,
-        openSet,
-        closedSet,
-        desktopDebugEffects);
-  }
-
-  private List<CellPoint> searchPath(
-      CellPoint start,
-      CellPoint goal,
-      long timeOut,
-      double estimatedTimeoutNeeded,
-      Queue<AStarCellPoint> openList,
-      Map<AStarCellPoint, AStarCellPoint> openSet,
-      Set<AStarCellPoint> closedSet,
-      boolean desktopDebugEffects) {
-
+    updateTopology(inputs.topologyRevision(), inputs.topology());
+    updateFog(inputs.exposedArea());
+    double estimatedTimeoutNeeded = inputs.timeoutMillis();
     AStarCellPoint currentNode = null;
 
     Rectangle2D pathfindingBounds = this.getPathfindingBounds(start, goal);
@@ -355,10 +226,19 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
       }
 
       for (AStarCellPoint currentNeighbor :
-          getNeighbors(currentNode, closedSet, pathfindingBounds)) {
+          getNeighbors(currentNode, closedSet, pathfindingBounds, inputs)) {
         currentNeighbor.h = hScore(currentNeighbor, goal);
-        if (desktopDebugEffects) {
-          showDebugInfo(currentNeighbor);
+        if (inputs.observer() != null) {
+          inputs
+              .observer()
+              .accept(
+                  new CalculationInputs.SearchNode(
+                      diagnosticCell(currentNeighbor),
+                      currentNeighbor.g,
+                      currentNeighbor.h,
+                      currentNeighbor.parent == null
+                          ? null
+                          : diagnosticCell(currentNeighbor.parent)));
         }
 
         if (openSet.containsKey(currentNeighbor)) {
@@ -427,94 +307,49 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
     return returnedCellPointList;
   }
 
-  private void updateFromDesktop() {
-    // The renderer can be absent when the map is not visible to players.
-    final var zoneRenderer = MapTool.getFrame().getZoneRenderer(zone);
-    Area exposedArea = new Area();
-    if (zoneRenderer != null) {
-      final var zoneView = zoneRenderer.getZoneView();
-      updateTopology(
-          DESKTOP_TOPOLOGY,
-          () -> {
-            var topologyTypes =
-                MapTool.getServerPolicy().getVblBlocksMove()
-                    ? EnumSet.allOf(Zone.TopologyType.class)
-                    : EnumSet.of(Zone.TopologyType.MBL);
-            return new MovementBlockingTopology(
-                zone.getWalls(),
-                zone.getMasks(topologyTypes, keyToken == null ? null : keyToken.getId()));
-          });
-
-      var view = zoneRenderer.getPlayerView();
-      if (zone.hasFog() && !view.isGMView()) {
-        exposedArea = zoneView.getVisibility(view).exposedArea();
-      }
-    } else if (topologyRevision != DESKTOP_TOPOLOGY) {
-      // V1 normally retains its previous topology here. Never retain an explicit caller's topology.
-      preparedTopology = new MovementBlockingTopology();
-      vblBlockedMovesByGoal.clear();
-      topologyRevision = DESKTOP_TOPOLOGY;
-      invalidatedTopology.set(true);
-    }
-
-    // V1 historically treats an empty exposed area as no fog restriction.
-    updateFog(exposedArea, false);
+  private static CalculationInputs.Cell diagnosticCell(AStarCellPoint node) {
+    return new CalculationInputs.Cell(
+        node.position.x, node.position.y, node.isOddStepOfOneTwoOneMovement);
   }
 
-  private void updateTopology(Object revision, Supplier<MovementBlockingTopology> topology) {
-    boolean invalidated = invalidatedTopology.compareAndSet(true, false);
-    if (invalidated || topologyRevision != revision) {
-      vblBlockedMovesByGoal.clear();
+  private void updateTopology(
+      Object revision, @Nullable Supplier<MovementBlockingTopology> topology) {
+    if (topology == null) {
+      if (topologyRevision != revision) {
+        preparedTopology = new MovementBlockingTopology();
+        vblBlockedMovesByGoal.clear();
+        topologyRevision = revision;
+        invalidatedTopology.set(true);
+      }
+      return;
+    }
+    if (invalidatedTopology.getAndSet(false) || topologyRevision != revision) {
       try {
         preparedTopology = Objects.requireNonNull(topology.get());
         topologyRevision = revision;
+        vblBlockedMovesByGoal.clear();
       } catch (RuntimeException e) {
-        if (revision != DESKTOP_TOPOLOGY) {
-          invalidatedTopology.set(true);
-        }
+        invalidatedTopology.set(true);
         throw e;
       }
     }
   }
 
-  private void updateFog(@Nullable Area exposedArea, boolean explicit) {
-    var area = exposedArea == null ? new Area() : exposedArea;
-    boolean restricted = exposedArea != null && (explicit || !area.isEmpty());
-    // The desktop path historically compares Area references. Explicit callers provide snapshots.
-    boolean sameArea =
-        explicit ? area.equals(fowExposedArea) : Objects.equals(area, fowExposedArea);
-    if (explicit == explicitFog && sameArea && (!explicit || restricted == fogRestricted)) {
+  private void updateFog(Optional<Area> exposedArea) {
+    // Compare shape content on owned snapshots and distinguish unrestricted from empty exposure.
+    var area = exposedArea.map(Area::new).orElseGet(Area::new);
+    if (exposedArea.isPresent() == fogRestricted && area.equals(fowExposedArea)) {
       return;
     }
-
-    if (!explicit) {
-      if (explicitFog) {
-        fowExposedAreaGeometry = null;
-      }
-      fowBlockedMovesByGoal.clear();
-      fowExposedArea = area;
-      fogRestricted = restricted;
-      explicitFog = false;
-    }
-    if (!restricted) {
-      fowExposedAreaGeometry = null;
-    } else {
-      try {
-        var geometry = area.isEmpty() ? geometryFactory.createPolygon() : GeometryUtil.toJts(area);
-        fowExposedAreaGeometry = PreparedGeometryFactory.prepare(geometry);
-      } catch (Exception e) {
-        if (explicit) {
-          throw new IllegalArgumentException("Could not prepare the supplied exposed fog area", e);
-        }
-        log.info("FoW Geometry oh oh: ", e);
-      }
-    }
-    if (explicit) {
-      fowBlockedMovesByGoal.clear();
-      fowExposedArea = area;
-      fogRestricted = restricted;
-      explicitFog = true;
-    }
+    var geometry =
+        exposedArea.isEmpty()
+            ? null
+            : PreparedGeometryFactory.prepare(
+                area.isEmpty() ? geometryFactory.createPolygon() : GeometryUtil.toJts(area));
+    fowExposedArea = area;
+    fogRestricted = exposedArea.isPresent();
+    fowExposedAreaGeometry = geometry;
+    fowBlockedMovesByGoal.clear();
   }
 
   /**
@@ -568,7 +403,10 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
   }
 
   protected List<AStarCellPoint> getNeighbors(
-      AStarCellPoint node, Set<AStarCellPoint> closedSet, Rectangle2D pathfindingBounds) {
+      AStarCellPoint node,
+      Set<AStarCellPoint> closedSet,
+      Rectangle2D pathfindingBounds,
+      CalculationInputs inputs) {
     List<AStarCellPoint> neighbors = new ArrayList<>();
     int[][] neighborMap = getNeighborMap(node.position.x, node.position.y);
 
@@ -605,7 +443,7 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
       neighbor.parent = node;
 
       // Don't count VBL or Terrain Modifiers
-      if (restrictMovement) {
+      if (inputs.restrictMovement()) {
         if (tokenFootprintIntersectsVBL(neighbor.position)) {
           // The token would overlap VBL if moved to this position, so it is not a valid position.
           closedSet.add(neighbor);
@@ -639,7 +477,7 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
         // Check for terrain modifiers
         for (TerrainModifier terrainModifier :
             terrainCells.getOrDefault(neighbor.position, Collections.emptyList())) {
-          if (!terrainModifiersIgnored.contains(terrainModifier.operation)) {
+          if (!inputs.terrainModifiersIgnored().contains(terrainModifier.operation)) {
             switch (terrainModifier.operation) {
               case MULTIPLY:
                 terrainMultiplier += terrainModifier.value;
@@ -802,60 +640,5 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
     blockedMoves.put(start, blocksMovement);
 
     return blocksMovement;
-  }
-
-  protected void showDebugInfo(AStarCellPoint node) {
-    if (!DeveloperOptions.Toggle.ShowAiDebugging.get()) {
-      return;
-    }
-
-    final int basis = zone.getGrid().getSize() / 10;
-    final int xOffset = basis * (node.isOddStepOfOneTwoOneMovement ? 7 : 3);
-
-    Rectangle cellBounds = zone.getGrid().getBounds(node.position);
-    DecimalFormat f = new DecimalFormat("##.00");
-
-    Label gScore = new Label();
-    Label hScore = new Label();
-    Label fScore = new Label();
-    Label parent = new Label();
-
-    gScore.setLabel(f.format(node.g));
-    gScore.setX(cellBounds.x + xOffset);
-    gScore.setY(cellBounds.y + 1 * basis);
-
-    hScore.setLabel(f.format(node.h));
-    hScore.setX(cellBounds.x + xOffset);
-    hScore.setY(cellBounds.y + 3 * basis);
-
-    fScore.setLabel(f.format(node.fCost()));
-    fScore.setX(cellBounds.x + xOffset);
-    fScore.setY(cellBounds.y + 5 * basis);
-    fScore.setForegroundColor(Color.RED);
-
-    if (node.parent != null) {
-      parent.setLabel(
-          String.format(
-              "(%d, %d | %s)",
-              node.parent.position.x,
-              node.parent.position.y,
-              node.parent.isOddStepOfOneTwoOneMovement() ? "O" : "E"));
-    } else {
-      parent.setLabel("(none)");
-    }
-    parent.setX(cellBounds.x + xOffset);
-    parent.setY(cellBounds.y + 7 * basis);
-    parent.setForegroundColor(Color.BLUE);
-
-    EventQueue.invokeLater(
-        () -> {
-          // Track labels to delete later
-          debugLabels.addAll(
-              List.of(gScore.getId(), hScore.getId(), fScore.getId(), parent.getId()));
-          zone.putLabel(gScore);
-          zone.putLabel(hScore);
-          zone.putLabel(fScore);
-          zone.putLabel(parent);
-        });
   }
 }

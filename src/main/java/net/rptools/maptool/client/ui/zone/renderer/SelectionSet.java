@@ -19,10 +19,13 @@ import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import net.rptools.maptool.client.MapTool;
+import net.rptools.maptool.client.ui.zone.DesktopPathInputs;
 import net.rptools.maptool.client.ui.zone.RenderPathWorker;
+import net.rptools.maptool.client.walker.CalculationInputs;
 import net.rptools.maptool.client.walker.ZoneWalker;
 import net.rptools.maptool.model.*;
 import org.apache.logging.log4j.LogManager;
@@ -50,6 +53,8 @@ public class SelectionSet {
   private final ZonePoint currentPoint;
 
   private RenderPathWorker renderPathTask;
+  // Waypoint edits inherit the settings of the last destination calculation that started.
+  private volatile Supplier<CalculationInputs> waypointInputs;
   private ExecutorService renderPathThreadPool = Executors.newSingleThreadExecutor();
 
   /**
@@ -72,13 +77,14 @@ public class SelectionSet {
     currentPoint = new ZonePoint(anchorPoint);
 
     grid = renderer.getZone().getGrid();
+    waypointInputs = () -> DesktopPathInputs.unrestricted(renderer.getZone());
     if (token.isSnapToGrid() && grid.getCapabilities().isSnapToGridSupported()) {
       if (grid.getCapabilities().isPathingSupported()) {
         CellPoint tokenPoint = grid.convert(currentPoint);
 
         walker = grid.createZoneWalker();
         walker.setFootprint(token.getFootprint(grid));
-        walker.setWaypoints(tokenPoint, tokenPoint);
+        walker.setWaypoints(waypointInputs, tokenPoint, tokenPoint);
       }
     } else {
       gridlessPath = new Path<>();
@@ -154,7 +160,6 @@ public class SelectionSet {
 
     if (walker != null) {
       CellPoint point = grid.convert(currentPoint);
-      // walker.replaceLastWaypoint(point, restrictMovement); // OLD WAY
 
       // New way threaded, off the swing UI thread...
       if (renderPathTask != null) {
@@ -167,9 +172,19 @@ public class SelectionSet {
       Set<Token.TerrainModifierOperation> terrainModifiersIgnored =
           token.getTerrainModifiersIgnored();
 
+      Supplier<CalculationInputs> inputs =
+          () ->
+              DesktopPathInputs.forLeg(
+                  renderer.getZone(), restrictMovement, terrainModifiersIgnored, keyToken);
       renderPathTask =
           new RenderPathWorker(
-              walker, point, restrictMovement, terrainModifiersIgnored, token, renderer);
+              walker,
+              point,
+              () -> {
+                waypointInputs = inputs;
+                return inputs.get();
+              },
+              renderer);
       renderPathThreadPool.execute(renderPathTask);
     }
   }
@@ -181,7 +196,7 @@ public class SelectionSet {
    */
   public void toggleWaypoint(ZonePoint location) {
     if (walker != null) {
-      walker.toggleWaypoint(grid.convert(location));
+      walker.toggleWaypoint(waypointInputs, grid.convert(location));
     } else {
       gridlessPath.appendWaypoint(location);
     }

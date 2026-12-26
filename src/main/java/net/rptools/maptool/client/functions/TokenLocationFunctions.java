@@ -25,6 +25,7 @@ import java.util.stream.Stream;
 import net.rptools.maptool.client.AppPreferences;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.functions.json.JSONMacroFunctions;
+import net.rptools.maptool.client.ui.zone.DesktopPathInputs;
 import net.rptools.maptool.client.walker.WalkerMetric;
 import net.rptools.maptool.client.walker.ZoneWalker;
 import net.rptools.maptool.client.walker.astar.AStarSquareEuclideanWalker;
@@ -342,7 +343,7 @@ public class TokenLocationFunctions extends AbstractFunction {
         try (walker) {
           for (CellPoint scell : sourceCells) {
             for (CellPoint tcell : targetCells) {
-              walker.setWaypoints(scell, tcell);
+              walker.calculatePath(scell, tcell, DesktopPathInputs.unrestricted(zone));
               distance = Math.min(distance, walker.getDistance());
             }
           }
@@ -408,7 +409,7 @@ public class TokenLocationFunctions extends AbstractFunction {
       double distance = Double.MAX_VALUE;
       try (walker) {
         for (CellPoint scell : sourceCells) {
-          walker.setWaypoints(scell, targetCell);
+          walker.calculatePath(scell, targetCell, DesktopPathInputs.unrestricted(zone));
           distance = Math.min(distance, walker.getDistance());
         }
       }

@@ -17,12 +17,17 @@ package net.rptools.maptool.client.walker.astar;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anySet;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.awt.geom.Area;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -30,10 +35,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.ui.MapToolFrame;
+import net.rptools.maptool.client.ui.zone.DesktopPathInputs;
 import net.rptools.maptool.client.ui.zone.PlayerView;
 import net.rptools.maptool.client.ui.zone.ZoneView;
 import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
 import net.rptools.maptool.client.ui.zone.vbl.MovementBlockingTopology;
+import net.rptools.maptool.client.walker.CalculationInputs;
 import net.rptools.maptool.client.walker.WalkerMetric;
 import net.rptools.maptool.model.CellPoint;
 import net.rptools.maptool.model.SquareGrid;
@@ -72,7 +79,10 @@ class AbstractAStarWalkerBaselineTest {
   @Test
   void straightPathHasExpectedCellsAndCost() {
     try (var walker = walker(WalkerMetric.ONE_ONE_ONE)) {
-      walker.setWaypoints(new CellPoint(0, 0), new CellPoint(3, 0));
+      walker.setWaypoints(
+          () -> DesktopPathInputs.unrestricted(walker.getZone()),
+          new CellPoint(0, 0),
+          new CellPoint(3, 0));
 
       var path = walker.getPath();
 
@@ -88,10 +98,14 @@ class AbstractAStarWalkerBaselineTest {
   @Test
   void diagonalPathPreservesOneTwoOneDistanceAndLegParity() {
     try (var walker = walker(WalkerMetric.ONE_TWO_ONE)) {
-      walker.setWaypoints(new CellPoint(0, 0), new CellPoint(1, 1));
+      walker.setWaypoints(
+          () -> DesktopPathInputs.unrestricted(walker.getZone()),
+          new CellPoint(0, 0),
+          new CellPoint(1, 1));
       assertEquals(1.0, walker.getDistance());
 
-      walker.addWaypoints(new CellPoint(2, 2));
+      walker.addWaypoints(
+          () -> DesktopPathInputs.unrestricted(walker.getZone()), new CellPoint(2, 2));
 
       assertEquals(3.0, walker.getDistance());
       assertEquals(new CellPoint(2, 2), walker.getLastPoint());
@@ -101,7 +115,10 @@ class AbstractAStarWalkerBaselineTest {
   @Test
   void sameCellPathHasZeroDistance() {
     try (var walker = walker(WalkerMetric.ONE_ONE_ONE)) {
-      walker.setWaypoints(new CellPoint(2, 2), new CellPoint(2, 2));
+      walker.setWaypoints(
+          () -> DesktopPathInputs.unrestricted(walker.getZone()),
+          new CellPoint(2, 2),
+          new CellPoint(2, 2));
 
       assertEquals(0.0, walker.getDistance());
       assertEquals(List.of(new CellPoint(2, 2)), walker.getPath().getCellPath());
@@ -110,18 +127,27 @@ class AbstractAStarWalkerBaselineTest {
 
   @Test
   void topologyRefreshesOnlyAfterInvalidation() {
-    var zone = squareZone();
+    var zone = spy(squareZone());
     attachRenderer(zone);
     try (var walker = new AStarSquareEuclideanWalker(zone, WalkerMetric.ONE_ONE_ONE)) {
-      walker.setWaypoints(new CellPoint(0, 0), new CellPoint(1, 0));
-      walker.setWaypoints(new CellPoint(0, 0), new CellPoint(1, 0));
+      walker.setWaypoints(
+          () -> DesktopPathInputs.unrestricted(walker.getZone()),
+          new CellPoint(0, 0),
+          new CellPoint(1, 0));
+      walker.setWaypoints(
+          () -> DesktopPathInputs.unrestricted(walker.getZone()),
+          new CellPoint(0, 0),
+          new CellPoint(1, 0));
 
-      mapTool.verify(MapTool::getServerPolicy);
+      verify(zone).getMasks(anySet(), isNull());
 
       zone.replaceWalls(zone.getWalls());
-      walker.setWaypoints(new CellPoint(0, 0), new CellPoint(1, 0));
+      walker.setWaypoints(
+          () -> DesktopPathInputs.unrestricted(walker.getZone()),
+          new CellPoint(0, 0),
+          new CellPoint(1, 0));
 
-      mapTool.verify(MapTool::getServerPolicy, times(2));
+      verify(zone, times(2)).getMasks(anySet(), isNull());
     }
   }
 
@@ -148,12 +174,16 @@ class AbstractAStarWalkerBaselineTest {
             new ZoneView.Visibility(new Area(), expanded, new Area(), new Area()));
 
     try (var walker = new AStarSquareEuclideanWalker(zone, WalkerMetric.ONE_ONE_ONE)) {
-      walker.setWaypoints(start, new CellPoint(0, 0));
-      walker.replaceLastWaypoint(goal, true, Set.of(TerrainModifierOperation.NONE), null);
+      walker.setWaypoints(
+          () -> DesktopPathInputs.unrestricted(walker.getZone()), start, new CellPoint(0, 0));
+      walker.replaceLastWaypoint(
+          () -> DesktopPathInputs.forLeg(zone, true, Set.of(TerrainModifierOperation.NONE), null),
+          goal);
       assertTrue(walker.getBlockedMoves().get(goal).contains(start));
 
       walker.replaceLastWaypoint(
-          new CellPoint(1, 0), true, Set.of(TerrainModifierOperation.NONE), null);
+          () -> DesktopPathInputs.forLeg(zone, true, Set.of(TerrainModifierOperation.NONE), null),
+          new CellPoint(1, 0));
 
       assertEquals(List.of(start, new CellPoint(1, 0)), walker.getPath().getCellPath());
       assertEquals(1.0, walker.getDistance());
@@ -175,40 +205,43 @@ class AbstractAStarWalkerBaselineTest {
     try (var walker = new AStarSquareEuclideanWalker(zone, WalkerMetric.ONE_ONE_ONE)) {
       var goal = new CellPoint(1, 0);
       var hidden =
-          new AbstractAStarWalker.CalculationInputs(
+          new CalculationInputs(
               revision,
               topology,
               Optional.of(new Area()),
+              true,
               Set.of(),
               System.currentTimeMillis(),
               10000,
-              false);
+              null);
       walker.calculatePath(start, goal, hidden);
       assertTrue(goal.isAStarCanceled());
 
       goal = new CellPoint(1, 0);
       var unrestricted =
-          new AbstractAStarWalker.CalculationInputs(
+          new CalculationInputs(
               revision,
               topology,
               Optional.empty(),
+              true,
               Set.of(),
               System.currentTimeMillis(),
               10000,
-              false);
+              null);
       assertEquals(List.of(start, goal), walker.calculatePath(start, goal, unrestricted));
       assertFalse(goal.isAStarCanceled());
       assertEquals(1, revisionsBuilt.get());
 
       var changed =
-          new AbstractAStarWalker.CalculationInputs(
+          new CalculationInputs(
               new Object(),
               topology,
               Optional.empty(),
+              true,
               Set.of(),
               System.currentTimeMillis(),
               10000,
-              false);
+              null);
       walker.calculatePath(start, goal, changed);
       assertEquals(2, revisionsBuilt.get());
     }
@@ -221,20 +254,63 @@ class AbstractAStarWalkerBaselineTest {
     var start = new CellPoint(0, 0);
     var goal = new CellPoint(1, 0);
     var expired =
-        new AbstractAStarWalker.CalculationInputs(
+        new CalculationInputs(
             new Object(),
             MovementBlockingTopology::new,
             Optional.empty(),
+            true,
             Set.of(),
             System.currentTimeMillis() - 10000,
             5000,
-            false);
+            null);
 
     try (var walker = new AStarSquareEuclideanWalker(zone, WalkerMetric.ONE_ONE_ONE)) {
       walker.calculatePath(start, goal, expired);
 
       assertTrue(goal.isAStarCanceled());
       assertEquals(0.0, walker.getDistance());
+    }
+    mapTool.verifyNoInteractions();
+  }
+
+  @Test
+  void sharedInputsSnapshotMutableFogAndDeliverOptionalDiagnostics() {
+    var zone = squareZone();
+    var start = new CellPoint(0, 0);
+    var goal = new CellPoint(1, 0);
+    var exposed = new Area(zone.getGrid().getBounds(start));
+    var nodes = new ArrayList<CalculationInputs.SearchNode>();
+    var revision = new Object();
+    try (var walker = new AStarSquareEuclideanWalker(zone, WalkerMetric.NO_DIAGONALS)) {
+      var restricted =
+          new CalculationInputs(
+              revision,
+              MovementBlockingTopology::new,
+              Optional.of(exposed),
+              true,
+              Set.of(),
+              System.currentTimeMillis(),
+              10000,
+              nodes::add);
+      walker.calculatePath(start, goal, restricted);
+      assertTrue(goal.isAStarCanceled());
+      assertTrue(nodes.isEmpty());
+
+      var freshGoal = new CellPoint(1, 0);
+      exposed.add(new Area(zone.getGrid().getBounds(freshGoal)));
+      var expanded =
+          new CalculationInputs(
+              revision,
+              MovementBlockingTopology::new,
+              Optional.of(exposed),
+              true,
+              Set.of(),
+              System.currentTimeMillis(),
+              10000,
+              nodes::add);
+      assertEquals(List.of(start, freshGoal), walker.calculatePath(start, freshGoal, expanded));
+      assertFalse(freshGoal.isAStarCanceled());
+      assertTrue(nodes.stream().anyMatch(node -> node.cell().x() == 1 && node.cost() == 1));
     }
     mapTool.verifyNoInteractions();
   }
