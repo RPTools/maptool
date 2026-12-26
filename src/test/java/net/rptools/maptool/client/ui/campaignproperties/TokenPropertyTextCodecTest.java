@@ -169,6 +169,66 @@ class TokenPropertyTextCodecTest {
   }
 
   @Test
+  void preservesExtendedPermissionsAndCapitalizationOnCaseOnlyRename() {
+    var legacy = extendedProperty("Legacy");
+    var renamed = new TokenProperty(legacy);
+    renamed.setName("lEGACY");
+    var result =
+        TokenPropertyTextCodec.parse(
+            TokenPropertyTextCodec.format(List.of(renamed)), List.of(legacy));
+    assertTrue(result.errors().isEmpty());
+    assertEquals(renamed.toDto(), result.properties().getFirst().toDto());
+
+    renamed.setDefaultValue("updated");
+    result =
+        TokenPropertyTextCodec.parse(
+            TokenPropertyTextCodec.format(List.of(renamed)), List.of(legacy));
+    assertTrue(result.errors().isEmpty());
+    assertEquals(renamed.toDto(), result.properties().getFirst().toDto());
+  }
+
+  @Test
+  void caseOnlyRenameCannotTransferExtendedPermissionsToAnUnrelatedProperty() {
+    var legacy = extendedProperty("Legacy");
+    var renamed = new TokenProperty("legacy");
+    var copy = new TokenProperty(legacy);
+    copy.setName("Other");
+    assertLegacyPermissionRejected(List.of(renamed, copy), List.of(legacy));
+  }
+
+  @Test
+  void caseOnlyRenameAcceptsSupportedPermissionChangesAndRejectsUnsupportedChanges() {
+    var legacy = extendedProperty("Legacy");
+    var renamed = new TokenProperty("legacy");
+    var result =
+        TokenPropertyTextCodec.parse(
+            TokenPropertyTextCodec.format(List.of(renamed)), List.of(legacy));
+    assertTrue(result.errors().isEmpty());
+    assertEquals(renamed.toDto(), result.properties().getFirst().toDto());
+
+    renamed.setEditorViewPermission(Permissions.ALL);
+    assertLegacyPermissionRejected(List.of(renamed), List.of(legacy));
+  }
+
+  @Test
+  void rejectsExtendedPermissionsWhenTheOriginalNameIsAmbiguousIgnoringCase() {
+    var legacy = extendedProperty("Legacy");
+    var existing = List.of(legacy, new TokenProperty("legacy"));
+    assertLegacyPermissionRejected(List.of(legacy), existing);
+
+    var renamed = new TokenProperty(legacy);
+    renamed.setName("Other");
+    assertLegacyPermissionRejected(List.of(renamed), existing);
+  }
+
+  private static TokenProperty extendedProperty(String name) {
+    var property = new TokenProperty(name);
+    property.setEditorViewPermission(Permissions.ALL);
+    property.setEditorEditPermission(Permissions.GM);
+    return property;
+  }
+
+  @Test
   void rejectsCopyAmbiguousRenameAndUnrelatedUseOfLegacyPermissions() {
     var legacy = new TokenProperty("Legacy");
     legacy.setEditorViewPermission(Permissions.ALL);

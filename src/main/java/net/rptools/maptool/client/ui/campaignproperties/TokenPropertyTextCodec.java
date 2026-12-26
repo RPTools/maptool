@@ -25,7 +25,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import net.rptools.maptool.model.TokenProperty;
 import net.rptools.maptool.model.TokenPropertyDefinitions;
 import net.rptools.maptool.model.permissions.Permissions;
@@ -123,12 +125,22 @@ final class TokenPropertyTextCodec {
         lines.add(number);
       }
     }
-    var existingNames = new HashSet<>(existing.stream().map(TokenProperty::getName).toList());
-    var parsedNames = new HashSet<>(properties.stream().map(TokenProperty::getName).toList());
-    var removed = existing.stream().filter(p -> !parsedNames.contains(p.getName())).toList();
-    var added = properties.stream().filter(p -> !existingNames.contains(p.getName())).toList();
+    var existingByName = new TreeMap<String, List<TokenProperty>>(String.CASE_INSENSITIVE_ORDER);
+    for (var property : existing) {
+      if (!TokenPropertyDefinitions.isMissingName(property.getName())) {
+        existingByName.computeIfAbsent(property.getName(), name -> new ArrayList<>()).add(property);
+      }
+    }
+    var parsedNames = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+    properties.forEach(property -> parsedNames.add(property.getName()));
+    var removed =
+        existingByName.entrySet().stream()
+            .filter(entry -> !parsedNames.contains(entry.getKey()))
+            .flatMap(entry -> entry.getValue().stream())
+            .toList();
+    var added = properties.stream().filter(p -> !existingByName.containsKey(p.getName())).toList();
     for (int row = 0; row < properties.size(); row++) {
-      if (!hasSupportedEditorPermissions(properties.get(row), existing, removed, added)) {
+      if (!hasSupportedEditorPermissions(properties.get(row), existingByName, removed, added)) {
         errors.add(new Diagnostic(lines.get(row), "campaignPropertiesText.error.editorPermission"));
       }
     }
@@ -262,36 +274,34 @@ final class TokenPropertyTextCodec {
 
   private static boolean hasSupportedEditorPermissions(
       TokenProperty property,
-      List<TokenProperty> existing,
+      Map<String, List<TokenProperty>> existingByName,
       List<TokenProperty> removed,
       List<TokenProperty> added) {
     var view = property.getEditorViewPermission();
     var edit = property.getEditorEditPermission();
-    if (TokenPropertyDefinitions.hasSupportedEditorPermissions(view, edit)
-        || existing.stream()
-            .anyMatch(
-                previous ->
-                    Objects.equals(previous.getName(), property.getName())
-                        && previous.getEditorViewPermission() == view
-                        && previous.getEditorEditPermission() == edit)) {
+    if (TokenPropertyDefinitions.hasSupportedEditorPermissions(view, edit)) {
       return true;
     }
-    // Without row IDs, accept a rename only when the name is the sole change and the
-    // old and new rows match one-to-one. A row that still exists cannot license a copy.
-    if (!added.contains(property)) {
-      return false;
+    var sameName = existingByName.get(property.getName());
+    if (sameName != null) {
+      return sameName.size() == 1
+          && sameName.getFirst().getEditorViewPermission() == view
+          && sameName.getFirst().getEditorEditPermission() == edit;
     }
+    // Without row IDs, accept a rename only when the name is the sole change and the
+    // old and new rows match one-to-one with an unambiguous original name.
     var definition = property.toDto().toBuilder().clearName().build();
-    return countMatchingDefinitions(removed, definition) == 1
-        && countMatchingDefinitions(added, definition) == 1;
+    var originals = matchingDefinitions(removed, definition);
+    return originals.size() == 1
+        && existingByName.get(originals.getFirst().getName()).size() == 1
+        && matchingDefinitions(added, definition).size() == 1;
   }
 
-  private static long countMatchingDefinitions(
+  private static List<TokenProperty> matchingDefinitions(
       List<TokenProperty> properties, TokenPropertyDto definition) {
     return properties.stream()
-        .filter(property -> property.getName() != null)
         .filter(property -> property.toDto().toBuilder().clearName().build().equals(definition))
-        .count();
+        .toList();
   }
 
   private static boolean isPermission(String value) {
