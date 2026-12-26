@@ -285,6 +285,7 @@ class AbstractAStarWalkerIndependentTest {
       var player = mock(LocalPlayer.class);
       try (var mapTool = mockStatic(MapTool.class)) {
         mapTool.when(MapTool::getFrame).thenReturn(frame);
+        mapTool.when(MapTool::getServerPolicy).thenReturn(mock(ServerPolicy.class));
         mapTool.when(MapTool::getPlayer).thenReturn(player);
         walker.setWaypoints(
             () -> DesktopPathInputs.unrestricted(walker.getZone()),

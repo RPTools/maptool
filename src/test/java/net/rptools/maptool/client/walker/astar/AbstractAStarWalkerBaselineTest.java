@@ -66,6 +66,7 @@ class AbstractAStarWalkerBaselineTest {
     var player = mock(LocalPlayer.class);
     mapTool = mockStatic(MapTool.class);
     mapTool.when(MapTool::getFrame).thenReturn(frame);
+    mapTool.when(MapTool::getServerPolicy).thenReturn(mock(ServerPolicy.class));
     mapTool.when(MapTool::getPlayer).thenReturn(player);
   }
 

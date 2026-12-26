@@ -31,6 +31,7 @@ import net.rptools.maptool.model.SquareGrid;
 import net.rptools.maptool.model.Token;
 import net.rptools.maptool.model.Zone;
 import net.rptools.maptool.model.player.LocalPlayer;
+import net.rptools.maptool.server.ServerPolicy;
 import org.junit.jupiter.api.Test;
 
 class CoordinateDistancePathTest {
@@ -67,6 +68,7 @@ class CoordinateDistancePathTest {
     try (var walker = new AStarSquareEuclideanWalker(zone, metric);
         var mapTool = mockStatic(MapTool.class)) {
       mapTool.when(MapTool::getFrame).thenReturn(frame);
+      mapTool.when(MapTool::getServerPolicy).thenReturn(mock(ServerPolicy.class));
       mapTool.when(MapTool::getPlayer).thenReturn(player);
       var macroDistance =
           (double)

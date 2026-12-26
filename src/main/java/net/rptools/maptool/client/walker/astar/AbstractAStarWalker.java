@@ -200,7 +200,12 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
     openList.add(startNode);
     openSet.put(startNode, startNode);
 
-    updateTopology(inputs.topologyRevision(), inputs.topology());
+    if (!updateTopology(inputs.topologyRevision(), inputs.topology())
+        && inputs.restrictMovement()) {
+      distance = 0;
+      goal.setAStarCanceled(true);
+      return new LinkedList<>(List.of(start, goal));
+    }
     updateFog(inputs.exposedArea());
     double estimatedTimeoutNeeded = inputs.timeoutMillis();
     AStarCellPoint currentNode = null;
@@ -312,18 +317,20 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
         node.position.x, node.position.y, node.isOddStepOfOneTwoOneMovement);
   }
 
-  private void updateTopology(
+  private boolean updateTopology(
       Object revision, @Nullable Supplier<MovementBlockingTopology> topology) {
+    boolean compatible = Objects.equals(topologyRevision, revision);
     if (topology == null) {
-      if (topologyRevision != revision) {
-        preparedTopology = new MovementBlockingTopology();
-        vblBlockedMovesByGoal.clear();
-        topologyRevision = revision;
-        invalidatedTopology.set(true);
+      if (compatible && !invalidatedTopology.get()) {
+        return true;
       }
-      return;
+      preparedTopology = new MovementBlockingTopology();
+      vblBlockedMovesByGoal.clear();
+      topologyRevision = null;
+      invalidatedTopology.set(true);
+      return false;
     }
-    if (invalidatedTopology.getAndSet(false) || topologyRevision != revision) {
+    if (invalidatedTopology.getAndSet(false) || !compatible) {
       try {
         preparedTopology = Objects.requireNonNull(topology.get());
         topologyRevision = revision;
@@ -333,6 +340,7 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
         throw e;
       }
     }
+    return true;
   }
 
   private void updateFog(Optional<Area> exposedArea) {

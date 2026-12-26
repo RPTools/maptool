@@ -27,6 +27,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.google.common.util.concurrent.MoreExecutors;
+import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Area;
 import java.util.List;
@@ -55,6 +56,7 @@ class DesktopPathCallerTest {
     zone.getGrid().setZone(zone);
     zone.setHasFog(true);
     var token = tokenAtOrigin(zone);
+    token.setMaskTopology(Zone.TopologyType.MBL, new Area(new Rectangle(0, 0, 10, 10)));
     var renderer = mock(ZoneRenderer.class);
     setField(ZoneRenderer.class, renderer, "zone", zone);
     when(renderer.getZone()).thenReturn(zone);
@@ -80,8 +82,6 @@ class DesktopPathCallerTest {
           new SelectionSet(renderer, "remote player", token.getId(), Set.of(token.getId()));
       setField(SelectionSet.class, selection, "renderPathThreadPool", executor);
       try {
-        // Force a fresh topology snapshot as an actual wall update would.
-        zone.replaceWalls(zone.getWalls());
         var goal = new CellPoint(1, 0);
         selection.update(zone.getGrid().convert(goal));
         var last = selection.getWalker().getPath().getCellPath().getLast();
@@ -160,6 +160,7 @@ class DesktopPathCallerTest {
         var mapTool = mockStatic(MapTool.class)) {
       doReturn(walker).when(grid).createZoneWalker();
       mapTool.when(MapTool::getFrame).thenReturn(mock(MapToolFrame.class));
+      mapTool.when(MapTool::getServerPolicy).thenReturn(mock(ServerPolicy.class));
       mapTool.when(MapTool::getPlayer).thenReturn(mock(LocalPlayer.class));
       measure.mousePressed(leftPress);
       measure.mouseDragged(drag);

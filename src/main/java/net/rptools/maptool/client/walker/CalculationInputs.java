@@ -25,9 +25,10 @@ import net.rptools.maptool.client.ui.zone.vbl.MovementBlockingTopology;
 import net.rptools.maptool.model.Token.TerrainModifierOperation;
 
 /**
- * Inputs for one leg. A missing topology supplier retains prepared topology only for the same
- * revision object. Use a new revision object when supplying incompatible topology. An empty fog
- * optional is unrestricted; an empty Area exposes no cells.
+ * Inputs for one leg. Topology revisions are compared by value and must identify the geometry
+ * source and selection. A missing supplier can reuse only clean topology with an equal revision.
+ * Without valid topology, restricted movement fails and unrestricted movement uses empty topology.
+ * An empty fog optional is unrestricted; an empty Area exposes no cells.
  *
  * <p>Resolve policy and visibility before supplying these inputs. The topology supplier runs on a
  * cache miss and must read stable source geometry. The fog area must remain stable until copied.

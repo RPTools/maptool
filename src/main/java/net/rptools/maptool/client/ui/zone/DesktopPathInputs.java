@@ -39,7 +39,8 @@ import net.rptools.maptool.model.Zone;
 
 /** Resolves desktop movement inputs on the caller's thread. */
 public final class DesktopPathInputs {
-  private static final Object TOPOLOGY_REVISION = new Object();
+  private record TopologyKey(Zone source, boolean vblBlocksMove, @Nullable GUID excludedToken) {}
+
   private static final List<GUID> debugLabels = new ArrayList<>();
 
   private DesktopPathInputs() {}
@@ -51,15 +52,19 @@ public final class DesktopPathInputs {
       @Nullable GUID actingToken) {
     long started = System.currentTimeMillis();
     var renderer = MapTool.getFrame().getZoneRenderer(zone);
+    var key = new TopologyKey(zone, MapTool.getServerPolicy().getVblBlocksMove(), actingToken);
     Supplier<MovementBlockingTopology> topology = null;
     Optional<Area> exposure = Optional.empty();
-    if (renderer != null) {
+    // Movement geometry belongs to the zone. Only the fog perspective requires a renderer.
+    if (renderer != null || restrictMovement) {
       var types =
-          MapTool.getServerPolicy().getVblBlocksMove()
+          key.vblBlocksMove()
               ? EnumSet.allOf(Zone.TopologyType.class)
               : EnumSet.of(Zone.TopologyType.MBL);
       topology =
           () -> new MovementBlockingTopology(zone.getWalls(), zone.getMasks(types, actingToken));
+    }
+    if (renderer != null) {
       var view = renderer.getPlayerView();
       if (zone.hasFog() && !view.isGMView()) {
         var area = renderer.getZoneView().getVisibility(view).exposedArea();
@@ -77,7 +82,7 @@ public final class DesktopPathInputs {
           debugLabels.clear();
         });
     return new CalculationInputs(
-        TOPOLOGY_REVISION,
+        key,
         topology,
         exposure,
         restrictMovement,
