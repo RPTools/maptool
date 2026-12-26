@@ -16,7 +16,10 @@ package net.rptools.maptool.client.ui.campaignproperties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -24,16 +27,20 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+import java.awt.Color;
 import java.awt.EventQueue;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.zip.ZipFile;
 import javax.swing.JEditorPane;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
@@ -45,9 +52,12 @@ import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.swing.ButtonKind;
 import net.rptools.maptool.client.swing.GenericDialog;
 import net.rptools.maptool.client.ui.MapToolFrame;
+import net.rptools.maptool.client.ui.token.ColorDotTokenOverlay;
+import net.rptools.maptool.client.ui.token.DrawnBarTokenOverlay;
 import net.rptools.maptool.model.AssetManager;
 import net.rptools.maptool.model.Campaign;
 import net.rptools.maptool.model.CampaignProperties;
+import net.rptools.maptool.model.LookupTable;
 import net.rptools.maptool.model.TokenProperty;
 import net.rptools.maptool.model.sheet.stats.StatSheetLocation;
 import net.rptools.maptool.model.sheet.stats.StatSheetProperties;
@@ -59,6 +69,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 
 class CampaignPropertiesWorkflowTest {
   @TempDir Path tempDir;
@@ -69,8 +80,9 @@ class CampaignPropertiesWorkflowTest {
   }
 
   @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void partialImportKeepsUnrelatedTypesAfterOk(boolean predefined) throws Exception {
+  @CsvSource({"false,false", "true,false", "false,true", "true,true"})
+  void partialImportKeepsUnrelatedTypesAfterOk(boolean predefined, boolean pending)
+      throws Exception {
     var file = tempDir.resolve("partial.mtprops").toFile();
     var loaded = partialProperties();
     loaded.setRemoteRepositoryList(List.of("https://imported.example/"));
@@ -78,6 +90,10 @@ class CampaignPropertiesWorkflowTest {
         () -> {
           var campaign = campaign();
           campaign.getRemoteRepositoryList().add("https://existing.example/");
+          var before = campaign.getCampaignProperties().toDto();
+          var importedTable = new LookupTable();
+          importedTable.setName("Treasure");
+          loaded.getLookupTableMap().put("Treasure", importedTable);
           var frame = mock(MapToolFrame.class);
           var chooser = mock(JFileChooser.class);
           when(frame.getLoadPropsFileChooser()).thenReturn(chooser);
@@ -91,6 +107,16 @@ class CampaignPropertiesWorkflowTest {
               var assets = mockStatic(AssetManager.class)) {
             mapTool.when(MapTool::getFrame).thenReturn(frame);
             mapTool.when(MapTool::getCampaign).thenReturn(campaign);
+            if (pending) {
+              var panel = panel(dialog);
+              ((JRadioButton) panel.getComponent("textModeButton")).doClick(0);
+              findEditor(panel).append("PendingMorale:3\n");
+              dialog.getNewServerTextField().setText("https://pending.example/");
+              dialog.getButton("addRepoButton").doClick(0);
+              mapTool
+                  .when(() -> MapTool.confirm("campaignPropertiesText.confirmImport"))
+                  .thenReturn(true);
+            }
             if (predefined) {
               dialog.getPredefinedPropertiesComboBox().addItem("partial");
               dialog.getPredefinedPropertiesComboBox().setSelectedItem("partial");
@@ -107,13 +133,180 @@ class CampaignPropertiesWorkflowTest {
             }
 
             drainEdt();
+            assertEquals(before, campaign.getCampaignProperties().toDto());
             window(dialog).getOKButton().doClick(0);
+            assertTrue(campaign.getLookupTableMap().containsKey("Treasure"));
             assertEquals(GenericDialog.AFFIRM, window(dialog).getDialogResult());
             assertEquals(Set.of("Basic", "Other", "Imported"), campaign.getTokenTypeMap().keySet());
             assertEquals("Luck", campaign.getTokenPropertyList("Other").getFirst().getName());
+            if (pending) {
+              assertEquals(
+                  "PendingMorale", campaign.getTokenPropertyList("Basic").getLast().getName());
+            }
             assertEquals(
-                List.of("https://imported.example/", "https://existing.example/"),
+                pending
+                    ? List.of(
+                        "https://imported.example/",
+                        "https://existing.example/",
+                        "https://pending.example/")
+                    : List.of("https://imported.example/", "https://existing.example/"),
                 campaign.getRemoteRepositoryList());
+          } finally {
+            window(dialog).dispose();
+          }
+        });
+  }
+
+  @ParameterizedTest
+  @CsvSource({"false,false", "true,false", "true,true"})
+  void importProtectsOtherTabDraftsUntilAccepted(boolean confirm, boolean accept) throws Exception {
+    var file = tempDir.resolve("partial.mtprops").toFile();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var campaign = campaign();
+          var before = campaign.getCampaignProperties().toDto();
+          var dialog = new CampaignPropertiesDialog();
+          dialog.setCampaign(campaign);
+          var light = (JEditorPane) dialog.getComponent("lightPanel");
+          light.setText("PendingLights\nTorch: 20");
+          var frame = mock(MapToolFrame.class);
+          var chooser = mock(JFileChooser.class);
+          when(frame.getLoadPropsFileChooser()).thenReturn(chooser);
+          when(chooser.showOpenDialog(frame)).thenReturn(JFileChooser.APPROVE_OPTION);
+          when(chooser.getSelectedFile()).thenReturn(file);
+          try (var mapTool = mockStatic(MapTool.class);
+              var persistence = mockStatic(PersistenceUtil.class);
+              var assets = mockStatic(AssetManager.class)) {
+            mapTool.when(MapTool::getFrame).thenReturn(frame);
+            mapTool
+                .when(() -> MapTool.confirm("campaignPropertiesText.confirmImport"))
+                .thenReturn(confirm);
+            persistence
+                .when(() -> PersistenceUtil.loadCampaignProperties(file))
+                .thenReturn(partialProperties());
+            window(dialog).getButton(ButtonKind.IMPORT).doClick(0);
+            drainEdt();
+            mapTool.verify(() -> MapTool.confirm("campaignPropertiesText.confirmImport"));
+            assertEquals(before, campaign.getCampaignProperties().toDto());
+            assertTrue(light.getText().contains("PendingLights"));
+            assertEquals(confirm ? 3 : 2, panel(dialog).getTokenTypeList().getModel().getSize());
+            if (accept) {
+              window(dialog).getOKButton().doClick(0);
+              assertTrue(campaign.getTokenTypeMap().containsKey("Imported"));
+              assertTrue(
+                  campaign.getCampaignProperties().toDto().containsLightSources("PendingLights"));
+            } else {
+              window(dialog).getCancelButton().doClick(0);
+              assertEquals(before, campaign.getCampaignProperties().toDto());
+            }
+          } finally {
+            window(dialog).dispose();
+          }
+        });
+  }
+
+  @ParameterizedTest
+  @CsvSource({"draft.mtprops,false", "draft.json,true", "missing/draft.json,false"})
+  void exportWritesDraftWithoutCommittingIt(String name, boolean accept) throws Exception {
+    var file = tempDir.resolve(name).toFile();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var campaign = campaign();
+          var before = campaign.getCampaignProperties().toDto();
+          var dialog = new CampaignPropertiesDialog();
+          dialog.setCampaign(campaign);
+          var table = panel(dialog).getTokenPropertiesTable();
+          table.setValueAt("DraftMorale", 0, 0);
+          var frame = mock(MapToolFrame.class);
+          var chooser = mock(JFileChooser.class);
+          when(frame.getSaveCampaignPropsFileChooser()).thenReturn(chooser);
+          when(chooser.showSaveDialog(frame)).thenReturn(JFileChooser.APPROVE_OPTION);
+          when(chooser.getSelectedFile()).thenReturn(file);
+          try (var mapTool = mockStatic(MapTool.class);
+              var assets = mockStatic(AssetManager.class)) {
+            mapTool.when(MapTool::getFrame).thenReturn(frame);
+            mapTool.when(MapTool::getCampaign).thenReturn(campaign);
+            mapTool.when(MapTool::getVersion).thenReturn("1.18.9");
+            window(dialog).getButton(ButtonKind.EXPORT).doClick(0);
+            assertEquals(before, campaign.getCampaignProperties().toDto());
+            assertEquals("DraftMorale", table.getValueAt(0, 0));
+            if (name.startsWith("missing/")) {
+              assertFalse(file.exists());
+              mapTool.verify(
+                  () ->
+                      MapTool.showError(eq("Could not save properties: "), any(IOException.class)));
+            }
+            if (accept) {
+              window(dialog).getOKButton().doClick(0);
+              assertEquals(
+                  "DraftMorale", campaign.getTokenPropertyList("Basic").getFirst().getName());
+            } else {
+              window(dialog).getCancelButton().doClick(0);
+              assertEquals(before, campaign.getCampaignProperties().toDto());
+            }
+          } finally {
+            window(dialog).dispose();
+          }
+        });
+    if (name.endsWith(".mtprops")) {
+      // Inspect the actual archive without requiring the launcher's XStream module opens.
+      try (var archive = new ZipFile(file)) {
+        var content = archive.getEntry("content.xml");
+        assertNotNull(content);
+        try (var in = archive.getInputStream(content)) {
+          assertTrue(new String(in.readAllBytes(), StandardCharsets.UTF_8).contains("DraftMorale"));
+        }
+      }
+    } else if (accept) {
+      assertTrue(Files.readString(file.toPath()).contains("DraftMorale"));
+    }
+  }
+
+  @Test
+  void archiveWriterReceivesIsolatedDefinitionsOverlaysAndLookupEntries() throws Exception {
+    var file = tempDir.resolve("detached.mtprops").toFile();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var campaign = campaign();
+          var loot = new LookupTable();
+          loot.setName("Loot");
+          loot.setMetadata("metadata");
+          loot.addEntry(1, 1, "Gold", null).setPicked(true);
+          campaign.getLookupTableMap().put("Loot", loot);
+          var state = new ColorDotTokenOverlay("Marked", Color.RED, null);
+          campaign.getTokenStatesMap().put("Marked", state);
+          var bar = new DrawnBarTokenOverlay("Health", Color.GREEN, 4);
+          campaign.getTokenBarsMap().put("Health", bar);
+          var before = campaign.getCampaignProperties().toDto();
+          var dialog = new CampaignPropertiesDialog();
+          dialog.setCampaign(campaign);
+          var frame = mock(MapToolFrame.class);
+          var chooser = mock(JFileChooser.class);
+          when(frame.getSaveCampaignPropsFileChooser()).thenReturn(chooser);
+          when(chooser.showSaveDialog(frame)).thenReturn(JFileChooser.APPROVE_OPTION);
+          when(chooser.getSelectedFile()).thenReturn(file);
+          try (var mapTool = mockStatic(MapTool.class);
+              var persistence = mockStatic(PersistenceUtil.class)) {
+            mapTool.when(MapTool::getFrame).thenReturn(frame);
+            window(dialog).getButton(ButtonKind.EXPORT).doClick(0);
+            var captor = ArgumentCaptor.forClass(Campaign.class);
+            persistence.verify(
+                () -> PersistenceUtil.saveCampaignProperties(captor.capture(), eq(file)));
+            var snapshot = captor.getValue();
+            assertNotSame(campaign, snapshot);
+            assertNotSame(
+                campaign.getTokenPropertyList("Basic").getFirst(),
+                snapshot.getTokenPropertyList("Basic").getFirst());
+            assertNotSame(state, snapshot.getTokenStatesMap().get("Marked"));
+            assertNotSame(bar, snapshot.getTokenBarsMap().get("Health"));
+            var copy = snapshot.getLookupTableMap().get("Loot");
+            assertNotSame(loot, copy);
+            assertEquals("metadata", copy.getMetadata());
+            var entry = copy.getEntryList().getFirst();
+            assertTrue(entry.getPicked());
+            entry.setValue("Silver");
+            assertEquals("Gold", loot.getEntryList().getFirst().getValue());
+            assertEquals(before, campaign.getCampaignProperties().toDto());
           } finally {
             window(dialog).dispose();
           }

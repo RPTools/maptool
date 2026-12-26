@@ -28,9 +28,11 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import javax.swing.*;
 import javax.swing.event.HyperlinkEvent;
@@ -39,8 +41,11 @@ import net.rptools.lib.FileUtil;
 import net.rptools.maptool.client.AppConstants;
 import net.rptools.maptool.client.AppUtil;
 import net.rptools.maptool.client.MapTool;
+import net.rptools.maptool.client.MapToolUtil;
 import net.rptools.maptool.client.swing.*;
 import net.rptools.maptool.client.ui.StaticMessageDialog;
+import net.rptools.maptool.client.ui.token.BarTokenOverlay;
+import net.rptools.maptool.client.ui.token.BooleanTokenOverlay;
 import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.*;
@@ -88,6 +93,9 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
   }
 
   private Campaign campaign;
+  private final Campaign draft = new Campaign();
+  private final Set<String> importedTables = new HashSet<>();
+  private List<?> initialOtherTabs;
   private final GenericDialogFactory dialogFactory =
       GenericDialog.getFactory()
           .setDialogTitle(I18N.getText("CampaignPropertiesDialog.label.title"))
@@ -234,7 +242,19 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
       } finally {
         MapTool.getFrame().hideGlassPane();
       }
-      copyUIToCampaign(parsed);
+      copyUIToCampaign(campaign, parsed);
+      // Lookup tables participate in imports but have no editor in this dialog.
+      importedTables.forEach(
+          name -> campaign.getLookupTableMap().put(name, draft.getLookupTableMap().get(name)));
+      campaign
+          .getTokenStatesMap()
+          .values()
+          .forEach(state -> MapToolUtil.uploadAssetIds(state.getAssetIds()));
+      campaign
+          .getTokenBarsMap()
+          .values()
+          .forEach(bar -> MapToolUtil.uploadAssetIds(bar.getAssetIds()));
+      refreshRenderer();
       AssetManager.updateRepositoryList();
       dialogFactory.setDialogResult(GenericDialog.AFFIRM).closeDialog();
 
@@ -255,7 +275,45 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
 
   public void setCampaign(Campaign campaign) {
     this.campaign = campaign;
-    copyCampaignToUI(campaign.getCampaignProperties());
+    importedTables.clear();
+    var properties = campaign.getCampaignProperties();
+    // The campaign copy owns its containers, but shares definitions and lookup entries.
+    properties.getTokenTypeMap().values().forEach(rows -> rows.replaceAll(TokenProperty::new));
+    properties
+        .getLookupTableMap()
+        .replaceAll(
+            (name, table) -> {
+              var copy = new LookupTable(table);
+              copy.clearEntries();
+              for (var entry : table.getEntryList()) {
+                copy.addEntry(entry.getMin(), entry.getMax(), entry.getValue(), entry.getImageId())
+                    .setPicked(entry.getPicked());
+              }
+              return copy;
+            });
+    draft.replaceCampaignProperties(properties);
+    copyCampaignToUI(properties);
+    initialOtherTabs = otherTabValues();
+  }
+
+  // Compare editor text directly so declining an import never requires parsing an unfinished edit.
+  private List<?> otherTabValues() {
+    return List.of(
+        getSightPanel().getText(),
+        getLightPanel().getText(),
+        getAuraPanel().getText(),
+        getHaloPanel().getText(),
+        listValues(getRepositoryList()),
+        listValues(getList(TokenStatesController.STATES)).stream()
+            .map(state -> ((BooleanTokenOverlay) state).toDto())
+            .toList(),
+        listValues(getList(TokenBarController.BARS)).stream()
+            .map(bar -> ((BarTokenOverlay) bar).toDto())
+            .toList());
+  }
+
+  private static List<?> listValues(JList<?> list) {
+    return Collections.list(((DefaultListModel<?>) list.getModel()).elements());
   }
 
   private void copyCampaignToUI(CampaignProperties campaignProperties) {
@@ -314,7 +372,7 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
   private record ParsedSettings(CategorizedLights lights, CategorizedHalos halos, Sights sights) {}
 
   private ParsedSettings parseSettings() {
-    CategorizedLights existingLightSources = campaign.getLightSources();
+    CategorizedLights existingLightSources = draft.getLightSources();
 
     CategorizedLights lights =
         new LightSyntax().parseCategorizedLights(getLightPanel().getText(), existingLightSources);
@@ -322,13 +380,13 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
         new AuraSyntax().parseCategorizedAuras(getAuraPanel().getText(), existingLightSources);
     lights.addAll(auras);
 
-    CategorizedHalos oldCategorizedHalos = campaign.getCategorizedHalos();
+    CategorizedHalos oldCategorizedHalos = draft.getCategorizedHalos();
     CategorizedHalos halos =
         new HaloSyntax().parseCategorizedHalos(getHaloPanel().getText(), oldCategorizedHalos);
     return new ParsedSettings(lights, halos, new SightSyntax().parse(getSightPanel().getText()));
   }
 
-  private void copyUIToCampaign(ParsedSettings parsed) {
+  private void copyUIToCampaign(Campaign campaign, ParsedSettings parsed) {
     tokenPropertiesPanel.copyUIToCampaign(campaign);
 
     campaign.getRemoteRepositoryList().clear();
@@ -343,7 +401,9 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
 
     tokenStatesController.copyUIToCampaign(campaign);
     tokenBarController.copyUIToCampaign(campaign);
+  }
 
+  private void refreshRenderer() {
     ZoneRenderer zr = MapTool.getFrame().getCurrentZoneRenderer();
     if (zr != null) {
       zr.getZoneView().flush();
@@ -379,15 +439,26 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
   private void importProperties(File file) {
     CampaignProperties properties = PersistenceUtil.loadCampaignProperties(file);
     if (properties == null
-        || (tokenPropertiesPanel.hasPendingDefinitionEdits(campaign)
+        || ((tokenPropertiesPanel.hasPendingDefinitionEdits(campaign)
+                || !initialOtherTabs.equals(otherTabValues()))
             && !MapTool.confirm("campaignPropertiesText.confirmImport"))) {
       return;
     }
-    campaign.mergeCampaignProperties(properties);
-    var merged = campaign.getCampaignProperties();
+    if (!finishTokenPropertyEdits()) return;
+    try {
+      copyUIToCampaign(draft, parseSettings());
+    } catch (IllegalArgumentException iae) {
+      MapTool.showError(iae.getMessage());
+      return;
+    }
+    draft.mergeCampaignProperties(properties);
+    importedTables.addAll(properties.getLookupTableMap().keySet());
+    var merged = draft.getCampaignProperties();
     // The merge combines repository URLs in the import object. Keep them in the dialog draft.
     merged.setRemoteRepositoryList(properties.getRemoteRepositoryList());
+    var renames = new HashMap<>(tokenPropertiesPanel.getRenameTypes());
     copyCampaignToUI(merged);
+    tokenPropertiesPanel.getRenameTypes().putAll(renames);
   }
 
   private final ActionListener exportListener =
@@ -422,20 +493,19 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
           return;
         }
         try {
-          copyUIToCampaign(parseSettings());
+          copyUIToCampaign(draft, parseSettings());
           if (selectedFile.getName().endsWith(".mtprops")) {
-            PersistenceUtil.saveCampaignProperties(campaign, fileChooser.getSelectedFile());
+            PersistenceUtil.saveCampaignProperties(draft, selectedFile);
             MapTool.showInformation("Properties Saved.");
           } else {
             MapTool.showMessage(
                 "CampaignPropertiesDialog.export.message",
                 "msg.title.exportProperties",
                 JOptionPane.INFORMATION_MESSAGE);
-            CampaignPropertiesDto campaignPropertiesDto =
-                MapTool.getCampaign().getCampaignProperties().toDto();
-            FileOutputStream fos = new FileOutputStream(fileChooser.getSelectedFile());
-            fos.write(JsonFormat.printer().print(campaignPropertiesDto).getBytes());
-            fos.close();
+            CampaignPropertiesDto campaignPropertiesDto = draft.getCampaignProperties().toDto();
+            try (FileOutputStream fos = new FileOutputStream(selectedFile)) {
+              fos.write(JsonFormat.printer().print(campaignPropertiesDto).getBytes());
+            }
           }
 
         } catch (IOException ioe) {

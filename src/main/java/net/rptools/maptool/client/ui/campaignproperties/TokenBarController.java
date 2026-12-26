@@ -42,7 +42,6 @@ import javax.swing.filechooser.FileFilter;
 import net.rptools.lib.MD5Key;
 import net.rptools.maptool.client.AppConstants;
 import net.rptools.maptool.client.AppPreferences;
-import net.rptools.maptool.client.MapToolUtil;
 import net.rptools.maptool.client.swing.AbeillePanel;
 import net.rptools.maptool.client.swing.ColorWell;
 import net.rptools.maptool.client.ui.PreviewPanelFileChooser;
@@ -729,11 +728,9 @@ public class TokenBarController
     ListModel<BarTokenOverlay> model = formPanel.getList(BARS).getModel();
     Map<String, BarTokenOverlay> states = new LinkedHashMap<>();
     for (int i = 0; i < model.getSize(); i++) {
-      BarTokenOverlay overlay = model.getElementAt(i);
+      BarTokenOverlay overlay = (BarTokenOverlay) model.getElementAt(i).clone();
       overlay.setOrder(i);
       states.put(overlay.getName(), overlay);
-
-      MapToolUtil.uploadAssetIds(overlay.getAssetIds());
     }
     campaign.getTokenBarsMap().clear();
     campaign.getTokenBarsMap().putAll(states);
