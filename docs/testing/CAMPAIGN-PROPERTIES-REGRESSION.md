@@ -4,7 +4,7 @@
 
 This document turns the Campaign Properties manual acceptance checklist into a reusable set of expected behaviours and maps each scenario to demonstrated automated coverage. It covers the Token Properties editor and the surrounding Campaign Properties dialog, import/export, persistence, permissions, validation, and usability.
 
-The source checklist is [MapTool Phase 1 UI Acceptance.md](<C:/Users/souls/.codex/visualizations/2026/12/25/01a2af0e-fa6c-7440-8074-d9de35acd10b/MapTool Phase 1 UI Acceptance.md>). Its 22 initial entries and 7 owner-retest entries are the 29 scenario groups below. Several groups deliberately contain multiple independent actions and checks (for example, the Table control exercise and the import/export cancellation exercise); those are retained as steps within one scenario rather than counted as extra cases. This avoids inventing historical case boundaries while preserving the more than 50 manual checks represented by the sequence. The checklist itself remains the owner’s manual procedure; this reference does not mark those boxes complete.
+The owner-maintained Phase 1 UI acceptance checklist is a separate local artifact and is not required to use this reference. Its 22 initial entries and 7 owner-retest entries are represented by the 29 scenario groups below. Several groups contain multiple actions and checks, retained as steps within one scenario. This preserves the more than 50 manual checks represented by the sequence without inventing case boundaries. This reference does not mark owner checklist items complete.
 
 Coverage labels describe the evidence in the current tests:
 
@@ -118,7 +118,7 @@ Coverage labels describe the evidence in the current tests:
 - **When:** Press the dialog’s OK button.
 - **Then:** The dialog returns to Token Properties, retains the invalid buffer and diagnostics, and does not apply the definitions.
 - **Verify:** Inspect selected tab, editor text/diagnostics, and campaign definitions.
-- **Coverage:** **Automated** — `CampaignPropertiesDialogTest.invalidTextBlocksSwitchAndAcceptWithoutTouchingCampaign` checks return to the properties tab, retained text, and unchanged campaign property count.
+- **Coverage:** **Partially automated** — `CampaignPropertiesDialogTest.invalidTextBlocksSwitchAndAcceptWithoutTouchingCampaign` checks the selected tab, retained text, and unchanged campaign property count. Check the visible diagnostics and focus in the running dialog.
 
 #### S12 — Strict JSON syntax and duplicate fields
 
@@ -134,7 +134,7 @@ Coverage labels describe the evidence in the current tests:
 - **When:** Enter `@Status (A (B)):0` and switch between views.
 - **Then:** The short name is `A (B)` and the definition is preserved.
 - **Verify:** Assert parsed short name and formatted round-trip text; inspect Table after a view switch.
-- **Coverage:** **Automated** — `TokenPropertyTextCodecTest.acceptsBalancedNestedShortNamesAndKeepsDefaultsOpaque` verifies nested parentheses and formatting; dialog switching is covered separately.
+- **Coverage:** **Partially automated** — `TokenPropertyTextCodecTest.acceptsBalancedNestedShortNamesAndKeepsDefaultsOpaque` verifies the parsed nested short name and formatted output. Inspect the rendered Table after switching modes.
 
 #### S15 — Recover from errors and revert or cancel invalid Table edits
 
@@ -160,7 +160,7 @@ Coverage labels describe the evidence in the current tests:
 - **When:** Disable player viewing, try an invalid new JSON permission combination, and add another property or rename the legacy row in Text.
 - **Then:** Player edit clears when viewing is turned off. Text preserves the legacy permission pair for an existing row and for an unambiguous rename that changes only its name. A copy, ambiguous match, or unrelated new definition cannot reuse that pair.
 - **Verify:** Compare the exact editor permission fields and confirm rejected drafts produce an editor permission diagnostic.
-- **Coverage:** **Automated** — `TokenPropertyTextCodecTest` covers the Table permission transition, new combinations, unrelated edits, renames, and rejected copies and ambiguous matches.
+- **Coverage:** **Automated** — `TokenPropertyTextCodecTest` covers Table/Text permission parity, supported and unsupported permission changes, unrelated edits, valid renames, case-only renames, case-insensitive ambiguity, and rejected permission transfers and copies.
 
 #### S27 — Stat-Sheet dropdown permissions and round-trip
 
@@ -176,16 +176,16 @@ Coverage labels describe the evidence in the current tests:
 - **When:** Switch to Table, inspect the selected dropdown option, change another field, and return to Text.
 - **Then:** Table displays Allies and Text retains `ALLIED`.
 - **Verify:** Compare the displayed value and the stored permission.
-- **Coverage:** **Partially automated** — `CampaignPropertiesDialogTest.statSheetPermissionsRoundTripThroughTableTextAndCampaignDto` verifies `ALLIED` through a dirty Text round-trip. Rendering the label in the running application remains a manual check.
+- **Coverage:** **Partially automated** — `CampaignPropertiesDialogTest.statSheetPermissionsRoundTripThroughTableTextAndCampaignDto` verifies `ALLIED` through a dirty Text round-trip. Rendering and actual role-based stat-sheet visibility remain GUI checks.
 
-The property-level audience for each option follows [GateKeeper](../../src/main/java/net/rptools/maptool/model/permissions/GateKeeper.java).
+The audience column reflects the default RPG GateKeeper, which classifies the player in order as GM, owner, ally, or opponent. The upstream enum description for `ALLIED` includes owners. At runtime, the owner access set omits `ALLIED`. [Permissions enum](../../src/main/java/net/rptools/maptool/model/permissions/Permissions.java) · [GateKeeper](../../src/main/java/net/rptools/maptool/model/permissions/GateKeeper.java)
 
 | Dropdown | Stored value | Audience |
 | --- | --- | --- |
 | None | `NONE` | Nobody |
 | GM | `GM` | GMs |
 | Owner | `OWNER` | GMs and owners |
-| Allies | `ALLIED` | GMs, owners, and allied non-owners |
+| Allies | `ALLIED` | GMs and allied non-owners |
 | All | `ALL` | Everyone |
 | Owner Only | `OWNER_ONLY` | Owners only |
 | Allies Only | `ALLIED_ONLY` | Allied non-owners only |
@@ -200,7 +200,7 @@ The property-level audience for each option follows [GateKeeper](../../src/main/
 - **When:** Cancel export at chooser and overwrite confirmation; try file and predefined import with dirty draft and decline the discard prompt.
 - **Then:** No export overwrites/creates the target, import does not replace the pending draft, and main-dialog Cancel still discards it.
 - **Verify:** Compare target bytes, pending editor content, campaign definitions, and dialog result.
-- **Coverage:** **Partially automated** — `CampaignPropertiesWorkflowTest.cancellingExportPreservesDraftWithoutApplyingIt` tests chooser and overwrite cancellation; `decliningImportPreservesPendingPanelMetadata` tests dirty panel metadata preservation for the mocked file route. It does not cover both import routes with dirty property text or the final main-dialog Cancel in the same path.
+- **Coverage:** **Partially automated** — `CampaignPropertiesWorkflowTest.cancellingExportPreservesDraftWithoutApplyingIt` checks chooser and overwrite cancellation; `CampaignPropertiesWorkflowTest.importProtectsOtherTabDraftsUntilAccepted` checks the other-tab pending change and acceptance/Cancel paths. Native chooser and modal interactions still need GUI validation.
 
 #### S19 — Preserve default type and stat-sheet settings when import is declined
 
@@ -216,7 +216,7 @@ The property-level audience for each option follows [GateKeeper](../../src/main/
 - **When:** Import from file or predefined properties and click OK.
 - **Then:** Imported definitions are applied while unrelated types and campaign metadata remain.
 - **Verify:** Compare all type names/definitions and relevant metadata after apply.
-- **Coverage:** **Partially automated** — `CampaignPropertiesWorkflowTest.partialImportKeepsUnrelatedTypesAfterOk` parameterizes both file and predefined routes and checks unrelated types. `PersistenceUtil.loadCampaignProperties` is mocked, so actual archive contents and real UI file selection are not verified.
+- **Coverage:** **Partially automated** — `CampaignPropertiesWorkflowTest.partialImportKeepsUnrelatedTypesAfterOk` checks both routes, unrelated types, pending edits, and OK with a mocked archive load. Archive reopening and actual file selection remain manual.
 
 #### S21 — Invalid Lights validation blocks all mutation and export
 
@@ -232,7 +232,7 @@ The property-level audience for each option follows [GateKeeper](../../src/main/
 - **When:** Apply, save a `.cmpgn`, close/reopen it, export `.mtprops`, and import into a fresh disposable campaign.
 - **Then:** Definitions and representative output remain equivalent after each persistence boundary.
 - **Verify:** Load the saved campaign and imported properties from disk and compare definitions, order, and representative outputs.
-- **Coverage:** **Partially automated** — `TokenPropertiesTest.testDto`, `CampaignPropertiesDialogTest.statSheetPermissionsRoundTripThroughTableTextAndCampaignDto`, and codec round-trip tests verify in-memory DTO/codec pieces. No located test performs this full disk-backed campaign and archive round-trip.
+- **Coverage:** **Partially automated** — codec and DTO tests verify in-memory conversion. `CampaignPropertiesWorkflowTest.exportWritesDraftWithoutCommittingIt` writes a real `.mtprops` archive and inspects its `content.xml`. Complete archive reopening and disk-backed campaign save, close, and reopen remain manual.
 
 #### S23 — Invalid Lights via OK retains both Text and Light drafts
 
@@ -282,12 +282,19 @@ Counting each top-level acceptance checkbox as one scenario group (the individua
 
 | Classification | Count | Meaning |
 | --- | ---: | --- |
-| Automated | 4 | Core expected behavior is directly asserted by the named test(s). |
-| Partially automated | 20 | Relevant logic is tested, but one or more actions, persistence boundaries, or UI observations remain untested. |
+| Automated | 2 | Core expected behavior is directly asserted by the named test(s). |
+| Partially automated | 22 | Relevant logic is tested, but one or more actions, persistence boundaries, or UI observations remain untested. |
 | Manual only | 5 | No relevant automated test was found for the central behavior. |
 | **Total** | **29** | 22 initial checklist entries plus 7 owner retest entries. |
 
-“Automated” does not mean the application has passed owner UI acceptance on every OS, display scaling, or Look and Feel. The current saved checklist remains unchecked; the earlier first-cycle owner results and the later `e56e61de8` retest are separate evidence.
+Automated results and earlier owner retests are separate evidence. Interactive GUI acceptance of the current implementation is pending.
+
+## Outstanding manual acceptance
+
+- In a disposable campaign, verify the Table and Text views, all nine Stat-Sheet options and role-based visibility, native keyboard focus, modal dismissal, and layout at narrow and normal widths. Include the S11 tab return and diagnostics and the S13 nested short name after switching views.
+- Exercise the file choosers and confirmation dialogs with pending edits. Check cancellation and successful acceptance in the running application.
+- Export a complete `.mtprops` archive to disk, reopen it through Import in a fresh disposable campaign, apply with OK, and reopen Campaign Properties. Compare ordered definitions, defaults, permissions, and representative metadata. Check separately that partial import preserves an unrelated property type.
+- Save a disposable campaign as `.cmpgn`, close and reopen it, then verify the saved definitions and representative token and stat-sheet output.
 
 ## Most important gaps and smallest useful tests
 
@@ -313,6 +320,9 @@ These cases were reported during the manual acceptance effort and have correspon
 - **Repeated duplication and Add/Rename name collisions could overwrite or alias types:** `repeatedDuplicationKeepsFirstCopiesEdits`, `addAndRenameKeepExistingTypeWhenNameCollides`, and `duplicateOwnsItsDefinitions` cover those defects.
 - **Import dirty-state checks omitted default type or stat-sheet metadata:** `decliningImportPreservesPendingPanelMetadata` covers these pending settings.
 - **Duplicate Table names could leave the user without feedback; footer controls could overlap at narrow widths:** `duplicateNameShowsFeedbackAboveTableAndEscapeRestoresName` and `footerWrapsAtNarrowWidthsAndReturnsToOneRow` protect these paths.
+- **Import and export could leak pending edits into the live campaign.** CP-01 expanded `partialImportKeepsUnrelatedTypesAfterOk` for both import routes with pending edits. `importProtectsOtherTabDraftsUntilAccepted` and `exportWritesDraftWithoutCommittingIt` compare live campaign DTOs around import or export, including cancellation and later OK. Export coverage includes successful archive and JSON writes and a failed JSON write. `archiveWriterReceivesIsolatedDefinitionsOverlaysAndLookupEntries` checks mutable-reference isolation.
+- **Case-only property identity could misclassify a rename:** CP-02 added codec tests for case-only rename, unrelated permission transfer, permission changes, and case-insensitive ambiguity.
+- **Chained type renames could assign tokens to an intermediate type:** CP-03 added `CampaignPropertiesWorkflowTest.assignsTokensToTheFinalDraftTypesAcrossZones`, covering single and chained renames, return to original, vacated-name reuse, case-only rename, temporary-name swaps, delete/reassign, partial import, and Cancel with real tokens across multiple zones.
 - **The replacement checkboxes exposed only four Stat-Sheet values.** The upstream dropdown is restored, and `statSheetPermissionsRoundTripThroughTableTextAndCampaignDto` protects all nine options and their round-trip through Text. A real `.mtprops` round-trip remains a manual check.
 
 ## Relevant implementation and test references
