@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipFile;
+import javax.swing.JComboBox;
 import javax.swing.JEditorPane;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
@@ -58,7 +59,9 @@ import net.rptools.maptool.model.AssetManager;
 import net.rptools.maptool.model.Campaign;
 import net.rptools.maptool.model.CampaignProperties;
 import net.rptools.maptool.model.LookupTable;
+import net.rptools.maptool.model.Token;
 import net.rptools.maptool.model.TokenProperty;
+import net.rptools.maptool.model.Zone;
 import net.rptools.maptool.model.sheet.stats.StatSheetLocation;
 import net.rptools.maptool.model.sheet.stats.StatSheetProperties;
 import net.rptools.maptool.util.PersistenceUtil;
@@ -68,6 +71,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
@@ -538,6 +542,188 @@ class CampaignPropertiesWorkflowTest {
             assertEquals("Luck", panel.getTokenPropertiesTable().getValueAt(0, 0));
           }
         });
+  }
+
+  private enum TypeEdit {
+    SINGLE,
+    CHAIN,
+    BACK_TO_ORIGINAL,
+    REUSE_EXISTING,
+    REUSE_NEW,
+    CASE_ONLY,
+    SWAP,
+    DELETE_AND_REASSIGN,
+    PARTIAL_IMPORT,
+    CANCEL
+  }
+
+  @ParameterizedTest
+  @EnumSource(TypeEdit.class)
+  void assignsTokensToTheFinalDraftTypesAcrossZones(TypeEdit edit) throws Exception {
+    var file = tempDir.resolve("partial.mtprops").toFile();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var campaign = new Campaign();
+          campaign.putTokenType("Zulu", List.of(new TokenProperty("Morale")));
+          campaign.putTokenType("Bravo", List.of(new TokenProperty("Luck")));
+          campaign.setDefaultTokenPropertyType(
+              edit == TypeEdit.DELETE_AND_REASSIGN ? "Bravo" : "Zulu");
+          var sheet = new StatSheetProperties("custom.sheet", StatSheetLocation.TOP_RIGHT);
+          campaign.setTokenTypeDefaultSheetId("Zulu", sheet);
+          var firstZone = new Zone();
+          var secondZone = new Zone();
+          campaign.putZone(firstZone);
+          campaign.putZone(secondZone);
+          var zulu = placeToken(firstZone, "Zulu");
+          var bravo = placeToken(secondZone, "Bravo");
+          var secondZulu = placeToken(secondZone, "Zulu");
+          var before = campaign.getCampaignProperties().toDto();
+          var frame = mock(MapToolFrame.class);
+          var chooser = mock(JFileChooser.class);
+          when(frame.getLoadPropsFileChooser()).thenReturn(chooser);
+          when(chooser.showOpenDialog(frame)).thenReturn(JFileChooser.APPROVE_OPTION);
+          when(chooser.getSelectedFile()).thenReturn(file);
+          var dialog = new CampaignPropertiesDialog();
+          dialog.setCampaign(campaign);
+          var panel = panel(dialog);
+          try (var options = mockStatic(JOptionPane.class);
+              var mapTool = mockStatic(MapTool.class);
+              var persistence = mockStatic(PersistenceUtil.class);
+              var assets = mockStatic(AssetManager.class)) {
+            mapTool.when(MapTool::getFrame).thenReturn(frame);
+            mapTool
+                .when(() -> MapTool.confirm("campaignPropertiesText.confirmImport"))
+                .thenReturn(true);
+            when(JOptionPane.showConfirmDialog(
+                    eq(panel),
+                    anyString(),
+                    anyString(),
+                    eq(JOptionPane.OK_CANCEL_OPTION),
+                    eq(JOptionPane.WARNING_MESSAGE)))
+                .thenReturn(JOptionPane.OK_OPTION);
+
+            String zuluType = "Alpha";
+            String bravoType = "Bravo";
+            String defaultType = "Alpha";
+            if (edit != TypeEdit.CASE_ONLY && edit != TypeEdit.DELETE_AND_REASSIGN) {
+              renameType(panel, "Zulu", "Alpha");
+            }
+            switch (edit) {
+              case SINGLE -> {}
+              case CHAIN, CANCEL -> {
+                renameType(panel, "Alpha", "Charlie");
+                zuluType = defaultType = "Charlie";
+              }
+              case BACK_TO_ORIGINAL -> {
+                renameType(panel, "Alpha", "Zulu");
+                zuluType = defaultType = "Zulu";
+              }
+              case REUSE_EXISTING -> {
+                renameType(panel, "Bravo", "Zulu");
+                bravoType = "Zulu";
+              }
+              case REUSE_NEW -> {
+                when(JOptionPane.showInputDialog(
+                        eq(panel),
+                        anyString(),
+                        anyString(),
+                        eq(JOptionPane.PLAIN_MESSAGE),
+                        isNull(),
+                        isNull(),
+                        anyString()))
+                    .thenReturn("Zulu");
+                panel.getTypeAddButton().doClick(0);
+                drainEdt();
+                renameType(panel, "Zulu", "NewType");
+              }
+              case CASE_ONLY -> {
+                renameType(panel, "Zulu", "zULU");
+                zuluType = defaultType = "zULU";
+              }
+              case SWAP -> {
+                renameType(panel, "Bravo", "Zulu");
+                renameType(panel, "Alpha", "Bravo");
+                zuluType = defaultType = "Bravo";
+                bravoType = "Zulu";
+              }
+              case DELETE_AND_REASSIGN -> {
+                when(JOptionPane.showConfirmDialog(
+                        eq(panel),
+                        any(JPanel.class),
+                        anyString(),
+                        eq(JOptionPane.OK_CANCEL_OPTION)))
+                    .thenAnswer(
+                        invocation -> {
+                          var prompt = invocation.<JPanel>getArgument(1);
+                          var destinations = (JComboBox<?>) prompt.getComponent(1);
+                          assertEquals("Bravo", destinations.getSelectedItem());
+                          return JOptionPane.OK_OPTION;
+                        });
+                panel.getTokenTypeList().setSelectedValue("Zulu", true);
+                panel.getTypeDeleteButton().doClick(0);
+                renameType(panel, "Bravo", "Alpha");
+                bravoType = "Alpha";
+              }
+              case PARTIAL_IMPORT -> {
+                persistence
+                    .when(() -> PersistenceUtil.loadCampaignProperties(file))
+                    .thenReturn(partialProperties());
+                window(dialog).getButton(ButtonKind.IMPORT).doClick(0);
+                drainEdt();
+                defaultType = "Imported";
+              }
+            }
+
+            assertEquals(before, campaign.getCampaignProperties().toDto());
+            assertAssigned(campaign, firstZone, zulu, "Zulu", "Morale");
+            assertAssigned(campaign, secondZone, secondZulu, "Zulu", "Morale");
+            assertAssigned(campaign, secondZone, bravo, "Bravo", "Luck");
+            if (edit == TypeEdit.CANCEL) {
+              window(dialog).getCancelButton().doClick(0);
+              assertEquals(GenericDialog.DENY, window(dialog).getDialogResult());
+              assertEquals(before, campaign.getCampaignProperties().toDto());
+              assertAssigned(campaign, firstZone, zulu, "Zulu", "Morale");
+              assertAssigned(campaign, secondZone, secondZulu, "Zulu", "Morale");
+              assertAssigned(campaign, secondZone, bravo, "Bravo", "Luck");
+              return;
+            }
+
+            window(dialog).getOKButton().doClick(0);
+            assertEquals(GenericDialog.AFFIRM, window(dialog).getDialogResult());
+            String zuluDefinition = edit == TypeEdit.DELETE_AND_REASSIGN ? "Luck" : "Morale";
+            assertAssigned(campaign, firstZone, zulu, zuluType, zuluDefinition);
+            assertAssigned(campaign, secondZone, secondZulu, zuluType, zuluDefinition);
+            assertAssigned(campaign, secondZone, bravo, bravoType, "Luck");
+            assertEquals(
+                defaultType, campaign.getCampaignProperties().getDefaultTokenPropertyType());
+            if (edit != TypeEdit.DELETE_AND_REASSIGN) {
+              assertEquals(sheet, campaign.getTokenTypeDefaultSheetId(zuluType));
+            }
+          } finally {
+            window(dialog).dispose();
+          }
+        });
+  }
+
+  private static Token placeToken(Zone zone, String type) {
+    var token = new Token();
+    token.setPropertyType(type);
+    zone.putToken(token);
+    return token;
+  }
+
+  private static void renameType(TokenPropertiesManagementPanel panel, String from, String to) {
+    panel.getTokenTypeList().setSelectedValue(from, true);
+    assertEquals(from, panel.getTokenTypeList().getSelectedValue());
+    panel.getTokenTypeName().setText(to);
+    panel.getTokenTypeName().postActionEvent();
+    assertEquals(to, panel.getTokenTypeList().getSelectedValue());
+  }
+
+  private static void assertAssigned(
+      Campaign campaign, Zone zone, Token token, String type, String definition) {
+    assertEquals(type, zone.getToken(token.getId()).getPropertyType());
+    assertEquals(definition, campaign.getTokenPropertyList(type).getFirst().getName());
   }
 
   private static Campaign campaign() {

@@ -770,15 +770,23 @@ public class Campaign implements Serializable {
    * @param newName the token type to rename to.
    */
   public void renameTokenTypes(@Nonnull String oldName, @Nonnull String newName) {
+    reassignTokenTypes(Map.of(oldName, newName));
+  }
+
+  /** Applies each token's final destination based on its type before reassignment. */
+  public void reassignTokenTypes(Map<String, String> destinations) {
+    if (destinations.isEmpty()) {
+      return;
+    }
     for (Zone zone : getZones()) {
-      zone.getAllTokens()
-          .forEach(
-              t -> {
-                if (oldName.equals(t.getPropertyType())) {
-                  t.setPropertyType(newName);
-                  zone.putToken(t);
-                }
-              });
+      for (Token token : zone.getAllTokens()) {
+        String original = token.getPropertyType();
+        String destination = original == null ? null : destinations.get(original);
+        if (destination != null && !destination.equals(original)) {
+          token.setPropertyType(destination);
+          zone.putToken(token);
+        }
+      }
     }
   }
 }

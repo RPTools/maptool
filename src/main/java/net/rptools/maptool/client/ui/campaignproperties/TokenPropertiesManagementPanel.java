@@ -61,7 +61,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
   private final JLabel tableError = new JLabel();
   private final JButton revertTextButton = new JButton(I18N.getText("Button.revert"));
 
-  private final SortedMap<String, String> renameTypes = new TreeMap<>();
+  private final Map<String, String> originalTypeDestinations = new HashMap<>();
 
   private String defaultPropertyType;
 
@@ -73,12 +73,17 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
   }
 
   public void copyCampaignToUI(CampaignProperties cp) {
+    originalTypeDestinations.clear();
+    cp.getTokenTypeMap().keySet().forEach(type -> originalTypeDestinations.put(type, type));
+    reloadDefinitions(cp);
+  }
+
+  void reloadDefinitions(CampaignProperties cp) {
     var table = getTokenPropertiesTable();
     if (table.isEditing()) {
       table.getCellEditor().cancelCellEditing();
     }
     defaultPropertyType = cp.getDefaultTokenPropertyType();
-    renameTypes.clear();
     tokenTypeStatSheetMap.clear();
     tokenTypeMap.clear();
     cp.getTokenTypeMap()
@@ -117,7 +122,8 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     var current = campaign.getTokenTypeMap();
     return hasDirtyText()
         || getTokenPropertiesTable().isEditing()
-        || !renameTypes.isEmpty()
+        || originalTypeDestinations.entrySet().stream()
+            .anyMatch(entry -> !entry.getKey().equals(entry.getValue()))
         || !Objects.equals(
             defaultPropertyType, campaign.getCampaignProperties().getDefaultTokenPropertyType())
         || !current.keySet().equals(tokenTypeMap.keySet())
@@ -439,7 +445,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
             if (option == JOptionPane.OK_OPTION) {
               var newType = (String) types.getSelectedItem();
               if (newType != null) {
-                renameTypes.put(type, newType);
+                reassignDraftType(type, newType);
                 tokenTypeMap.remove(type);
                 tokenTypeStatSheetMap.remove(type);
                 updateTypeList(newType);
@@ -682,7 +688,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
           if (option == JOptionPane.OK_OPTION) {
             tokenTypeMap.put(newName, tokenTypeMap.remove(oldName));
             tokenTypeStatSheetMap.put(newName, tokenTypeStatSheetMap.remove(oldName));
-            updateExistingTokenTypes(oldName, newName);
+            reassignDraftType(oldName, newName);
             updateTypeList(newName);
           }
         });
@@ -705,14 +711,15 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
         .anyMatch(type -> !type.equals(currentName) && name.equalsIgnoreCase(type));
   }
 
-  private void updateExistingTokenTypes(String oldName, String newName) {
+  private void reassignDraftType(String oldName, String newName) {
     if (oldName == null || newName == null || oldName.equals(newName)) {
       return;
     }
     if (defaultPropertyType.equals(oldName)) {
       defaultPropertyType = newName;
     }
-    renameTypes.put(oldName, newName);
+    originalTypeDestinations.replaceAll(
+        (original, destination) -> oldName.equals(destination) ? newName : destination);
   }
 
   public void initTypeList() {
@@ -893,13 +900,11 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     }
   }
 
-  /**
-   * Gets the Token Property Type rename operations that have occurred.
-   *
-   * @return a {@link Map} of renames.
-   */
-  public SortedMap<String, String> getRenameTypes() {
-    return renameTypes;
+  /** Returns only original property types whose tokens need reassignment. */
+  Map<String, String> getTypeReassignments() {
+    var reassignments = new HashMap<>(originalTypeDestinations);
+    reassignments.entrySet().removeIf(entry -> entry.getKey().equals(entry.getValue()));
+    return reassignments;
   }
 
   /** A List cell renderer that calls out default property type. */

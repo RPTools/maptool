@@ -238,7 +238,7 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
           .showFilledGlassPane(
               new StaticMessageDialog("campaignPropertiesDialog.tokenTypeNameRename"));
       try {
-        tokenPropertiesPanel.getRenameTypes().forEach((o, n) -> campaign.renameTokenTypes(o, n));
+        campaign.reassignTokenTypes(tokenPropertiesPanel.getTypeReassignments());
       } finally {
         MapTool.getFrame().hideGlassPane();
       }
@@ -292,7 +292,8 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
               return copy;
             });
     draft.replaceCampaignProperties(properties);
-    copyCampaignToUI(properties);
+    tokenPropertiesPanel.copyCampaignToUI(properties);
+    copyOtherTabsToUI(properties);
     initialOtherTabs = otherTabValues();
   }
 
@@ -316,9 +317,7 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
     return Collections.list(((DefaultListModel<?>) list.getModel()).elements());
   }
 
-  private void copyCampaignToUI(CampaignProperties campaignProperties) {
-
-    tokenPropertiesPanel.copyCampaignToUI(campaignProperties);
+  private void copyOtherTabsToUI(CampaignProperties campaignProperties) {
     updateRepositoryList(campaignProperties);
 
     String sightText = new SightSyntax().stringify(campaignProperties.getSightTypes());
@@ -456,9 +455,8 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
     var merged = draft.getCampaignProperties();
     // The merge combines repository URLs in the import object. Keep them in the dialog draft.
     merged.setRemoteRepositoryList(properties.getRemoteRepositoryList());
-    var renames = new HashMap<>(tokenPropertiesPanel.getRenameTypes());
-    copyCampaignToUI(merged);
-    tokenPropertiesPanel.getRenameTypes().putAll(renames);
+    tokenPropertiesPanel.reloadDefinitions(merged);
+    copyOtherTabsToUI(merged);
   }
 
   private final ActionListener exportListener =
