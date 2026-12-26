@@ -25,10 +25,12 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.awt.EventQueue;
+import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -244,6 +246,42 @@ class CampaignPropertiesWorkflowTest {
           }
         });
     assertEquals("sentinel", Files.readString(file.toPath()));
+  }
+
+  @Test
+  void footerWrapsAtNarrowWidthsAndReturnsToOneRow() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var dialog = new CampaignPropertiesDialog();
+          var window = window(dialog);
+          try {
+            var content = window.getContentPane();
+            var footer = window.getButtonPanel();
+            var buttons = footer.getComponents();
+            int wideWidth = footer.getPreferredSize().width + 40;
+            int narrowWidth = wideWidth / 2;
+            for (int width : new int[] {wideWidth, narrowWidth, wideWidth}) {
+              content.setSize(width, 500);
+              content.doLayout();
+              footer.doLayout();
+              var bounds = new Rectangle(footer.getSize());
+              for (int i = 0; i < buttons.length; i++) {
+                assertTrue(bounds.contains(buttons[i].getBounds()));
+                for (int j = i + 1; j < buttons.length; j++) {
+                  assertFalse(buttons[i].getBounds().intersects(buttons[j].getBounds()));
+                }
+              }
+              double firstCenter = buttons[0].getBounds().getCenterY();
+              boolean singleRow =
+                  Arrays.stream(buttons)
+                      .allMatch(
+                          button -> Math.abs(button.getBounds().getCenterY() - firstCenter) <= 1);
+              assertEquals(width == wideWidth, singleRow);
+            }
+          } finally {
+            window.dispose();
+          }
+        });
   }
 
   @Test

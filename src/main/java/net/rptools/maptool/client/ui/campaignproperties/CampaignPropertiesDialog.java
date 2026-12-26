@@ -115,6 +115,28 @@ public class CampaignPropertiesDialog extends AbeillePanel<CampaignPropertiesDia
         .addButton(
             getImportPredefinedButton(), importPredefinedButtonListener, ButtonPanel.OTHER_BUTTON)
         .addNonButton(getPredefinedPropertiesComboBox(), ButtonPanel.OTHER_BUTTON);
+    configureActionLayout();
+  }
+
+  private void configureActionLayout() {
+    var window = dialogFactory.getDialog();
+    var footer = window.getButtonPanel();
+    var content = window.getContentPane();
+    var scrollPane = SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+    var layout =
+        new CampaignPropertiesButtonLayout(
+            window.getButton(ButtonKind.IMPORT),
+            window.getButton(ButtonKind.EXPORT),
+            getImportPredefinedButton(),
+            getPredefinedPropertiesComboBox(),
+            window.getOKButton(),
+            window.getCancelButton());
+    footer.setLayout(layout);
+    content.remove(scrollPane);
+    content.remove(footer);
+    content.setLayout(new BorderLayout());
+    content.add(scrollPane, BorderLayout.CENTER);
+    content.add(footer, BorderLayout.SOUTH);
   }
 
   public String showDialog() {
