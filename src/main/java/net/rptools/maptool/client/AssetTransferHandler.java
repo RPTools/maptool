@@ -19,6 +19,8 @@ import net.rptools.lib.MD5Key;
 import net.rptools.maptool.model.Asset;
 import net.rptools.maptool.model.AssetManager;
 import net.rptools.maptool.transfer.ConsumerListener;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
  * Handles incoming segmented assets
@@ -26,21 +28,33 @@ import net.rptools.maptool.transfer.ConsumerListener;
  * @author trevor
  */
 public class AssetTransferHandler implements ConsumerListener {
+  private static final Logger log = LogManager.getLogger(AssetTransferHandler.class);
+
   @Override
   public void assetComplete(MD5Key id, String name, byte[] assetData) {
+    Asset asset;
     try {
-      Asset asset = Asset.createAssetDetectType(name, assetData);
-      if (!asset.getMD5Key().equals(id)) {
-        MapTool.showError("Received an invalid image: " + id);
-        return;
-      }
-      // Install it into our system
-      AssetManager.putAsset(asset);
-
+      asset = Asset.createAssetDetectType(name, assetData);
     } catch (IOException ioe) {
-      MapTool.showError("Error loading composed asset file: " + id);
+      log.error("Error loading composed asset file: {}", id, ioe);
       return;
     }
+
+    if (!asset.getMD5Key().equals(id)) {
+      log.warn("Received an invalid image: expected {} but got {}", id, asset.getMD5Key());
+      return;
+    }
+
+    // Install it into our system
+    AssetManager.putAsset(asset);
+    MapTool.getFrame().refresh();
+  }
+
+  @Override
+  public void assetFailed(MD5Key id) {
+    Asset asset = Asset.createBrokenImageAsset(id);
+    // Install it into our system
+    AssetManager.putAsset(asset);
     MapTool.getFrame().refresh();
   }
 

@@ -17,6 +17,8 @@ package net.rptools.maptool.server;
 import static net.rptools.maptool.server.proto.Message.MessageTypeCase.HEARTBEAT_MSG;
 
 import java.awt.geom.Area;
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -1025,11 +1027,17 @@ public class ServerMessageHandler implements MessageHandler {
   private @Nullable AssetProducer createAssetProducer(MD5Key assetID) {
     AssetInfo assetInfo = AssetManager.getAssetInfo(assetID);
 
+    File file = AssetManager.getAssetCacheFile(assetID);
+    if (file == null) {
+      log.warn("Unable to find file for AssetProducer for asset {}", assetID);
+      return null;
+    }
+
     try {
       var chunkSize = 5 * 1024; /* 5 KiB chunks */
       return new AssetProducer(
           assetID, assetInfo.name(), AssetManager.getAssetCacheFile(assetID), chunkSize);
-    } catch (IllegalArgumentException iae) {
+    } catch (IOException e) {
       log.warn("Unable to create AssetProducer for asset {}", assetID);
       return null;
     }

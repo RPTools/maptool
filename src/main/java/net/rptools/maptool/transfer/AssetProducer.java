@@ -15,11 +15,14 @@
 package net.rptools.maptool.transfer;
 
 import com.google.protobuf.ByteString;
+import com.google.protobuf.Empty;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import net.rptools.lib.MD5Key;
 import net.rptools.maptool.server.proto.AssetChunkDto;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
  * Creates data chunks for transferring binary data. Assumes large datasets (otherwise it would be a
@@ -27,62 +30,63 @@ import net.rptools.maptool.server.proto.AssetChunkDto;
  *
  * @author trevor
  */
-public class AssetProducer {
-  private MD5Key id;
-  private String name;
-  private File assetFile;
-  private final byte[] buffer;
-  private long length;
-  private long currentPosition = 0;
+public class AssetProducer implements AutoCloseable {
+  private static final Logger log = LogManager.getLogger(AssetProducer.class);
 
-  public AssetProducer(MD5Key id, String name, File assetFile, int chunkSize) {
-    if (assetFile == null || !assetFile.exists() || assetFile.isDirectory()) {
-      throw new IllegalArgumentException(assetFile + " is an invalid asset path");
-    }
-    this.id = id;
-    this.name = name;
-    this.assetFile = assetFile;
+  private final AssetHeader header;
+  private final FileInputStream input;
+  private final byte[] buffer;
+
+  public AssetProducer(MD5Key id, String name, File assetFile, int chunkSize) throws IOException {
+    this.header = new AssetHeader(id, name, assetFile.length());
+    this.input = new FileInputStream(assetFile);
     this.buffer = new byte[chunkSize];
-    this.length = assetFile.length();
+  }
+
+  @Override
+  public void close() {
+    try {
+      this.input.close();
+    } catch (IOException e) {
+      log.error("Failed to close input stream for asset {}", header.id());
+    }
   }
 
   /**
    * @return the header needed to create the corresponding AssetConsumer
    */
   public AssetHeader getHeader() {
-    return new AssetHeader(id, name, assetFile.length());
+    return header;
   }
 
   /**
    * Get the next chunk of data
    *
-   * @throws IOException if an I/O error occurs or current position in the file is wrong
    * @return an {@link AssetChunkDto} with the next chunk of data
    */
-  public AssetChunkDto nextChunk() throws IOException {
-    var size = buffer.length;
-    if (currentPosition + size > length) {
-      size = (int) (length - currentPosition);
+  public AssetChunkDto nextChunk() {
+    int bytesRead;
+    try {
+      bytesRead = input.read(buffer);
+    } catch (IOException e) {
+      log.error("Error while reading chunk for asset {}", header.id(), e);
+      return AssetChunkDto.newBuilder()
+          .setId(header.id().toString())
+          .setFail(Empty.newBuilder())
+          .build();
     }
 
-    try (FileInputStream in = new FileInputStream(assetFile)) {
-      in.skip(currentPosition);
-      in.read(buffer, 0, size);
+    if (bytesRead < 0) {
+      // EOF
+      return AssetChunkDto.newBuilder()
+          .setId(header.id().toString())
+          .setComplete(Empty.newBuilder())
+          .build();
     }
-    currentPosition += size;
 
     return AssetChunkDto.newBuilder()
-        .setId(id.toString())
-        .setData(ByteString.copyFrom(buffer, 0, size))
+        .setId(header.id().toString())
+        .setUpdate(ByteString.copyFrom(buffer, 0, bytesRead))
         .build();
-  }
-
-  /**
-   * Whether all the data has been transferred
-   *
-   * @return true if all data been transferred
-   */
-  public boolean isComplete() {
-    return currentPosition >= length;
   }
 }

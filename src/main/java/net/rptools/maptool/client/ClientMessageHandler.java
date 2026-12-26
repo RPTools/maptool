@@ -509,11 +509,7 @@ public class ClientMessageHandler implements MessageHandler {
   }
 
   private void handle(UpdateAssetTransferMsg msg) {
-    try {
-      MapTool.getAssetConsumerManager().update(msg.getChunk());
-    } catch (IOException ioe) {
-      log.error(ioe.toString());
-    }
+    MapTool.getAssetConsumerManager().update(msg.getChunk());
   }
 
   private void handle(StartAssetTransferMsg msg) {
