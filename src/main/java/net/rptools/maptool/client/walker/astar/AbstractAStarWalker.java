@@ -57,6 +57,11 @@ import org.locationtech.jts.geom.LineString;
 import org.locationtech.jts.geom.prep.PreparedGeometry;
 import org.locationtech.jts.geom.prep.PreparedGeometryFactory;
 
+/**
+ * A* path walker. Terrain modifier information is captured when the walker is constructed; topology
+ * cache invalidation does not refresh that snapshot. Recreate the walker when terrain modifier
+ * information relevant to movement changes, and close the walker when it is no longer needed.
+ */
 public abstract class AbstractAStarWalker extends AbstractZoneWalker {
   private record TerrainModifier(Token.TerrainModifierOperation operation, double value) {}
 

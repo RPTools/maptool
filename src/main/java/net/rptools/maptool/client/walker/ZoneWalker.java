@@ -24,6 +24,10 @@ import net.rptools.maptool.model.CellPoint;
 import net.rptools.maptool.model.Path;
 import net.rptools.maptool.model.TokenFootprint;
 
+/**
+ * Stateful path calculation for a zone. Callers own the walker and must close it when it is no
+ * longer needed.
+ */
 public interface ZoneWalker extends AutoCloseable {
   @Override
   void close();
