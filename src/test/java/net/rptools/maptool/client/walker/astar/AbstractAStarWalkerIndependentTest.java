@@ -33,6 +33,9 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -444,6 +447,98 @@ class AbstractAStarWalkerIndependentTest {
           calculate(
               walker, start, goal, new Object(), MovementBlockingTopology::new, Optional.empty());
       assertPath(zone, walker, path, List.of(start, goal), List.of(0.0, 1.0));
+    }
+  }
+
+  @Test
+  void interruptionDuringActiveSearchCancelsMovementAndWalkerCanBeReused() throws Exception {
+    var zone = zone(new SquareGrid());
+    var start = new CellPoint(0, 0);
+    var goal = new CellPoint(1, 0);
+    var terrain = tokenAt(zone, goal);
+    terrain.setTerrainModifierOperation(TerrainModifierOperation.ADD);
+    terrain.setTerrainModifier(1);
+    var revision = new Object();
+    var addExemption = Set.of(TerrainModifierOperation.ADD);
+
+    try (var walker = squareWalker(zone)) {
+      var searching = new CountDownLatch(1);
+      var releaseObserver = new CountDownLatch(1);
+      var calculation =
+          new FutureTask<>(
+              () -> {
+                var result =
+                    walker.calculatePath(
+                        start,
+                        goal,
+                        new CalculationInputs(
+                            revision,
+                            MovementBlockingTopology::new,
+                            Optional.empty(),
+                            true,
+                            addExemption,
+                            System.currentTimeMillis(),
+                            60_000,
+                            node -> {
+                              if (searching.getCount() == 0) {
+                                return;
+                              }
+                              searching.countDown();
+                              try {
+                                releaseObserver.await(10, TimeUnit.SECONDS);
+                                throw new AssertionError("Worker did not receive the interrupt");
+                              } catch (InterruptedException interrupted) {
+                                // Await clears the flag. Restore it so the native search handles
+                                // cancellation.
+                                Thread.currentThread().interrupt();
+                              }
+                            }));
+                assertFalse(
+                    Thread.currentThread().isInterrupted(), "Search should consume the interrupt");
+                return result;
+              });
+      var worker = new Thread(calculation, "astar-interruption-test");
+      worker.setDaemon(true);
+      worker.start();
+      try {
+        assertTrue(searching.await(5, TimeUnit.SECONDS), "Worker never entered the search");
+        worker.interrupt();
+        assertUnreachable(zone, walker, calculation.get(5, TimeUnit.SECONDS), start, goal);
+      } finally {
+        releaseObserver.countDown();
+        worker.interrupt();
+        worker.join(10_000);
+        assertFalse(worker.isAlive(), "Path calculation worker did not exit");
+      }
+
+      var freshGoal = new CellPoint(1, 0);
+      var terrainApplies =
+          calculate(
+              walker, start, freshGoal, revision, MovementBlockingTopology::new, Optional.empty());
+      assertPath(zone, walker, terrainApplies, List.of(start, freshGoal), List.of(0.0, 2.0));
+
+      var startOnly = Optional.of(new Area(zone.getGrid().getBounds(start)));
+      var unrestrictedGoal = new CellPoint(1, 0);
+      var unrestricted =
+          walker.calculatePath(
+              start,
+              unrestrictedGoal,
+              new CalculationInputs(
+                  revision,
+                  MovementBlockingTopology::new,
+                  startOnly,
+                  false,
+                  Set.of(),
+                  System.currentTimeMillis(),
+                  10_000,
+                  null));
+      assertPath(zone, walker, unrestricted, List.of(start, unrestrictedGoal), List.of(0.0, 1.0));
+
+      var restrictedGoal = new CellPoint(1, 0);
+      var restricted =
+          calculate(
+              walker, start, restrictedGoal, revision, MovementBlockingTopology::new, startOnly);
+      assertUnreachable(zone, walker, restricted, start, restrictedGoal);
     }
   }
 
