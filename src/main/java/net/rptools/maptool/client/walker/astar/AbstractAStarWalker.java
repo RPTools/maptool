@@ -146,6 +146,18 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
 
   protected abstract double getDiagonalMultiplier(int[] neighborArray);
 
+  @Override
+  public void setWaypoints(Supplier<CalculationInputs> inputs, CellPoint... points) {
+    double previousDistance = distance;
+    try {
+      super.setWaypoints(inputs, points);
+    } catch (RuntimeException | Error failure) {
+      // Earlier legs can have updated the distance before a later leg failed.
+      distance = previousDistance;
+      throw failure;
+    }
+  }
+
   public double getDistance() {
     if (distance < 0) {
       return 0;

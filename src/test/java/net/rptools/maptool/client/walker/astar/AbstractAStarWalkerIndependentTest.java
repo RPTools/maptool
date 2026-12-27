@@ -19,6 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
@@ -32,7 +34,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
+import net.rptools.lib.GeometryUtil;
 import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.ui.MapToolFrame;
 import net.rptools.maptool.client.ui.zone.DesktopPathInputs;
@@ -55,6 +59,8 @@ import net.rptools.maptool.model.player.LocalPlayer;
 import net.rptools.maptool.model.topology.WallTopology;
 import net.rptools.maptool.server.ServerPolicy;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class AbstractAStarWalkerIndependentTest {
   @Test
@@ -439,6 +445,136 @@ class AbstractAStarWalkerIndependentTest {
               walker, start, goal, new Object(), MovementBlockingTopology::new, Optional.empty());
       assertPath(zone, walker, path, List.of(start, goal), List.of(0.0, 1.0));
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void replacementPreservesRouteWhenFogConversionThrows(boolean multipleLegs) {
+    try (var walker = squareWalker(zone(new SquareGrid()))) {
+      var revision = new Object();
+      Supplier<CalculationInputs> normal =
+          () -> inputs(revision, MovementBlockingTopology::new, Optional.empty(), Set.of());
+      var start = new CellPoint(0, 0);
+      var middle = new CellPoint(2, 0);
+      var end = new CellPoint(4, 0);
+      walker.setWaypoints(
+          normal,
+          multipleLegs ? new CellPoint[] {start, middle, end} : new CellPoint[] {start, end});
+      var replacement = new CellPoint(6, 0);
+      assertFogFailurePreservesRoute(
+          walker, revision, failing -> walker.replaceLastWaypoint(failing, replacement));
+
+      walker.replaceLastWaypoint(normal, replacement);
+      assertEquals(replacement, walker.getLastPoint());
+      assertEquals(
+          multipleLegs ? List.of(start, middle, replacement) : List.of(start, replacement),
+          walker.getPath().getWayPointList());
+      assertEquals(6, walker.getDistance());
+    }
+  }
+
+  @Test
+  void setWaypointsPreservesRouteWhenLaterFogConversionThrows() {
+    try (var walker = squareWalker(zone(new SquareGrid()))) {
+      var revision = new Object();
+      Supplier<CalculationInputs> normal =
+          () -> inputs(revision, MovementBlockingTopology::new, Optional.empty(), Set.of());
+      var end = new CellPoint(4, 0);
+      walker.setWaypoints(normal, new CellPoint(0, 0), end);
+      var legs = new AtomicInteger();
+      assertFogFailurePreservesRoute(
+          walker,
+          revision,
+          failing ->
+              walker.setWaypoints(
+                  () -> legs.getAndIncrement() == 0 ? normal.get() : failing.get(),
+                  new CellPoint(3, 0),
+                  end,
+                  new CellPoint(5, 0)));
+
+      walker.setWaypoints(normal, new CellPoint(0, 0), new CellPoint(6, 0));
+      assertEquals(new CellPoint(6, 0), walker.getLastPoint());
+      assertEquals(6, walker.getDistance());
+    }
+  }
+
+  @Test
+  void removingWaypointPreservesRouteWhenFogConversionThrows() {
+    try (var walker = squareWalker(zone(new SquareGrid()))) {
+      var revision = new Object();
+      Supplier<CalculationInputs> normal =
+          () -> inputs(revision, MovementBlockingTopology::new, Optional.empty(), Set.of());
+      var start = new CellPoint(0, 0);
+      var middle = new CellPoint(2, 0);
+      var end = new CellPoint(4, 0);
+      walker.setWaypoints(normal, start, middle, end);
+      assertFogFailurePreservesRoute(
+          walker, revision, failing -> walker.removeWaypoint(failing, middle));
+
+      assertTrue(walker.removeWaypoint(normal, middle));
+      assertEquals(List.of(start, end), walker.getPath().getWayPointList());
+      assertEquals(4, walker.getDistance());
+    }
+  }
+
+  @Test
+  void replacementStillPublishesCancellationResult() {
+    try (var walker = squareWalker(zone(new SquareGrid()))) {
+      var revision = new Object();
+      var start = new CellPoint(0, 0);
+      walker.setWaypoints(
+          () -> inputs(revision, MovementBlockingTopology::new, Optional.empty(), Set.of()),
+          start,
+          new CellPoint(2, 0));
+      var replacement = new CellPoint(4, 0);
+      walker.replaceLastWaypoint(
+          () ->
+              new CalculationInputs(
+                  revision,
+                  MovementBlockingTopology::new,
+                  Optional.empty(),
+                  true,
+                  Set.of(),
+                  0,
+                  0,
+                  null),
+          replacement);
+      assertEquals(List.of(start, replacement), walker.getPath().getCellPath());
+      assertSame(replacement, walker.getLastPoint());
+      assertTrue(replacement.isAStarCanceled());
+      assertEquals(0, walker.getDistance());
+    }
+  }
+
+  private static void assertFogFailurePreservesRoute(
+      AbstractAStarWalker walker, Object revision, Consumer<Supplier<CalculationInputs>> edit) {
+    var before = walker.getPath();
+    var last = walker.getLastPoint();
+    var distance = walker.getDistance();
+    var lastDistance = last.distanceTraveled;
+    var lastDistanceWithoutTerrain = last.distanceTraveledWithoutTerrain;
+    var failure = new IllegalArgumentException("test fog conversion failure");
+    try (var geometry = mockStatic(GeometryUtil.class, CALLS_REAL_METHODS)) {
+      geometry.when(() -> GeometryUtil.toJts(any(Area.class))).thenThrow(failure);
+      assertSame(
+          failure,
+          assertThrows(
+              IllegalArgumentException.class,
+              () ->
+                  edit.accept(
+                      () ->
+                          inputs(
+                              revision,
+                              MovementBlockingTopology::new,
+                              Optional.of(new Area(new Rectangle(0, 0, 100, 100))),
+                              Set.of()))));
+    }
+    assertEquals(before.getCellPath(), walker.getPath().getCellPath());
+    assertEquals(before.getWayPointList(), walker.getPath().getWayPointList());
+    assertSame(last, walker.getLastPoint());
+    assertEquals(distance, walker.getDistance());
+    assertEquals(lastDistance, last.distanceTraveled);
+    assertEquals(lastDistanceWithoutTerrain, last.distanceTraveledWithoutTerrain);
   }
 
   private static List<CellPoint> calculate(
