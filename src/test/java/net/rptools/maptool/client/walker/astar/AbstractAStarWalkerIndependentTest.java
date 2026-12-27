@@ -228,6 +228,46 @@ class AbstractAStarWalkerIndependentTest {
   }
 
   @Test
+  void emptyDesktopFogExposureIsUnrestrictedButExplicitEmptyExposureIsNot() {
+    var zone = zone(new SquareGrid());
+    zone.setHasFog(true);
+    var start = new CellPoint(0, 0);
+    var goal = new CellPoint(1, 0);
+    var frame = mock(MapToolFrame.class);
+    var renderer = mock(ZoneRenderer.class);
+    var view = mock(PlayerView.class);
+    var zoneView = mock(ZoneView.class);
+    when(frame.getZoneRenderer(zone)).thenReturn(renderer);
+    when(renderer.getPlayerView()).thenReturn(view);
+    when(renderer.getZoneView()).thenReturn(zoneView);
+    when(view.isGMView()).thenReturn(false);
+    when(zoneView.getVisibility(view))
+        .thenReturn(new ZoneView.Visibility(new Area(), new Area(), new Area(), new Area()));
+
+    try (var mapTool = mockStatic(MapTool.class);
+        var walker = squareWalker(zone)) {
+      mapTool.when(MapTool::getFrame).thenReturn(frame);
+      mapTool.when(MapTool::getPlayer).thenReturn(mock(LocalPlayer.class));
+      mapTool.when(MapTool::getServerPolicy).thenReturn(mock(ServerPolicy.class));
+
+      var desktopInputs = DesktopPathInputs.forLeg(zone, true, Set.of(), null);
+      assertTrue(desktopInputs.exposedArea().isEmpty());
+      var desktopPath = walker.calculatePath(start, goal, desktopInputs);
+      assertPath(zone, walker, desktopPath, List.of(start, goal), List.of(0.0, 1.0));
+
+      var explicitlyEmptyPath =
+          calculate(
+              walker,
+              start,
+              goal,
+              new Object(),
+              MovementBlockingTopology::new,
+              Optional.of(new Area()));
+      assertUnreachable(zone, walker, explicitlyEmptyPath, start, goal);
+    }
+  }
+
+  @Test
   void equivalentDesktopAndExplicitInputsProduceTheSameWallDetour() {
     var zone = zone(new SquareGrid());
     zone.replaceWalls(detourWall(zone));

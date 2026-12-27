@@ -37,7 +37,11 @@ import net.rptools.maptool.model.Label;
 import net.rptools.maptool.model.Token.TerrainModifierOperation;
 import net.rptools.maptool.model.Zone;
 
-/** Resolves desktop movement inputs on the caller's thread. */
+/**
+ * Resolves desktop movement inputs on the caller's thread. For upstream desktop compatibility, an
+ * empty exposed fog area is treated as unrestricted here; independent callers can still pass an
+ * explicitly empty area to restrict movement to no exposed cells.
+ */
 public final class DesktopPathInputs {
   private record TopologyKey(Zone source, boolean vblBlocksMove, @Nullable GUID excludedToken) {}
 
