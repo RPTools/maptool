@@ -16,26 +16,19 @@ package net.rptools.maptool.client.walker;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.ListIterator;
-import java.util.Set;
+import java.util.function.Supplier;
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
 import net.rptools.maptool.client.ui.zone.RenderPathWorker;
 import net.rptools.maptool.model.CellPoint;
 import net.rptools.maptool.model.Path;
-import net.rptools.maptool.model.Token;
-import net.rptools.maptool.model.Token.TerrainModifierOperation;
 import net.rptools.maptool.model.Zone;
 
 public abstract class AbstractZoneWalker implements ZoneWalker {
 
   protected final List<PartialPath> partialPaths = Collections.synchronizedList(new ArrayList<>());
   protected final Zone zone;
-  protected boolean restrictMovement = false;
-  protected Set<TerrainModifierOperation> terrainModifiersIgnored;
-  // Can be null, e.g., for measurement tools.
-  protected @Nullable Token keyToken;
   protected RenderPathWorker renderPathWorker;
 
   public AbstractZoneWalker(Zone zone) {
@@ -56,45 +49,60 @@ public abstract class AbstractZoneWalker implements ZoneWalker {
     }
   }
 
-  public void setWaypoints(CellPoint... points) {
-    partialPaths.clear();
-    addWaypoints(points);
+  @Override
+  public void setWaypoints(Supplier<CalculationInputs> inputs, CellPoint... points) {
+    var replacement = new ArrayList<PartialPath>();
+    // A later leg can fail after an earlier leg has updated an existing waypoint's metadata.
+    var originalEndpoints = new IdentityHashMap<CellPoint, CellPoint>();
+    CellPoint previous = null;
+    try {
+      for (CellPoint current : points) {
+        if (previous != null) {
+          if (current != null) {
+            originalEndpoints.computeIfAbsent(current, point -> (CellPoint) point.clone());
+          }
+          replacement.add(
+              new PartialPath(previous, current, calculatePath(previous, current, inputs.get())));
+        }
+        previous = current;
+      }
+    } catch (RuntimeException | Error failure) {
+      originalEndpoints.forEach(
+          (point, original) -> {
+            point.distanceTraveled = original.distanceTraveled;
+            point.distanceTraveledWithoutTerrain = original.distanceTraveledWithoutTerrain;
+            point.setAStarCanceled(original.isAStarCanceled());
+          });
+      throw failure;
+    }
+    synchronized (partialPaths) {
+      partialPaths.clear();
+      partialPaths.addAll(replacement);
+    }
   }
 
-  public void addWaypoints(CellPoint... points) {
+  @Override
+  public void addWaypoints(Supplier<CalculationInputs> inputs, CellPoint... points) {
     CellPoint previous =
         partialPaths.size() > 0 ? partialPaths.get(partialPaths.size() - 1).end : null;
     for (CellPoint current : points) {
       if (previous != null) {
-        partialPaths.add(new PartialPath(previous, current, calculatePath(previous, current)));
+        partialPaths.add(
+            new PartialPath(previous, current, calculatePath(previous, current, inputs.get())));
       }
       previous = current;
     }
   }
 
-  public void replaceLastWaypoint(CellPoint point) {
-    replaceLastWaypoint(point, false, Collections.singleton(TerrainModifierOperation.NONE), null);
-  }
-
   @Override
-  public void replaceLastWaypoint(
-      CellPoint point,
-      boolean restrictMovement,
-      Set<TerrainModifierOperation> terrainModifiersIgnored,
-      @Nullable Token keyToken) {
-
-    this.restrictMovement = restrictMovement;
-    this.terrainModifiersIgnored = terrainModifiersIgnored;
-
-    this.keyToken = keyToken;
-
+  public void replaceLastWaypoint(Supplier<CalculationInputs> inputs, CellPoint point) {
     if (partialPaths.isEmpty()) {
       return;
     }
-    PartialPath oldPartial = partialPaths.remove(partialPaths.size() - 1);
-
-    partialPaths.add(
-        new PartialPath(oldPartial.start, point, calculatePath(oldPartial.start, point)));
+    int last = partialPaths.size() - 1;
+    CellPoint start = partialPaths.get(last).start;
+    var replacement = new PartialPath(start, point, calculatePath(start, point, inputs.get()));
+    partialPaths.set(last, replacement);
   }
 
   public Path<CellPoint> getPath(RenderPathWorker renderPathWorker) {
@@ -141,43 +149,39 @@ public abstract class AbstractZoneWalker implements ZoneWalker {
     return false;
   }
 
-  /**
-   * @see
-   *     net.rptools.maptool.client.walker.ZoneWalker#removeWaypoint(net.rptools.maptool.model.CellPoint)
-   */
-  public boolean removeWaypoint(CellPoint aPoint) {
-    if (aPoint == null || partialPaths == null || partialPaths.isEmpty()) {
+  @Override
+  public boolean removeWaypoint(Supplier<CalculationInputs> inputs, CellPoint aPoint) {
+    if (aPoint == null) {
       return false;
     }
 
-    // Find the partial path with the given end point
-    ListIterator<PartialPath> i = partialPaths.listIterator();
-    while (i.hasNext()) {
-      PartialPath path = i.next();
-      if (path.end.equals(aPoint)) {
-        // If this is the last partial path then done, otherwise
-        // combine this path and the next and replace them with a combined path
-        if (!i.hasNext()) {
-          return false;
-        }
-        i.remove();
-        PartialPath path2 = i.next();
-        i.set(new PartialPath(path.start, path2.end, calculatePath(path.start, path2.end)));
-        return true;
-      } // endif
-    } // endwhile
+    for (int index = 0; index < partialPaths.size(); index++) {
+      var first = partialPaths.get(index);
+      if (!first.end.equals(aPoint)) {
+        continue;
+      }
+      if (index + 1 == partialPaths.size()) {
+        return false;
+      }
+      var second = partialPaths.get(index + 1);
+      var joined =
+          new PartialPath(
+              first.start, second.end, calculatePath(first.start, second.end, inputs.get()));
+      synchronized (partialPaths) {
+        partialPaths.set(index, joined);
+        partialPaths.remove(index + 1);
+      }
+      return true;
+    }
     return false;
   }
 
-  /**
-   * @see
-   *     net.rptools.maptool.client.walker.ZoneWalker#toggleWaypoint(net.rptools.maptool.model.CellPoint)
-   */
-  public boolean toggleWaypoint(CellPoint aPoint) {
-    if (removeWaypoint(aPoint)) {
+  @Override
+  public boolean toggleWaypoint(Supplier<CalculationInputs> inputs, CellPoint aPoint) {
+    if (removeWaypoint(inputs, aPoint)) {
       return true;
     }
-    addWaypoints(aPoint);
+    addWaypoints(inputs, aPoint);
     return true;
   }
 
@@ -193,8 +197,6 @@ public abstract class AbstractZoneWalker implements ZoneWalker {
     } // endfor
     return s.toString();
   }
-
-  protected abstract List<CellPoint> calculatePath(CellPoint start, CellPoint end);
 
   protected static class PartialPath {
     final CellPoint start;

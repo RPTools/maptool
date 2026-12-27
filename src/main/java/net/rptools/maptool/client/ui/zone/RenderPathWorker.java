@@ -14,42 +14,35 @@
  */
 package net.rptools.maptool.client.ui.zone;
 
-import java.util.Set;
+import java.util.function.Supplier;
 import javax.annotation.Nonnull;
 import javax.swing.SwingWorker;
 import net.rptools.maptool.client.ui.zone.renderer.ZoneRenderer;
+import net.rptools.maptool.client.walker.CalculationInputs;
 import net.rptools.maptool.client.walker.ZoneWalker;
 import net.rptools.maptool.model.CellPoint;
-import net.rptools.maptool.model.Token;
-import net.rptools.maptool.model.Token.TerrainModifierOperation;
 
 public class RenderPathWorker extends SwingWorker<Void, Void> {
 
-  ZoneRenderer zoneRenderer;
-  @Nonnull ZoneWalker walker;
-  CellPoint startPoint, endPoint;
-  private final boolean restrictMovement;
-  private final Set<TerrainModifierOperation> terrainModifiersIgnored;
-  private final @Nonnull Token keyToken;
+  private final ZoneRenderer zoneRenderer;
+  private final ZoneWalker walker;
+  private final CellPoint endPoint;
+  private final Supplier<CalculationInputs> inputs;
 
   public RenderPathWorker(
       @Nonnull ZoneWalker walker,
       CellPoint endPoint,
-      boolean restrictMovement,
-      Set<TerrainModifierOperation> terrainModifiersIgnored,
-      @Nonnull Token keyToken,
+      Supplier<CalculationInputs> inputs,
       ZoneRenderer zoneRenderer) {
     this.walker = walker;
     this.endPoint = endPoint;
-    this.restrictMovement = restrictMovement;
+    this.inputs = inputs;
     this.zoneRenderer = zoneRenderer;
-    this.terrainModifiersIgnored = terrainModifiersIgnored;
-    this.keyToken = keyToken;
   }
 
   @Override
   protected Void doInBackground() {
-    walker.replaceLastWaypoint(endPoint, restrictMovement, terrainModifiersIgnored, keyToken);
+    walker.replaceLastWaypoint(inputs, endPoint);
     return null;
   }
 

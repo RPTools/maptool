@@ -15,38 +15,33 @@
 package net.rptools.maptool.client.walker.astar;
 
 import com.google.common.eventbus.Subscribe;
-import java.awt.Color;
-import java.awt.EventQueue;
 import java.awt.Rectangle;
 import java.awt.geom.Area;
 import java.awt.geom.Rectangle2D;
-import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.PriorityQueue;
-import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import net.rptools.lib.GeometryUtil;
-import net.rptools.maptool.client.DeveloperOptions;
-import net.rptools.maptool.client.MapTool;
 import net.rptools.maptool.client.ui.zone.vbl.MovementBlockingTopology;
 import net.rptools.maptool.client.walker.AbstractZoneWalker;
+import net.rptools.maptool.client.walker.CalculationInputs;
 import net.rptools.maptool.events.MapToolEventBus;
 import net.rptools.maptool.model.CellPoint;
-import net.rptools.maptool.model.GUID;
-import net.rptools.maptool.model.Label;
 import net.rptools.maptool.model.Token;
 import net.rptools.maptool.model.TokenFootprint;
 import net.rptools.maptool.model.Zone;
@@ -62,6 +57,11 @@ import org.locationtech.jts.geom.LineString;
 import org.locationtech.jts.geom.prep.PreparedGeometry;
 import org.locationtech.jts.geom.prep.PreparedGeometryFactory;
 
+/**
+ * A* path walker. Terrain modifier information is captured when the walker is constructed; topology
+ * cache invalidation does not refresh that snapshot. Recreate the walker when terrain modifier
+ * information relevant to movement changes, and close the walker when it is no longer needed.
+ */
 public abstract class AbstractAStarWalker extends AbstractZoneWalker {
   private record TerrainModifier(Token.TerrainModifierOperation operation, double value) {}
 
@@ -75,21 +75,17 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
   protected int crossX = 0;
   protected int crossY = 0;
   private Area fowExposedArea = new Area();
+  private boolean fogRestricted;
   private double cell_cost = zone.getUnitsPerCell();
   private double distance = -1;
   private final AtomicBoolean invalidatedTopology = new AtomicBoolean(true);
+  private Object topologyRevision;
   private @Nonnull MovementBlockingTopology preparedTopology = new MovementBlockingTopology();
   private PreparedGeometry fowExposedAreaGeometry = null;
   private TokenFootprint footprint = new TokenFootprint();
   private Map<CellPoint, Map<CellPoint, Boolean>> vblBlockedMovesByGoal = new ConcurrentHashMap<>();
   private Map<CellPoint, Map<CellPoint, Boolean>> fowBlockedMovesByGoal = new ConcurrentHashMap<>();
   private final Map<CellPoint, List<TerrainModifier>> terrainCells = new HashMap<>();
-
-  /**
-   * The IDs of all debugging labels, so we can remove them again later. Only access this on the
-   * Swing thread _or else_.
-   */
-  private static final List<GUID> debugLabels = new ArrayList<>();
 
   public AbstractAStarWalker(Zone zone) {
     super(zone);
@@ -155,6 +151,18 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
 
   protected abstract double getDiagonalMultiplier(int[] neighborArray);
 
+  @Override
+  public void setWaypoints(Supplier<CalculationInputs> inputs, CellPoint... points) {
+    double previousDistance = distance;
+    try {
+      super.setWaypoints(inputs, points);
+    } catch (RuntimeException | Error failure) {
+      // Earlier legs can have updated the distance before a later leg failed.
+      distance = previousDistance;
+      throw failure;
+    }
+  }
+
   public double getDistance() {
     if (distance < 0) {
       return 0;
@@ -189,88 +197,35 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
     this.footprint = footprint;
   }
 
+  /**
+   * Calculates one leg from caller-supplied information. The caller serializes access to the walker
+   * and its native model. On failure the supplied goal is flagged and the legacy fallback is
+   * returned.
+   */
   @Override
-  protected List<CellPoint> calculatePath(CellPoint start, CellPoint goal) {
+  public List<CellPoint> calculatePath(CellPoint start, CellPoint goal, CalculationInputs inputs) {
     crossX = start.x - goal.x;
     crossY = start.y - goal.y;
 
-    Queue<AStarCellPoint> openList =
-        new PriorityQueue<>(Comparator.comparingDouble(AStarCellPoint::fCost));
+    var openList = new PriorityQueue<>(Comparator.comparingDouble(AStarCellPoint::fCost));
     Map<AStarCellPoint, AStarCellPoint> openSet = new HashMap<>(); // For faster lookups
     Set<AStarCellPoint> closedSet = new HashSet<>();
 
-    // Current fail safe... bail out after 10 seconds of searching just in case, shouldn't hang UI
-    // as this is off the AWT thread
-    long timeOut = System.currentTimeMillis();
-    double estimatedTimeoutNeeded = 10000;
+    long timeOut = inputs.startedAtMillis();
 
     var startNode = new AStarCellPoint(start, !isInteger(start.distanceTraveledWithoutTerrain));
     openList.add(startNode);
     openSet.put(startNode, startNode);
 
+    if (!updateTopology(inputs.topologyRevision(), inputs.topology())
+        && inputs.restrictMovement()) {
+      distance = 0;
+      goal.setAStarCanceled(true);
+      return new LinkedList<>(List.of(start, goal));
+    }
+    updateFog(inputs.exposedArea());
+    double estimatedTimeoutNeeded = inputs.timeoutMillis();
     AStarCellPoint currentNode = null;
-
-    // Get current VBL for map...
-    // Using JTS because AWT Area can only intersect with Area and we want to use simple lines here.
-    // Render VBL to Geometry class once and store.
-    // Note: zoneRenderer will be null if map is not visible to players.
-    Area newFowExposedArea = new Area();
-    final var zoneRenderer = MapTool.getFrame().getZoneRenderer(zone);
-    if (zoneRenderer != null) {
-      final var zoneView = zoneRenderer.getZoneView();
-
-      if (invalidatedTopology.compareAndSet(true, false)) {
-        // The move cache may no longer accurately reflect the VBL limitations.
-        this.vblBlockedMovesByGoal.clear();
-
-        var topologyTypes =
-            MapTool.getServerPolicy().getVblBlocksMove()
-                ? EnumSet.allOf(Zone.TopologyType.class)
-                : EnumSet.of(Zone.TopologyType.MBL);
-        this.preparedTopology =
-            new MovementBlockingTopology(
-                zone.getWalls(),
-                zone.getMasks(topologyTypes, keyToken == null ? null : keyToken.getId()));
-      }
-
-      var view = zoneRenderer.getPlayerView();
-      newFowExposedArea =
-          zone.hasFog() && !view.isGMView()
-              ? zoneView.getVisibility(view).exposedArea()
-              : new Area();
-    }
-
-    if (!Objects.equals(newFowExposedArea, fowExposedArea)) {
-      // The move cache may no longer accurately reflect the FOW limitations.
-      this.fowBlockedMovesByGoal.clear();
-
-      fowExposedArea = newFowExposedArea;
-      // FoW has changed. Let's update the JTS geometry to match.
-      if (fowExposedArea.isEmpty()) {
-        this.fowExposedAreaGeometry = null;
-      } else {
-        try {
-          this.fowExposedAreaGeometry =
-              PreparedGeometryFactory.prepare(GeometryUtil.toJts(fowExposedArea));
-        } catch (Exception e) {
-          log.info("FoW Geometry oh oh: ", e);
-        }
-      }
-    }
-
-    // Erase previous debug labels.
-    EventQueue.invokeLater(
-        () -> {
-          for (GUID labelId : debugLabels) {
-            zone.removeLabel(labelId);
-          }
-          debugLabels.clear();
-        });
-
-    // Timeout quicker for GM cause reasons
-    if (MapTool.getPlayer().isGM()) {
-      estimatedTimeoutNeeded = estimatedTimeoutNeeded / 2;
-    }
 
     Rectangle2D pathfindingBounds = this.getPathfindingBounds(start, goal);
 
@@ -293,9 +248,20 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
       }
 
       for (AStarCellPoint currentNeighbor :
-          getNeighbors(currentNode, closedSet, pathfindingBounds)) {
+          getNeighbors(currentNode, closedSet, pathfindingBounds, inputs)) {
         currentNeighbor.h = hScore(currentNeighbor, goal);
-        showDebugInfo(currentNeighbor);
+        if (inputs.observer() != null) {
+          inputs
+              .observer()
+              .accept(
+                  new CalculationInputs.SearchNode(
+                      diagnosticCell(currentNeighbor),
+                      currentNeighbor.g,
+                      currentNeighbor.h,
+                      currentNeighbor.parent == null
+                          ? null
+                          : diagnosticCell(currentNeighbor.parent)));
+        }
 
         if (openSet.containsKey(currentNeighbor)) {
           // check if it is cheaper to get here the way that we just came, versus the previous path
@@ -363,6 +329,54 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
     return returnedCellPointList;
   }
 
+  private static CalculationInputs.Cell diagnosticCell(AStarCellPoint node) {
+    return new CalculationInputs.Cell(
+        node.position.x, node.position.y, node.isOddStepOfOneTwoOneMovement);
+  }
+
+  private boolean updateTopology(
+      Object revision, @Nullable Supplier<MovementBlockingTopology> topology) {
+    boolean compatible = Objects.equals(topologyRevision, revision);
+    if (topology == null) {
+      if (compatible && !invalidatedTopology.get()) {
+        return true;
+      }
+      preparedTopology = new MovementBlockingTopology();
+      vblBlockedMovesByGoal.clear();
+      topologyRevision = null;
+      invalidatedTopology.set(true);
+      return false;
+    }
+    if (invalidatedTopology.getAndSet(false) || !compatible) {
+      try {
+        preparedTopology = Objects.requireNonNull(topology.get());
+        topologyRevision = revision;
+        vblBlockedMovesByGoal.clear();
+      } catch (RuntimeException e) {
+        invalidatedTopology.set(true);
+        throw e;
+      }
+    }
+    return true;
+  }
+
+  private void updateFog(Optional<Area> exposedArea) {
+    // Compare shape content on owned snapshots and distinguish unrestricted from empty exposure.
+    var area = exposedArea.map(Area::new).orElseGet(Area::new);
+    if (exposedArea.isPresent() == fogRestricted && area.equals(fowExposedArea)) {
+      return;
+    }
+    var geometry =
+        exposedArea.isEmpty()
+            ? null
+            : PreparedGeometryFactory.prepare(
+                area.isEmpty() ? geometryFactory.createPolygon() : GeometryUtil.toJts(area));
+    fowExposedArea = area;
+    fogRestricted = exposedArea.isPresent();
+    fowExposedAreaGeometry = geometry;
+    fowBlockedMovesByGoal.clear();
+  }
+
   /**
    * Find a suitable bounding box in which A* can look for paths.
    *
@@ -414,7 +428,10 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
   }
 
   protected List<AStarCellPoint> getNeighbors(
-      AStarCellPoint node, Set<AStarCellPoint> closedSet, Rectangle2D pathfindingBounds) {
+      AStarCellPoint node,
+      Set<AStarCellPoint> closedSet,
+      Rectangle2D pathfindingBounds,
+      CalculationInputs inputs) {
     List<AStarCellPoint> neighbors = new ArrayList<>();
     int[][] neighborMap = getNeighborMap(node.position.x, node.position.y);
 
@@ -451,7 +468,7 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
       neighbor.parent = node;
 
       // Don't count VBL or Terrain Modifiers
-      if (restrictMovement) {
+      if (inputs.restrictMovement()) {
         if (tokenFootprintIntersectsVBL(neighbor.position)) {
           // The token would overlap VBL if moved to this position, so it is not a valid position.
           closedSet.add(neighbor);
@@ -485,7 +502,7 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
         // Check for terrain modifiers
         for (TerrainModifier terrainModifier :
             terrainCells.getOrDefault(neighbor.position, Collections.emptyList())) {
-          if (!terrainModifiersIgnored.contains(terrainModifier.operation)) {
+          if (!inputs.terrainModifiersIgnored().contains(terrainModifier.operation)) {
             switch (terrainModifier.operation) {
               case MULTIPLY:
                 terrainMultiplier += terrainModifier.value;
@@ -648,60 +665,5 @@ public abstract class AbstractAStarWalker extends AbstractZoneWalker {
     blockedMoves.put(start, blocksMovement);
 
     return blocksMovement;
-  }
-
-  protected void showDebugInfo(AStarCellPoint node) {
-    if (!DeveloperOptions.Toggle.ShowAiDebugging.get()) {
-      return;
-    }
-
-    final int basis = zone.getGrid().getSize() / 10;
-    final int xOffset = basis * (node.isOddStepOfOneTwoOneMovement ? 7 : 3);
-
-    Rectangle cellBounds = zone.getGrid().getBounds(node.position);
-    DecimalFormat f = new DecimalFormat("##.00");
-
-    Label gScore = new Label();
-    Label hScore = new Label();
-    Label fScore = new Label();
-    Label parent = new Label();
-
-    gScore.setLabel(f.format(node.g));
-    gScore.setX(cellBounds.x + xOffset);
-    gScore.setY(cellBounds.y + 1 * basis);
-
-    hScore.setLabel(f.format(node.h));
-    hScore.setX(cellBounds.x + xOffset);
-    hScore.setY(cellBounds.y + 3 * basis);
-
-    fScore.setLabel(f.format(node.fCost()));
-    fScore.setX(cellBounds.x + xOffset);
-    fScore.setY(cellBounds.y + 5 * basis);
-    fScore.setForegroundColor(Color.RED);
-
-    if (node.parent != null) {
-      parent.setLabel(
-          String.format(
-              "(%d, %d | %s)",
-              node.parent.position.x,
-              node.parent.position.y,
-              node.parent.isOddStepOfOneTwoOneMovement() ? "O" : "E"));
-    } else {
-      parent.setLabel("(none)");
-    }
-    parent.setX(cellBounds.x + xOffset);
-    parent.setY(cellBounds.y + 7 * basis);
-    parent.setForegroundColor(Color.BLUE);
-
-    EventQueue.invokeLater(
-        () -> {
-          // Track labels to delete later
-          debugLabels.addAll(
-              List.of(gScore.getId(), hScore.getId(), fScore.getId(), parent.getId()));
-          zone.putLabel(gScore);
-          zone.putLabel(hScore);
-          zone.putLabel(fScore);
-          zone.putLabel(parent);
-        });
   }
 }

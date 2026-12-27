@@ -14,31 +14,38 @@
  */
 package net.rptools.maptool.client.walker;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import javax.annotation.Nonnull;
 import net.rptools.maptool.client.ui.zone.RenderPathWorker;
 import net.rptools.maptool.model.CellPoint;
 import net.rptools.maptool.model.Path;
-import net.rptools.maptool.model.Token;
-import net.rptools.maptool.model.Token.TerrainModifierOperation;
 import net.rptools.maptool.model.TokenFootprint;
 
+/**
+ * Stateful path calculation for a zone. Callers own the walker and must close it when it is no
+ * longer needed.
+ */
 public interface ZoneWalker extends AutoCloseable {
   @Override
   void close();
 
-  public void setWaypoints(CellPoint... points);
+  void setWaypoints(Supplier<CalculationInputs> inputs, CellPoint... points);
 
-  public void addWaypoints(CellPoint... point);
+  void addWaypoints(Supplier<CalculationInputs> inputs, CellPoint... points);
 
-  public void replaceLastWaypoint(CellPoint point);
+  void replaceLastWaypoint(Supplier<CalculationInputs> inputs, CellPoint point);
 
-  public void replaceLastWaypoint(
-      CellPoint point,
-      boolean restrictMovement,
-      Set<TerrainModifierOperation> terrainModifiersIgnored,
-      Token keyToken);
+  /** Removes the first matching explicit waypoint and joins its adjacent legs. */
+  boolean removeWaypoint(Supplier<CalculationInputs> inputs, CellPoint point);
+
+  /** Removes a matching explicit waypoint, or adds one at the supplied point. */
+  boolean toggleWaypoint(Supplier<CalculationInputs> inputs, CellPoint point);
+
+  /** Calculates one leg from the supplied context without editing the waypoints. */
+  List<CellPoint> calculatePath(CellPoint start, CellPoint goal, CalculationInputs inputs);
 
   public boolean isWaypoint(CellPoint point);
 
@@ -49,24 +56,6 @@ public interface ZoneWalker extends AutoCloseable {
   public Path<CellPoint> getPath(RenderPathWorker renderPathWorker);
 
   public CellPoint getLastPoint();
-
-  /**
-   * Remove an existing waypoint. Nothing is removed if the passed point is not a waypoint.
-   *
-   * @param point The point to be removed
-   * @return The value <code>true</code> is returned if the point is removed.
-   */
-  boolean removeWaypoint(CellPoint point);
-
-  /**
-   * Toggle the existence of a way point. A waypoint is added if the passed point is not on an
-   * existing waypoint or a waypoint is removed if it is on an existing point.
-   *
-   * @param point Point being toggled
-   * @return The value <code>true</code> if a waypoint was added, <code>false</code> if one was
-   *     removed.
-   */
-  boolean toggleWaypoint(CellPoint point);
 
   public void setFootprint(TokenFootprint footprint);
 
