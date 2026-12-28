@@ -1,0 +1,184 @@
+The '''Campaign Properties Text Editor''' lets you edit the property definitions for a token property type as a list. Open '''Edit → Campaign Properties → Token Properties''', select a property type, and choose '''Table''' or '''Text'''. Both views edit the same definitions.
+
+Text supports the familiar ''Simple'' format and a JSON format for definitions with settings that Simple cannot express, such as a display name, additional permissions, or a multiline default. When you switch from Table to Text, MapTool chooses a format for each definition. It uses Simple if it can reproduce the entire definition from that line, and JSON otherwise.
+
+== Simple format ==
+
+<pre>
+[modifier]Name [(Short Name)][:default value]
+</pre>
+
+The square brackets mark optional parts. Use one modifier at the beginning of the line to control Stat-Sheet visibility.
+
+{| class="wikitable"
+! Modifier !! Who can see the property on the Stat-Sheet
+|-
+| None || Nobody
+|-
+| <code>*</code> || Everyone
+|-
+| <code>@</code> || Token owners and GMs
+|-
+| <code>#</code> || GMs only
+|}
+
+The editor accepts adjacent legacy modifiers and uses the last one. For example, <code>*@Health</code> is equivalent to <code>@Health</code>. Older examples in [[Introduction to Properties|Introduction to Properties]] and [[Token Property|Token Property]] describe <code>*</code> as necessary before <code>@</code> or <code>#</code>. In this Text editor, either of those modifiers works on its own. The <code>@</code> modifier includes GMs as well as owners.
+
+* The name is required. Surrounding whitespace is trimmed from the name and short name. Names can contain spaces. Use the full name when referring to the property in macros.
+* An optional short name goes in parentheses. Balanced nested parentheses are allowed, as in <code>Status (A (B))</code>.
+* The first colon outside the short name starts the default. Everything after that colon is kept as text, including spaces, additional colons, and parentheses. You can enter a macro expression as the default.
+* With no colon, the default is unset. A trailing colon with nothing after it sets an empty string.
+* Simple has no comment or line continuation syntax. A leading <code>#</code> sets visibility for GMs. A literal <code>\n</code> in a Simple default remains a backslash followed by <code>n</code>.
+
+<pre>
+Morale
+*Defense (Def):10
+@Status (A (B)):Ready
+#GMNotes:Review after combat
+*HitPoints (HP):{Endurance * 6}
+EmptyDefault:
+</pre>
+
+== JSON property definitions ==
+
+Begin the line with <code>!{</code>. The <code>!</code> tells MapTool to read the rest of the line as a JSON object. The object is valid JSON by itself. Paste the complete definition on one physical line, even if it wraps visually in the editor. You can mix JSON and Simple definitions in the same list, and blank lines are ignored.
+
+{| class="wikitable"
+! Field written by MapTool !! Accepted alias !! Required !! Value
+|-
+| <code>name</code> || — || Yes || Nonblank string containing the property name
+|-
+| <code>shortName</code> || <code>short_name</code> || No || Short label as a string or <code>null</code>
+|-
+| <code>displayName</code> || <code>display_name</code> || No || Display label as a string or <code>null</code>
+|-
+| <code>defaultValue</code> || <code>default_value</code> || No || Default value as a string or <code>null</code>
+|-
+| <code>statSheetViewPermission</code> || <code>stat_sheet_view_permission</code> || Yes || Stat-Sheet permission string
+|-
+| <code>editorViewPermission</code> || <code>editor_view_permission</code> || Yes || Edit Token view permission string
+|-
+| <code>editorEditPermission</code> || <code>editor_edit_permission</code> || Yes || Edit Token edit permission string
+|}
+
+Omitting an optional field or giving it the unquoted JSON value <code>null</code> leaves it unset. Use <code>""</code> for an explicit empty string. JSON supplies no defaults for the name or permission fields. Include all four required fields on every JSON line, even if you want the same permissions as a Simple definition.
+
+== Permissions ==
+
+'''Stat-Sheet visibility''' governs who can see a property on the Stat-Sheet. '''Edit Token permissions''' govern who can see or edit the property in the Edit Token dialog. These settings are independent. For example, <code>NONE</code> on the Stat-Sheet can coexist with view and edit access in Edit Token.
+
+=== Stat-Sheet permission values ===
+
+{| class="wikitable"
+! JSON value !! Audience
+|-
+| <code>NONE</code> || Nobody
+|-
+| <code>GM</code> || GMs only
+|-
+| <code>OWNER</code> || GMs and token owners
+|-
+| <code>ALLIED</code> || GMs, token owners, and allies
+|-
+| <code>ALL</code> || Everyone
+|-
+| <code>OWNER_ONLY</code> || Token owners only
+|-
+| <code>ALLIED_ONLY</code> || Allies only
+|-
+| <code>OWNER_ALLIED_ONLY</code> || Token owners and allies only
+|-
+| <code>OPPONENT_ONLY</code> || Opponents only
+|}
+
+These audiences use MapTool's classification of the viewer as a GM, owner, ally, or opponent. For example, <code>ALLIED_ONLY</code> includes viewers classified as allies and excludes viewers classified as owners or GMs.
+
+=== Edit Token permission combinations ===
+
+Use one of these combinations when authoring a new definition.
+
+{| class="wikitable"
+! <code>editorViewPermission</code> !! <code>editorEditPermission</code> !! Effect
+|-
+| <code>OWNER</code> || <code>OWNER</code> || Owners and GMs can view and edit. Simple definitions use this pair.
+|-
+| <code>OWNER</code> || <code>GM</code> || Owners and GMs can view. Only GMs can edit.
+|-
+| <code>GM</code> || <code>GM</code> || Only GMs can view and edit.
+|}
+
+An existing definition with an older permission combination can keep it when you edit the definition under the same unambiguous name, including a change in capitalization. If you rename it to a different name, the editor can preserve that combination when the name is the only change and the old and new definitions match one-to-one without ambiguity. Use one of the supported combinations when creating a new property.
+
+== Examples ==
+
+=== Basic JSON, display name, and short name ===
+
+<pre>
+!{"name":"Morale","statSheetViewPermission":"NONE","editorViewPermission":"OWNER","editorEditPermission":"OWNER"}
+!{"name":"CarryLimit","displayName":"Carrying Capacity","statSheetViewPermission":"ALL","editorViewPermission":"OWNER","editorEditPermission":"OWNER"}
+!{"name":"Endurance","shortName":"End","statSheetViewPermission":"ALL","editorViewPermission":"OWNER","editorEditPermission":"OWNER"}
+</pre>
+
+=== Extended Stat-Sheet visibility and different view and edit permissions ===
+
+In this example, GMs, owners, and allies can see FieldOrders on the Stat-Sheet. In Edit Token, GMs and owners can view the property, and only GMs can edit it.
+
+<pre>
+!{"name":"FieldOrders","statSheetViewPermission":"ALLIED","editorViewPermission":"OWNER","editorEditPermission":"GM"}
+</pre>
+
+=== Multiline default and mixed formats ===
+
+Keep <code>\n</code> inside the JSON string to encode an embedded newline. Use <code>\"</code> to encode a double quote, <code>\\</code> for a backslash, or <code>\r\n</code> for a carriage return followed by a newline.
+
+<pre>
+Morale
+@Defense (Def):10
+!{"name":"Journal","displayName":"Field Journal","defaultValue":"First line\nSecond line","statSheetViewPermission":"ALLIED","editorViewPermission":"OWNER","editorEditPermission":"GM"}
+</pre>
+
+=== Unset and empty defaults ===
+
+The first definition leaves its default unset. The second sets an empty string.
+
+<pre>
+!{"name":"UnsetDefault","statSheetViewPermission":"NONE","editorViewPermission":"OWNER","editorEditPermission":"OWNER"}
+!{"name":"EmptyStringDefault","defaultValue":"","statSheetViewPermission":"NONE","editorViewPermission":"OWNER","editorEditPermission":"OWNER"}
+</pre>
+
+== Validation and troubleshooting ==
+
+Names must be nonblank and unique within the selected property type, ignoring case. This applies across Simple and JSON lines. JSON field names and permission strings are case sensitive. A validation error keeps the edited draft available for correction.
+
+{| class="wikitable"
+! If you see this problem !! Correct it this way
+|-
+| <code>Health</code> and <code>health:10</code> in the same list || Give one definition a different name, or remove the duplicate.
+|-
+| <code>Status (Short:0</code> || Close the short-name parentheses before the colon, as in <code>Status (Short):0</code>.
+|-
+| <code>!{"name":"Journal"}</code> || Add all three required permission fields.
+|-
+| A key like <code>DefaultValue</code> or permission value like <code>allied</code> || Use exact spellings, such as <code>defaultValue</code> and <code>ALLIED</code>.
+|-
+| Unknown field or repeated field, including both <code>shortName</code> and <code>short_name</code> || Remove unknown fields and use each field only once.
+|-
+| <code>"defaultValue":10</code> || Use a string, such as <code>"defaultValue":"10"</code>. Boolean, number, array, and object values are rejected.
+|-
+| Single quotes, trailing commas, comments, or extra text after the object || Use strict JSON with double quotes and one complete object after the <code>!</code>.
+|-
+| A literal line break inside a JSON value || Keep the object on one physical line and encode the break with <code>\n</code>.
+|}
+
+== Practical editing tips ==
+
+# Configure a property in '''Table''' and switch to '''Text''' to see how MapTool writes it.
+# To create or edit several properties at once, paste or edit their lines in Text. To reorder definitions, select complete lines and cut and paste them in the desired order.
+# Switch back to '''Table''' to check the result, then click '''OK''' when you are ready to apply your changes.
+
+MapTool chooses Simple only when it can read that line back without losing information. Keep JSON when you need a display name, extended Stat-Sheet visibility, editor permissions other than <code>OWNER</code> and <code>OWNER</code>, embedded newlines, or text that Simple would trim or interpret as syntax. A JSON definition that can be expressed completely in Simple may be written as Simple when Text is regenerated. The definition is preserved even when the spelling or format changes.
+
+== Related documentation ==
+
+* [[Introduction to Properties|Introduction to Properties]]
+* [[Token Property|Token Property]]
