@@ -46,6 +46,7 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import net.rptools.maptool.client.AppConstants;
+import net.rptools.maptool.client.swing.GenericDialog;
 import net.rptools.maptool.client.swing.table.*;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.Campaign;
@@ -59,6 +60,76 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 public class CampaignPropertiesDialogTest {
+  @Test
+  void expandableHelpContainsCopyableTextDefinitions() throws Exception {
+    var panelTask = new FutureTask<>(TokenPropertiesManagementPanel::new);
+    SwingUtilities.invokeAndWait(panelTask);
+    var panel = panelTask.get();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          assertFalse(panel.getDescriptionContainer().isVisible());
+          panel.getHelpButton().doClick(0);
+        });
+    var check =
+        new FutureTask<>(
+            () -> {
+              assertTrue(panel.getDescriptionContainer().isVisible());
+              var scroll = (JScrollPane) panel.getComponent("textFormatHelpScrollPane");
+              var help = (JEditorPane) scroll.getViewport().getView();
+              assertFalse(help.isEditable());
+              assertTrue(help.isFocusable());
+              assertEquals(1, help.getHyperlinkListeners().length);
+              assertTrue(
+                  help.getText().contains("https://wiki.rptools.info/index.php/Token_Property"));
+              assertTrue(
+                  help.getText()
+                      .contains("https://wiki.rptools.info/index.php/Introduction_to_Properties"));
+              var document = help.getDocument();
+              var examples =
+                  document
+                      .getText(0, document.getLength())
+                      .lines()
+                      .map(String::strip)
+                      .filter(line -> line.startsWith("@Defense") || line.startsWith("!{"))
+                      .toList();
+              var result = TokenPropertyTextCodec.parse(String.join("\n", examples));
+              assertTrue(result.errors().isEmpty(), result.errors().toString());
+              assertEquals(
+                  List.of("Defense", "Journal"),
+                  result.properties().stream().map(TokenProperty::getName).toList());
+              assertEquals(
+                  "First line\nSecond line", result.properties().getLast().getDefaultValue());
+              panel.getHelpButton().doClick(0);
+              return null;
+            });
+    SwingUtilities.invokeAndWait(check);
+    check.get();
+    SwingUtilities.invokeAndWait(() -> assertFalse(panel.getDescriptionContainer().isVisible()));
+  }
+
+  @Test
+  void expandedHelpKeepsPropertyEditorAndFooterUsable() throws Exception {
+    withDisplayableDialog(
+        (window, dialog) -> {
+          var panel = findComponent(dialog, TokenPropertiesManagementPanel.class);
+          SwingUtilities.invokeAndWait(
+              () -> {
+                window.setModal(false);
+                window.setSize(900, 900);
+                window.setVisible(true);
+                panel.getHelpButton().doClick(0);
+              });
+          SwingUtilities.invokeAndWait(
+              () -> {
+                var scroll = (JScrollPane) panel.getComponent("textFormatHelpScrollPane");
+                assertTrue(scroll.isShowing());
+                assertTrue(scroll.getViewport().getHeight() > 0);
+                assertCompleteFirstRow(panel);
+                assertTrue(((GenericDialog) window).getButtonPanel().isShowing());
+              });
+        });
+  }
+
   @BeforeAll
   public static void register() {
     com.jidesoft.utils.Lm.verifyLicense(

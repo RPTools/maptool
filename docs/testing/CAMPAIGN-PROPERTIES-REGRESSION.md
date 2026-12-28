@@ -287,6 +287,18 @@ The audience column reflects the default RPG GateKeeper, which classifies the pl
 - **Verify:** Check component bounds for containment and overlap, then operate each control at narrow and normal widths.
 - **Coverage:** **Partially automated** — `CampaignPropertiesWorkflowTest.footerWrapsAtNarrowWidthsAndReturnsToOneRow` asserts containment, non-overlap, and one/two row state at wide/narrow/wide sizes. Mouse/keyboard reachability in the live UI remains a manual check.
 
+#### Text format Help — Accepted at usable widths
+
+- **Reference:** [Campaign Properties Text formats](../CAMPAIGN-PROPERTIES-TEXT-FORMATS.md) documents the current editor and is the basis for future RPTools Wiki publication. Publication and a link to that future page are deferred. The existing Wiki links provide background.
+- **Automated coverage:** `expandableHelpContainsCopyableTextDefinitions` checks the existing Help toggle, verifies both link targets, and parses examples extracted from the displayed Help document. `expandedHelpKeepsPropertyEditorAndFooterUsable` checks the expanded layout in a displayable dialog. The existing S26 footer wrapping test remains in place. The focused run passed 71 tests with zero failures or skips.
+- **Owner acceptance:** H1 passed for Help expansion, scrolling, and collapse in Table and Text at usable widths. H2 passed for copying both examples directly from Help, switching to Table, and returning to Text with the multiline Journal default preserved. H3 passed for activating both Wiki links and reaching the intended pages. The clipboard and browser checks were performed by the owner.
+
+#### Narrow-width Campaign Properties clipping — Open upstream follow-up
+
+- **Feature observation:** At small widths, the dialog can clip the Help button and content. After opening Help at a wider size and narrowing again, the outer horizontal scrollbar did not recover access to all controls. The footer remained usable in the observed cases.
+- **Upstream comparison:** Owner testing on unmodified `46de31dc7` reproduced clipping with Help collapsed and loss of access to Help after opening it wide and narrowing again. The outer scrollbar could move the full frame in some states, but did not recover Help in the latter sequence. This establishes that the general clipping and reachability problem predates the enhancement. Exact comparative clipping thresholds and other sizing differences remain unmeasured.
+- **Disposition:** Keep the narrow-width H1 failure open as a separate inherited layout follow-up. The accepted Help scope covers usable widths.
+
 ## Coverage summary
 
 Counting each top-level acceptance checkbox as one scenario group (the individual action/check count is greater than 50):

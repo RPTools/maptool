@@ -23,6 +23,7 @@ import java.util.stream.Stream;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.event.HyperlinkEvent;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
@@ -710,6 +711,53 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
 
   public void initDescriptionContainer() {
     getDescriptionContainer().setVisible(false);
+    var scroll = (JScrollPane) getComponent("textFormatHelpScrollPane");
+    var help = new JEditorPane("text/html", "");
+    help.setEditable(false);
+    help.setFont(UIManager.getFont("Label.font"));
+    help.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+    String heading = I18N.getText("campaignPropertiesText.help.heading");
+    help.getAccessibleContext().setAccessibleName(heading);
+    help.addHyperlinkListener(
+        event -> {
+          if (event.getEventType() == HyperlinkEvent.EventType.ACTIVATED) {
+            MapTool.showDocument(event.getURL().toString());
+          }
+        });
+    help.setText(
+        """
+        <html><body>
+        <p><b>%s</b> %s</p>
+        <p><b>%s</b> %s</p>
+        <p><code>@Defense (Def):10</code></p>
+        <p><b>JSON</b> %s</p>
+        <p><code>!{"name":"Journal", "defaultValue":"First line\\nSecond line", "statSheetViewPermission":"ALLIED", "editorViewPermission":"OWNER", "editorEditPermission":"GM"}</code></p>
+        <p>%s</p>
+        <p>%s
+        <a href="https://wiki.rptools.info/index.php/Introduction_to_Properties">%s</a>
+        &middot; <a href="https://wiki.rptools.info/index.php/Token_Property">%s</a></p>
+        </body></html>
+        """
+            .formatted(
+                heading,
+                I18N.getText("campaignPropertiesText.help.lines"),
+                I18N.getText("campaignPropertiesText.help.simpleHeading"),
+                I18N.getText(
+                    "campaignPropertiesText.help.simple",
+                    "<code>*</code>",
+                    "<code>@</code>",
+                    "<code>#</code>"),
+                I18N.getText(
+                    "campaignPropertiesText.help.json", "<code>!{</code>", "<code>\\n</code>"),
+                I18N.getText("campaignPropertiesText.help.tip"),
+                I18N.getText("campaignPropertiesText.help.background"),
+                I18N.getText("campaignPropertiesText.help.introductionLink"),
+                I18N.getText("campaignPropertiesText.help.tokenPropertyLink")));
+    help.setCaretPosition(0);
+    scroll.setViewportView(help);
+    int lineHeight = help.getFontMetrics(help.getFont()).getHeight();
+    scroll.setMinimumSize(new Dimension(0, lineHeight * 3));
+    scroll.setPreferredSize(new Dimension(0, lineHeight * 8));
   }
 
   public void initHelpButton() {
