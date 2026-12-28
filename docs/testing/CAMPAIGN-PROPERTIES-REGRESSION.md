@@ -44,6 +44,8 @@ Coverage labels describe the evidence in the current tests:
 
 #### S08 — Preserve edits across property types and rich fields
 
+The multiline Default popup loss is inherited from the shared inline Swing text field and is tracked as separate upstream work in [MapTool issue #6417](https://github.com/RPTools/maptool/issues/6417). The Campaign Properties feature does not change this behavior.
+
 - **Given:** At least two property types are present.
 - **When:** Edit both before OK; edit display name, newer stat-sheet permission, and a multiline default in Table; round-trip through Text.
 - **Then:** Each type retains its own draft, and rich field values are unchanged after the round-trip.
