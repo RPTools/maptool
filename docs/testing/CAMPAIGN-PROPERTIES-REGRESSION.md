@@ -202,7 +202,7 @@ The audience column reflects the default RPG GateKeeper, which classifies the pl
 - **When:** Cancel export at chooser and overwrite confirmation; try file and predefined import with dirty draft and decline the discard prompt.
 - **Then:** No export overwrites/creates the target, import does not replace the pending draft, and main-dialog Cancel still discards it.
 - **Verify:** Compare target bytes, pending editor content, campaign definitions, and dialog result.
-- **Coverage:** **Partially automated** — `CampaignPropertiesWorkflowTest.cancellingExportPreservesDraftWithoutApplyingIt` checks chooser and overwrite cancellation; `CampaignPropertiesWorkflowTest.importProtectsOtherTabDraftsUntilAccepted` checks the other-tab pending change and acceptance/Cancel paths. Native chooser and modal interactions still need GUI validation.
+- **Coverage:** **Partially automated** — `CampaignPropertiesWorkflowTest.cancellingExportPreservesDraftWithoutApplyingIt` checks chooser and overwrite cancellation. `CampaignPropertiesWorkflowTest.importProtectsOtherTabDraftsUntilAccepted` checks the other-tab pending change and acceptance/Cancel paths. Native chooser and modal interactions were checked separately in owner acceptance.
 
 #### S19 — Preserve default type and stat-sheet settings when import is declined
 
@@ -277,7 +277,7 @@ The audience column reflects the default RPG GateKeeper, which classifies the pl
 - **Origin:** Source comparison with upstream baseline `46de31dc7` found that the header-only lower stop follows the inherited Table and split-pane sizing. This localized correction is included in the Campaign Properties enhancement so Table and Text modes both retain a usable editing area.
 - **Implementation:** When the Table card is active and contains properties, its content-derived minimum includes one actual property row, the installed header, scroll-pane and viewport-border insets, and an occupying horizontal scrollbar when required. Empty types retain their prior minimum. After an empty-to-populated transition or a mode switch, Swing applies the new active-card minimum and the divider moves only if its current position exceeds the new limit.
 - **Coverage:** `CampaignPropertiesDialogTest.tableRetainsOneCompleteRowAtDividerLimit` checks row geometry at the divider limit, a taller row, and a required horizontal scrollbar. `CampaignPropertiesDialogTest.populatedTableFitsAfterEmptyTypeTransition` checks selecting a populated type and adding the first row at the lower stop, plus preservation of a valid divider position. `CampaignPropertiesDialogTest.switchingModesAppliesNewDividerLimitWithoutResizing` checks mode transitions and preservation of valid positions. These automated tests inspect geometry and transitions and do not automate mouse dragging. The baseline fixture did not reproduce the exact header-only appearance at its default row height. Owner acceptance T1–T4 passed, including populated Table selection and scrolling, both empty-to-populated transitions, both mode-switch directions at the lower stop, and mode switching with ample space. Mouse interaction was verified manually.
-- **Status:** Complete. Larger-row and forced-horizontal-scrollbar checks passed in the focused automated suite. The Table minimum implementation and regression tests are in the current uncommitted increment.
+- **Status:** Complete. Larger-row and forced-horizontal-scrollbar checks passed in the focused automated suite. The accepted application includes the Table minimum implementation and regression tests.
 
 #### S26 — Footer wraps without overlap at narrow widths
 
@@ -306,7 +306,8 @@ The audience column reflects the default RPG GateKeeper, which classifies the pl
 - **R2 — Resize recovery:** The owner verified that Table controls worked after restoring the dialog height. In Text mode, the malformed line and diagnostic survived resizing. Removing the line cleared the diagnostic and allowed switching to Table. R2 added coverage and required no production correction.
 - **Automated coverage and limits:** Displayable Swing tests use programmatic editor actions and normal EDT layout to check warning visibility, row containment, Escape and correction, and recovery after resizing in both modes. A separate synthetic fixture imposes incompatible pane minimums to exercise the insufficient-space guard and subsequent recovery. The actual short-dialog test uses the outer viewport and does not reproduce that synthetic geometry. Native keyboard, scrollbar, divider, and window interaction were checked by the owner. The 81 focused tests passed with zero failures, errors, or skips. Compilation, form instrumentation, Spotless, and Git whitespace checks passed. The independent Astra review completed, with R3–R5 dispositions unchanged.
 - **Deferred responsive layout observation:** At very short heights, the outer viewport can clip the visible content. This is outside the accepted interior divider and editor correction. The equivalent upstream resize sequence has not been tested, so its origin is unverified. Track broader dialog responsiveness separately.
-- **Remaining final acceptance:** F2 (Table/Text validation recovery), F3 (campaign persistence), and F4 (cancellation) remain pending under their original identifiers.
+- **Final owner acceptance:** F2 passed. Malformed Text showed a readable diagnostic and stayed highlighted in the draft. Correcting it returned to Table with the `dexterity` default of `17` intact. F3 passed. Reopening the saved disposable campaign restored `FinalUatJournal`, its default `Trail marker 47`, and Stat-Sheet permission **Allies**. F4 passed. Escape restored the cell's original name, and dialog Cancel discarded a separate pending Text edit. Conditional F5 was unnecessary.
+- **Native Text drag-and-drop:** The owner selected the complete `Wisdom` definition, including its trailing LF, and dragged it above `Intelligence` in Text. Switching back to Table preserved the new order. This was an owner-operated check.
 
 ## Coverage summary
 
@@ -319,9 +320,15 @@ Counting each top-level acceptance checkbox as one scenario group (the individua
 | Manual only | 5 | No relevant automated test was found for the central behavior. |
 | **Total** | **29** | 22 initial checklist entries plus 7 owner retest entries. |
 
-Automated results and earlier owner retests are separate evidence. Interactive GUI acceptance of the current implementation is pending.
+## Final integrated validation
 
-## Outstanding manual acceptance
+The accepted application commit is `e854399f042ae94e013961ba33da8672648447f6`. The full Gradle build with rerun tasks and executable JAR packaging passed in 3 minutes 17 seconds using Eclipse Temurin 21. The reports recorded **3,790 passed, 15 unchanged baseline skips in `AddOnLibraryInitTest`, and zero failures or errors**.
+
+All **81 Campaign Properties cases** passed with zero skips, including 30 dialog, 33 workflow, 16 Text codec, and 2 property definition cases. The displayable Swing regressions ran in a graphical environment and used programmatic interactions. Native owner observations are separate evidence.
+
+## Manual retest reference
+
+Use these checks when a later change affects the relevant behavior. Final owner acceptance of the agreed scope is complete.
 
 - In a disposable campaign, verify the Table and Text views, all nine Stat-Sheet options and role-based visibility, native keyboard focus, modal dismissal, and layout at narrow and normal widths. Include the S11 tab return and diagnostics and the S13 nested short name after switching views.
 - Exercise the file choosers and confirmation dialogs with pending edits. Check cancellation and successful acceptance in the running application.
