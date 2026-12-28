@@ -33,6 +33,7 @@ import net.rptools.maptool.client.swing.AbeillePanel;
 import net.rptools.maptool.client.swing.TableCellEditorEnumCombo;
 import net.rptools.maptool.client.swing.TextFieldEditorWithPopup;
 import net.rptools.maptool.client.swing.table.MultiLineTableHeaderRenderer;
+import net.rptools.maptool.client.ui.campaignproperties.TokenPropertiesManagementPanelView.PropertyEditorPane;
 import net.rptools.maptool.client.ui.campaignproperties.TokenPropertiesTableModel.LargeEditableText;
 import net.rptools.maptool.client.ui.sheet.stats.StatSheetComboBoxRenderer;
 import net.rptools.maptool.client.ui.theme.Icons;
@@ -309,29 +310,6 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     return height;
   }
 
-  private void applyPopulatedTableMinimum(boolean wasEmpty) {
-    var table = getTokenPropertiesTable();
-    if (!wasEmpty || textMode || table.getRowCount() == 0) {
-      return;
-    }
-    applyActiveCardMinimum(table);
-  }
-
-  private void applyActiveCardMinimum(JComponent activeCardContent) {
-    var splitPane =
-        (JSplitPane) SwingUtilities.getAncestorOfClass(JSplitPane.class, activeCardContent);
-    splitPane.revalidate();
-    EventQueue.invokeLater(
-        () -> {
-          if (activeCardContent.isShowing()) {
-            int maximum = splitPane.getMaximumDividerLocation();
-            if (splitPane.getUI().getDividerLocation(splitPane) > maximum) {
-              splitPane.setDividerLocation(maximum);
-            }
-          }
-        });
-  }
-
   private void switchMode(boolean showText, JPanel cards, CardLayout layout) {
     if (showText == textMode) {
       return;
@@ -350,7 +328,6 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     } else {
       getTokenPropertiesTable().requestFocusInWindow();
     }
-    applyActiveCardMinimum(textMode ? propertyText : getTokenPropertiesTable());
   }
 
   private void loadTextDraft() {
@@ -402,10 +379,12 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
                 .toList()));
     textErrors.setCaretPosition(0);
     textErrorScroll.setVisible(true);
+    // The diagnostic can validate locally without laying out the enclosing property editor.
     var splitPane =
         (JSplitPane) SwingUtilities.getAncestorOfClass(JSplitPane.class, textErrorScroll);
     splitPane.revalidate();
     splitPane.repaint();
+    ((PropertyEditorPane) splitPane.getBottomComponent()).requestDividerCheck();
     int line = errors.getFirst().line() - 1;
     try {
       int end = propertyText.getLineEndOffset(line);
@@ -416,17 +395,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     } catch (BadLocationException e) {
       log.debug("Cannot select property text line {}", line + 1, e);
     }
-    EventQueue.invokeLater(
-        () -> {
-          // Allow validation to propagate the diagnostic's minimum before checking the divider.
-          if (textErrorScroll.isVisible()) {
-            int maximum = splitPane.getMaximumDividerLocation();
-            if (splitPane.getUI().getDividerLocation(splitPane) > maximum) {
-              splitPane.setDividerLocation(maximum);
-            }
-          }
-          propertyText.requestFocusInWindow();
-        });
+    EventQueue.invokeLater(propertyText::requestFocusInWindow);
   }
 
   public JList getTokenTypeList() {
@@ -653,9 +622,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
                   // selected row is -1 for no selection causing property to be appended to list
                   // instead of inserted
                   int selectedRow = propertiesTable.getSelectedRow();
-                  boolean wasEmpty = model.getRowCount() == 0;
                   model.addProperty(selectedRow);
-                  applyPopulatedTableMinimum(wasEmpty);
                   int count = model.getRowCount();
                   propertiesTable.scrollRectToVisible(
                       propertiesTable.getCellRect(
@@ -789,9 +756,13 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
         .getColumn(0)
         .setCellEditor(
             new DefaultCellEditor(nameField) {
+              private int validationGeneration;
+
               @Override
               public boolean stopCellEditing() {
-                int row = propertyTable.convertRowIndexToModel(propertyTable.getEditingRow());
+                int generation = ++validationGeneration;
+                int editingRow = propertyTable.getEditingRow();
+                int row = propertyTable.convertRowIndexToModel(editingRow);
                 String error =
                     getTokenPropertiesTableModel().getNameError(nameField.getText(), row);
                 String feedback =
@@ -802,7 +773,21 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
                 tableError.setVisible(error != null);
                 nameField.getAccessibleContext().setAccessibleDescription(feedback);
                 if (error != null) {
-                  EventQueue.invokeLater(nameField::requestFocusInWindow);
+                  EventQueue.invokeLater(
+                      () -> {
+                        if (generation != validationGeneration
+                            || !tableError.isShowing()
+                            || propertyTable.getCellEditor() != this
+                            || propertyTable.getEditingRow() != editingRow) {
+                          return;
+                        }
+                        var rowBounds = propertyTable.getCellRect(editingRow, 0, true);
+                        var viewport = getTableScrollPane().getViewport();
+                        if (!viewport.getViewRect().contains(rowBounds)) {
+                          propertyTable.scrollRectToVisible(rowBounds);
+                        }
+                        nameField.requestFocusInWindow();
+                      });
                   return false;
                 }
                 return super.stopCellEditing();
@@ -810,6 +795,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
 
               @Override
               public void cancelCellEditing() {
+                validationGeneration++;
                 tableError.setVisible(false);
                 nameField.getAccessibleContext().setAccessibleDescription(null);
                 super.cancelCellEditing();
@@ -983,9 +969,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     getTokenTypeName().setText(hasType ? type : "");
     getTokenTypeName().setEditable(hasType);
     var model = getTokenPropertiesTableModel();
-    boolean wasEmpty = model.getRowCount() == 0;
     model.setPropertyType(type);
-    applyPopulatedTableMinimum(wasEmpty);
     getTypeDeleteButton().setEnabled(nonDefaultType);
     getTypeDuplicateButton().setEnabled(hasType);
     getTypeSetAsDefault().setEnabled(nonDefaultType);

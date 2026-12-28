@@ -24,9 +24,13 @@ import com.formdev.flatlaf.intellijthemes.FlatArcIJTheme;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.LayoutManager2;
+import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
@@ -34,8 +38,11 @@ import java.util.List;
 import java.util.concurrent.FutureTask;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JEditorPane;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
@@ -43,11 +50,13 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import net.rptools.maptool.client.AppConstants;
 import net.rptools.maptool.client.swing.GenericDialog;
 import net.rptools.maptool.client.swing.table.*;
+import net.rptools.maptool.client.ui.campaignproperties.TokenPropertiesManagementPanelView.PropertyEditorPane;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.Campaign;
 import net.rptools.maptool.model.TokenProperty;
@@ -419,9 +428,16 @@ public class CampaignPropertiesDialogTest {
     withDisplayableDialog((window, dialog) -> assertDiagnosticLayout(window, dialog, atLowerStop));
   }
 
-  @ParameterizedTest(name = "add first row: {0}, at lower stop: {1}")
-  @CsvSource({"true, true", "false, true", "true, false", "false, false"})
-  void populatedTableFitsAfterEmptyTypeTransition(boolean addRow, boolean atLowerStop)
+  @ParameterizedTest(name = "{0}, at lower stop: {1}")
+  @CsvSource({
+    "add, true",
+    "select, true",
+    "reload, true",
+    "add, false",
+    "select, false",
+    "reload, false"
+  })
+  void populatedTableFitsAfterEmptyTypeTransition(String transition, boolean atLowerStop)
       throws Exception {
     withDisplayableDialog(
         (window, dialog) -> {
@@ -449,10 +465,15 @@ public class CampaignPropertiesDialogTest {
                       assertEquals(split.getMaximumDividerLocation(), initial);
                     }
                     assertEquals(0, panel.getTokenPropertiesTable().getRowCount());
-                    if (addRow) {
-                      panel.getPropertyAddButton().doClick(0);
-                    } else {
-                      panel.getTokenTypeList().setSelectedValue("Basic", true);
+                    switch (transition) {
+                      case "add" -> panel.getPropertyAddButton().doClick(0);
+                      case "select" -> panel.getTokenTypeList().setSelectedValue("Basic", true);
+                      case "reload" -> {
+                        var imported = campaignWithEmptyType();
+                        imported.getTokenTypeMap().get("Empty").add(new TokenProperty("Imported"));
+                        panel.reloadDefinitions(imported.getCampaignProperties());
+                      }
+                      default -> throw new AssertionError("Unexpected transition: " + transition);
                     }
                     return initial;
                   });
@@ -463,7 +484,9 @@ public class CampaignPropertiesDialogTest {
           SwingUtilities.invokeAndWait(() -> {});
           SwingUtilities.invokeAndWait(
               () -> {
-                assertEquals(addRow ? 1 : 2, panel.getTokenPropertiesTable().getRowCount());
+                assertEquals(
+                    transition.equals("select") ? 2 : 1,
+                    panel.getTokenPropertiesTable().getRowCount());
                 int actual = split.getUI().getDividerLocation(split);
                 int maximum = split.getMaximumDividerLocation();
                 assertTrue(actual <= maximum, "Actual divider " + actual + " exceeds " + maximum);
@@ -614,7 +637,17 @@ public class CampaignPropertiesDialogTest {
           assertTrue(diagnostic.isShowing());
           int actual = split.getUI().getDividerLocation(split);
           int maximum = split.getMaximumDividerLocation();
-          assertTrue(actual <= maximum, "Actual divider " + actual + " exceeds " + maximum);
+          assertTrue(
+              actual <= maximum,
+              "Divider %d exceeds %d (split %d, top min %d, bottom min %d, divider size %d, insets %s)"
+                  .formatted(
+                      actual,
+                      maximum,
+                      split.getHeight(),
+                      split.getTopComponent().getMinimumSize().height,
+                      split.getBottomComponent().getMinimumSize().height,
+                      split.getDividerSize(),
+                      split.getInsets()));
           assertTextLayout(text, editor, tools, diagnostic);
           var lower = (Container) split.getBottomComponent();
           var bounds =
@@ -681,20 +714,360 @@ public class CampaignPropertiesDialogTest {
           assertTrue(error.getText().contains("corruption"));
           assertTrue(table.isEditing());
 
-          var escape = javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0);
-          var actionKey =
-              table
-                  .getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
-                  .get(escape);
-          table
-              .getActionMap()
-              .get(actionKey)
-              .actionPerformed(
-                  new java.awt.event.ActionEvent(
-                      table, java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
+          cancelTableEdit(table);
           assertFalse(table.isEditing());
           assertFalse(error.isVisible());
           assertEquals("Morale", table.getValueAt(0, 0));
+        });
+  }
+
+  @ParameterizedTest(name = "duplicate validation at lower stop: {0}")
+  @ValueSource(booleans = {true, false})
+  void duplicateNameKeepsActiveRowVisible(boolean atLowerStop) throws Exception {
+    withDisplayableDialog(
+        (window, dialog) -> {
+          var panel = findComponent(dialog, TokenPropertiesManagementPanel.class);
+          var split = findComponent(panel, JSplitPane.class);
+          var table = panel.getTokenPropertiesTable();
+          var scroll = panel.getTableScrollPane();
+          var error =
+              (JLabel)
+                  ((BorderLayout) scroll.getParent().getLayout())
+                      .getLayoutComponent(BorderLayout.NORTH);
+          SwingUtilities.invokeAndWait(
+              () -> {
+                panel.getTokenTypeList().setSelectedValue("Basic", true);
+                window.setModal(false);
+                window.setSize(900, 780);
+                window.setVisible(true);
+              });
+          SwingUtilities.invokeAndWait(
+              () -> {
+                int maximum = split.getMaximumDividerLocation();
+                split.setDividerLocation(atLowerStop ? maximum : maximum - 80);
+              });
+          var trigger =
+              new FutureTask<>(
+                  () -> {
+                    int initial = split.getUI().getDividerLocation(split);
+                    int minimum = split.getBottomComponent().getMinimumSize().height;
+                    if (atLowerStop) {
+                      assertEquals(split.getMaximumDividerLocation(), initial);
+                    }
+                    table.changeSelection(1, 0, false, false);
+                    assertTrue(table.editCellAt(1, 0));
+                    var field = (JTextField) table.getEditorComponent();
+                    field.setText("MORALE");
+                    field.postActionEvent();
+                    assertTrue(error.isShowing());
+                    assertTrue(error.getText().contains("MORALE"));
+                    assertEquals("Corruption", table.getValueAt(1, 0));
+                    assertEquals(field, table.getEditorComponent());
+                    return new int[] {initial, minimum};
+                  });
+          SwingUtilities.invokeAndWait(trigger);
+          var before = trigger.get();
+          SwingUtilities.invokeAndWait(() -> {});
+          var recover =
+              new FutureTask<>(
+                  () -> {
+                    int actual = split.getUI().getDividerLocation(split);
+                    int maximum = split.getMaximumDividerLocation();
+                    int minimum = split.getBottomComponent().getMinimumSize().height;
+                    var visible = scroll.getViewport().getViewRect();
+                    assertTrue(minimum > before[1], "Warning must raise the lower pane minimum");
+                    assertTrue(
+                        actual <= maximum,
+                        "Divider %d exceeds max %d (before %d, minimum %d → %d, viewport %s)"
+                            .formatted(actual, maximum, before[0], before[1], minimum, visible));
+                    assertEquals(atLowerStop ? maximum : before[0], actual);
+                    assertTrue(error.getVisibleRect().height >= error.getPreferredSize().height);
+                    assertTrue(visible.contains(table.getCellRect(1, 0, true)));
+                    assertTrue(table.isEditing());
+                    var field = (JTextField) table.getEditorComponent();
+                    assertEquals("MORALE", field.getText());
+                    assertTrue(visible.contains(field.getBounds()));
+                    assertEquals(field.getHeight(), field.getVisibleRect().height);
+                    if (atLowerStop) {
+                      cancelTableEdit(table);
+                    } else {
+                      field.setText("Standing");
+                      field.postActionEvent();
+                    }
+                    return actual;
+                  });
+          SwingUtilities.invokeAndWait(recover);
+          int dividerWithWarning = recover.get();
+          SwingUtilities.invokeAndWait(
+              () -> {
+                assertFalse(table.isEditing());
+                assertFalse(error.isVisible());
+                assertEquals(atLowerStop ? "Corruption" : "Standing", table.getValueAt(1, 0));
+                assertEquals(dividerWithWarning, split.getUI().getDividerLocation(split));
+              });
+        });
+  }
+
+  private static void cancelTableEdit(JTable table) {
+    var escape = KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0);
+    var actionKey = table.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).get(escape);
+    table
+        .getActionMap()
+        .get(actionKey)
+        .actionPerformed(new ActionEvent(table, ActionEvent.ACTION_PERFORMED, ""));
+  }
+
+  @Test
+  void duplicateWarningKeepsScrolledEditorVisible() throws Exception {
+    withDisplayableDialog(
+        (window, dialog) -> {
+          var panel = findComponent(dialog, TokenPropertiesManagementPanel.class);
+          var split = findComponent(panel, JSplitPane.class);
+          var table = panel.getTokenPropertiesTable();
+          var viewport = panel.getTableScrollPane().getViewport();
+          SwingUtilities.invokeAndWait(
+              () -> {
+                var campaign = sampleCampaign();
+                var properties = campaign.getTokenPropertyList("Basic");
+                for (int i = 0; i < 40; i++) {
+                  properties.add(new TokenProperty("Extra" + i));
+                }
+                dialog.setCampaign(campaign);
+                panel.getTokenTypeList().setSelectedValue("Basic", true);
+                window.setModal(false);
+                window.setSize(900, 780);
+                window.setVisible(true);
+              });
+          SwingUtilities.invokeAndWait(
+              () -> {
+                int actual = split.getUI().getDividerLocation(split);
+                split.setDividerLocation(actual + viewport.getHeight() % table.getRowHeight());
+              });
+          var trigger =
+              new FutureTask<>(
+                  () -> {
+                    int initialDivider = split.getUI().getDividerLocation(split);
+                    int rowHeight = table.getRowHeight();
+                    viewport.setViewPosition(new Point(0, 5 * rowHeight));
+                    var before = viewport.getViewRect();
+                    assertTrue(before.y > 0);
+                    assertTrue(before.height >= 3 * rowHeight);
+                    int row = (before.y + before.height) / rowHeight - 1;
+                    table.changeSelection(row, 0, false, false);
+                    assertTrue(table.editCellAt(row, 0));
+                    String original = (String) table.getValueAt(row, 0);
+                    var field = (JTextField) table.getEditorComponent();
+                    assertTrue(viewport.getViewRect().contains(field.getBounds()));
+                    field.setText("MORALE");
+                    field.postActionEvent();
+                    return (Runnable)
+                        () -> {
+                          assertEquals(initialDivider, split.getUI().getDividerLocation(split));
+                          assertTrue(initialDivider <= split.getMaximumDividerLocation());
+                          assertTrue(viewport.getHeight() < before.height);
+                          assertEquals(field, table.getEditorComponent());
+                          assertEquals("MORALE", field.getText());
+                          assertEquals(original, table.getValueAt(row, 0));
+                          assertTrue(
+                              viewport.getViewRect().contains(table.getCellRect(row, 0, true)),
+                              () ->
+                                  "Edited row "
+                                      + table.getCellRect(row, 0, true)
+                                      + " clipped in "
+                                      + viewport.getViewRect());
+                          assertEquals(field.getHeight(), field.getVisibleRect().height);
+                          cancelTableEdit(table);
+                          assertFalse(table.isEditing());
+                          assertEquals(original, table.getValueAt(row, 0));
+                        };
+                  });
+          SwingUtilities.invokeAndWait(trigger);
+          SwingUtilities.invokeAndWait(() -> {});
+          SwingUtilities.invokeAndWait(trigger.get());
+        });
+  }
+
+  @ParameterizedTest(name = "validation through resize, Text mode: {0}")
+  @ValueSource(booleans = {false, true})
+  void validationRemainsUsableAfterShortWindowResize(boolean textMode) throws Exception {
+    withDisplayableDialog(
+        (window, dialog) -> {
+          var panel = findComponent(dialog, TokenPropertiesManagementPanel.class);
+          var split = findComponent(panel, JSplitPane.class);
+          var table = panel.getTokenPropertiesTable();
+          SwingUtilities.invokeAndWait(
+              () -> {
+                panel.getTokenTypeList().setSelectedValue("Basic", true);
+                if (textMode) {
+                  modeButton(panel, "textModeButton").doClick(0);
+                }
+                window.setModal(false);
+                window.setSize(900, 780);
+                window.setVisible(true);
+              });
+          var shrink =
+              new FutureTask<>(
+                  () -> {
+                    int height =
+                        window.getHeight() - split.getHeight() + split.getMinimumSize().height - 12;
+                    window.setSize(
+                        window.getWidth(), Math.max(window.getMinimumSize().height, height));
+                    return window.getHeight();
+                  });
+          SwingUtilities.invokeAndWait(shrink);
+          int shortHeight = shrink.get();
+          var text = findComponent(panel, RTextArea.class);
+          var editor = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, text);
+          var outer = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, dialog);
+          var diagnostic =
+              textMode
+                  ? ((BorderLayout) editor.getParent().getLayout())
+                      .getLayoutComponent(BorderLayout.SOUTH)
+                  : ((BorderLayout) panel.getTableScrollPane().getParent().getLayout())
+                      .getLayoutComponent(BorderLayout.NORTH);
+          SwingUtilities.invokeAndWait(
+              () -> {
+                if (textMode) {
+                  dialog.scrollRectToVisible(
+                      SwingUtilities.convertRectangle(
+                          text, new Rectangle(0, 0, 1, text.getFont().getSize()), dialog));
+                  text.append("Broken (Short:0\n");
+                  modeButton(panel, "tableModeButton").doClick(0);
+                } else {
+                  table.changeSelection(0, 0, false, false);
+                  dialog.scrollRectToVisible(
+                      SwingUtilities.convertRectangle(
+                          table, table.getCellRect(0, 0, true), dialog));
+                  assertTrue(table.editCellAt(0, 0));
+                  var field = (JTextField) table.getEditorComponent();
+                  field.setText("CORRUPTION");
+                  field.postActionEvent();
+                }
+                assertTrue(diagnostic.isShowing());
+              });
+          for (int cycle = 0; cycle < 2; cycle++) {
+            int resizeCycle = cycle + 1;
+            SwingUtilities.invokeAndWait(() -> {});
+            SwingUtilities.invokeAndWait(
+                () -> {
+                  assertEquals(shortHeight, window.getHeight());
+                  // The dialog scrolls its content at this size instead of undersizing the split.
+                  assertTrue(outer.getVerticalScrollBar().isShowing());
+                  assertTrue(split.getHeight() >= split.getMinimumSize().height);
+                  window.setSize(window.getWidth(), 780);
+                });
+            SwingUtilities.invokeAndWait(() -> {});
+            var restored =
+                new FutureTask<>(
+                    () -> {
+                      assertTrue(split.getHeight() >= split.getMinimumSize().height);
+                      int actual = split.getUI().getDividerLocation(split);
+                      assertTrue(actual <= split.getMaximumDividerLocation());
+                      if (!textMode && !table.isEditing()) {
+                        // Column resizing can cancel a rejected JTable edit.
+                        assertFalse(diagnostic.isVisible());
+                        assertEquals("Morale", table.getValueAt(0, 0));
+                        assertTrue(table.editCellAt(0, 0));
+                        var field = (JTextField) table.getEditorComponent();
+                        field.setText("CORRUPTION");
+                        field.postActionEvent();
+                      }
+                      assertTrue(diagnostic.isShowing(), "Resize cycle " + resizeCycle);
+                      return actual;
+                    });
+            SwingUtilities.invokeAndWait(restored);
+            int stablePosition = restored.get();
+            SwingUtilities.invokeAndWait(() -> {});
+            SwingUtilities.invokeAndWait(
+                () -> {
+                  assertTrue(diagnostic.isShowing());
+                  assertTrue(
+                      ((JComponent) diagnostic).getVisibleRect().height
+                          >= diagnostic.getPreferredSize().height);
+                  if (textMode) {
+                    assertTextLayout(
+                        text,
+                        editor,
+                        ((BorderLayout) editor.getParent().getLayout())
+                            .getLayoutComponent(BorderLayout.NORTH),
+                        (JScrollPane) diagnostic);
+                    assertTrue(text.getText().contains("Broken (Short:0"));
+                  } else {
+                    assertTrue(table.isEditing());
+                    var field = (JTextField) table.getEditorComponent();
+                    assertEquals("CORRUPTION", field.getText());
+                    assertEquals(field.getHeight(), field.getVisibleRect().height);
+                  }
+                  int actual = split.getUI().getDividerLocation(split);
+                  assertTrue(actual <= split.getMaximumDividerLocation());
+                  assertTrue(actual <= stablePosition);
+                  if (window.getHeight() != shortHeight) {
+                    window.setSize(window.getWidth(), shortHeight);
+                  }
+                });
+          }
+        });
+  }
+
+  @Test
+  void splitRecoversAfterSyntheticMinimumExceedsAvailableHeight() throws Exception {
+    withDisplayableDialog(
+        (window, dialog) -> {
+          var fixture =
+              new FutureTask<>(
+                  () -> {
+                    var top = new JPanel();
+                    top.setMinimumSize(new Dimension(100, 100));
+                    var lower = new PropertyEditorPane();
+                    lower.setMinimumSize(new Dimension(100, 100));
+                    var split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, top, lower);
+                    // Remove the outer scroll pane only for this synthetic geometry fixture.
+                    window.getContentPane().removeAll();
+                    window.getContentPane().add(split, BorderLayout.CENTER);
+                    window.setModal(false);
+                    window.setSize(500, 400);
+                    window.setVisible(true);
+                    return split;
+                  });
+          SwingUtilities.invokeAndWait(fixture);
+          var split = fixture.get();
+          var lower = split.getBottomComponent();
+          var setup =
+              new FutureTask<>(
+                  () -> {
+                    var minimum = lower.getMinimumSize();
+                    split.setDividerLocation(split.getMaximumDividerLocation());
+                    return minimum;
+                  });
+          SwingUtilities.invokeAndWait(setup);
+          var originalMinimum = setup.get();
+          var constrain =
+              new FutureTask<>(
+                  () -> {
+                    int divider = split.getUI().getDividerLocation(split);
+                    assertEquals(split.getMaximumDividerLocation(), divider);
+                    lower.setMinimumSize(new Dimension(originalMinimum.width, split.getHeight()));
+                    split.revalidate();
+                    return divider;
+                  });
+          SwingUtilities.invokeAndWait(constrain);
+          int originalDivider = constrain.get();
+          SwingUtilities.invokeAndWait(() -> {});
+          SwingUtilities.invokeAndWait(
+              () -> {
+                assertTrue(split.getMinimumSize().height > split.getHeight());
+                assertEquals(originalDivider, split.getDividerLocation());
+                window.setSize(window.getWidth(), window.getHeight() + 140);
+              });
+          SwingUtilities.invokeAndWait(() -> {});
+          SwingUtilities.invokeAndWait(
+              () -> {
+                assertTrue(split.getMinimumSize().height <= split.getHeight());
+                int actual = split.getUI().getDividerLocation(split);
+                assertTrue(actual <= split.getMaximumDividerLocation());
+                assertTrue(actual < originalDivider);
+                assertTrue(lower.getHeight() >= lower.getMinimumSize().height);
+              });
         });
   }
 
