@@ -25,6 +25,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.LayoutManager2;
 import java.awt.Rectangle;
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
@@ -39,6 +40,7 @@ import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
+import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -53,6 +55,7 @@ import org.fife.ui.rtextarea.RTextArea;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 public class CampaignPropertiesDialogTest {
@@ -188,6 +191,91 @@ public class CampaignPropertiesDialogTest {
   }
 
   @Test
+  void tableRetainsOneCompleteRowAtDividerLimit() throws Exception {
+    var check =
+        new FutureTask<Void>(
+            () -> {
+              var previousLookAndFeel = UIManager.getLookAndFeel();
+              try {
+                UIManager.setLookAndFeel(new FlatArcIJTheme());
+                assertTableLayoutAtDividerLimit();
+              } finally {
+                UIManager.setLookAndFeel(previousLookAndFeel);
+              }
+              return null;
+            });
+    SwingUtilities.invokeAndWait(check);
+    check.get();
+  }
+
+  private static void assertTableLayoutAtDividerLimit() {
+    var panel = new TokenPropertiesManagementPanel();
+    panel.copyCampaignToUI(campaignWithEmptyType().getCampaignProperties());
+    var split = findComponent(panel, JSplitPane.class);
+    var table = panel.getTokenPropertiesTable();
+    var scroll = panel.getTableScrollPane();
+    panel.setSize(900, 650);
+    panel.getTokenTypeList().setSelectedValue("Empty", true);
+    layoutTree(panel);
+    int emptyLimit = tableDividerLimit(split);
+    assertEquals(0, table.getRowCount());
+    panel.getTokenTypeList().setSelectedValue("Basic", true);
+    layoutTree(panel);
+    split.setDividerLocation(tableDividerLimit(split));
+    layoutTree(panel);
+    assertCompleteFirstRow(panel);
+    int tableLimit = tableDividerLimit(split);
+
+    table.setRowHeight(table.getRowHeight() + 40);
+    int tallerLimit = tableDividerLimit(split);
+    assertTrue(tallerLimit < tableLimit);
+    split.setDividerLocation(tallerLimit);
+    layoutTree(panel);
+    assertCompleteFirstRow(panel);
+
+    assertFalse(scroll.getHorizontalScrollBar().isVisible());
+    table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+    table.getColumnModel().getColumn(0).setPreferredWidth(1200);
+    int scrollbarLimit = tableDividerLimit(split);
+    assertTrue(scrollbarLimit < tallerLimit);
+    split.setDividerLocation(scrollbarLimit);
+    layoutTree(panel);
+    assertTrue(scroll.getHorizontalScrollBar().isVisible());
+    assertCompleteFirstRow(panel);
+
+    modeButton(panel, "textModeButton").doClick(0);
+    layoutTree(panel);
+    int textLimit = tableDividerLimit(split);
+    table.setRowHeight(table.getRowHeight() + 40);
+    layoutTree(panel);
+    assertEquals(textLimit, tableDividerLimit(split));
+    modeButton(panel, "tableModeButton").doClick(0);
+    layoutTree(panel);
+    assertTrue(tableDividerLimit(split) < tallerLimit);
+    panel.getTokenTypeList().setSelectedValue("Empty", true);
+    table.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
+    layoutTree(panel);
+    assertEquals(emptyLimit, tableDividerLimit(split));
+  }
+
+  private static int tableDividerLimit(JSplitPane split) {
+    // The undisplayed geometry fixture has no validate root to clear the form grid's cache.
+    var lower = (Container) split.getBottomComponent();
+    ((LayoutManager2) lower.getLayout()).invalidateLayout(lower);
+    return split.getMaximumDividerLocation();
+  }
+
+  private static void assertCompleteFirstRow(TokenPropertiesManagementPanel panel) {
+    var table = panel.getTokenPropertiesTable();
+    assertTrue(table.getRowCount() > 0);
+    var visible = panel.getTableScrollPane().getViewport().getViewRect();
+    var row = table.getCellRect(0, 0, true);
+    assertTrue(
+        visible.y <= row.y && visible.y + visible.height >= row.y + row.height,
+        "First row " + row + " must fit vertically in viewport " + visible);
+  }
+
+  @Test
   void textEditorAndDiagnosticFitAtDividerLimit() throws Exception {
     SwingUtilities.invokeAndWait(
         () -> {
@@ -257,6 +345,121 @@ public class CampaignPropertiesDialogTest {
   @ValueSource(booleans = {true, false})
   void diagnosticAppearsAtCurrentDividerWithoutFurtherInteraction(boolean atLowerStop)
       throws Exception {
+    withDisplayableDialog((window, dialog) -> assertDiagnosticLayout(window, dialog, atLowerStop));
+  }
+
+  @ParameterizedTest(name = "add first row: {0}, at lower stop: {1}")
+  @CsvSource({"true, true", "false, true", "true, false", "false, false"})
+  void populatedTableFitsAfterEmptyTypeTransition(boolean addRow, boolean atLowerStop)
+      throws Exception {
+    withDisplayableDialog(
+        (window, dialog) -> {
+          var panel = findComponent(dialog, TokenPropertiesManagementPanel.class);
+          var split = findComponent(panel, JSplitPane.class);
+          SwingUtilities.invokeAndWait(
+              () -> {
+                panel.getTokenTypeList().setSelectedValue("Empty", true);
+                window.setModal(false);
+                window.setSize(900, 780);
+                window.setVisible(true);
+              });
+          SwingUtilities.invokeAndWait(
+              () ->
+                  split.setDividerLocation(
+                      atLowerStop
+                          ? split.getMaximumDividerLocation()
+                          : (split.getMinimumDividerLocation() + split.getMaximumDividerLocation())
+                              / 2));
+          var trigger =
+              new FutureTask<>(
+                  () -> {
+                    int initial = split.getUI().getDividerLocation(split);
+                    if (atLowerStop) {
+                      assertEquals(split.getMaximumDividerLocation(), initial);
+                    }
+                    assertEquals(0, panel.getTokenPropertiesTable().getRowCount());
+                    if (addRow) {
+                      panel.getPropertyAddButton().doClick(0);
+                    } else {
+                      panel.getTokenTypeList().setSelectedValue("Basic", true);
+                    }
+                    return initial;
+                  });
+          SwingUtilities.invokeAndWait(trigger);
+          int initial = trigger.get();
+          // Add runs on the next EDT turn. Let Swing process validation and layout normally.
+          SwingUtilities.invokeAndWait(() -> {});
+          SwingUtilities.invokeAndWait(() -> {});
+          SwingUtilities.invokeAndWait(
+              () -> {
+                assertEquals(addRow ? 1 : 2, panel.getTokenPropertiesTable().getRowCount());
+                int actual = split.getUI().getDividerLocation(split);
+                int maximum = split.getMaximumDividerLocation();
+                assertTrue(actual <= maximum, "Actual divider " + actual + " exceeds " + maximum);
+                if (!atLowerStop) {
+                  assertEquals(initial, actual);
+                }
+                assertCompleteFirstRow(panel);
+              });
+        });
+  }
+
+  @FunctionalInterface
+  private interface DialogCheck {
+    void run(JDialog window, CampaignPropertiesDialog dialog) throws Exception;
+  }
+
+  @Test
+  void switchingModesAppliesNewDividerLimitWithoutResizing() throws Exception {
+    withDisplayableDialog(
+        (window, dialog) -> {
+          var panel = findComponent(dialog, TokenPropertiesManagementPanel.class);
+          var split = findComponent(panel, JSplitPane.class);
+          SwingUtilities.invokeAndWait(
+              () -> {
+                panel.getTokenTypeList().setSelectedValue("Basic", true);
+                window.setModal(false);
+                window.setSize(900, 780);
+                window.setVisible(true);
+              });
+          SwingUtilities.invokeAndWait(
+              () -> split.setDividerLocation(split.getMaximumDividerLocation()));
+          SwingUtilities.invokeAndWait(
+              () -> {
+                assertEquals(
+                    split.getMaximumDividerLocation(), split.getUI().getDividerLocation(split));
+                modeButton(panel, "textModeButton").doClick(0);
+              });
+          SwingUtilities.invokeAndWait(() -> {});
+          var textPosition =
+              new FutureTask<>(
+                  () -> {
+                    int actual = split.getUI().getDividerLocation(split);
+                    assertTrue(actual <= split.getMaximumDividerLocation());
+                    var text = findComponent(panel, RTextArea.class);
+                    var editor =
+                        (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, text);
+                    var layout = (BorderLayout) editor.getParent().getLayout();
+                    assertTextLayout(
+                        text,
+                        editor,
+                        layout.getLayoutComponent(BorderLayout.NORTH),
+                        (JScrollPane) layout.getLayoutComponent(BorderLayout.SOUTH));
+                    modeButton(panel, "tableModeButton").doClick(0);
+                    return actual;
+                  });
+          SwingUtilities.invokeAndWait(textPosition);
+          int previous = textPosition.get();
+          SwingUtilities.invokeAndWait(() -> {});
+          SwingUtilities.invokeAndWait(
+              () -> {
+                assertEquals(previous, split.getUI().getDividerLocation(split));
+                assertCompleteFirstRow(panel);
+              });
+        });
+  }
+
+  private static void withDisplayableDialog(DialogCheck check) throws Exception {
     assumeFalse(GraphicsEnvironment.isHeadless(), "Native Swing validation requires a display");
     var getLookAndFeel = new FutureTask<>(UIManager::getLookAndFeel);
     SwingUtilities.invokeAndWait(getLookAndFeel);
@@ -267,14 +470,14 @@ public class CampaignPropertiesDialogTest {
               () -> {
                 UIManager.setLookAndFeel(new FlatArcIJTheme());
                 var dialog = new CampaignPropertiesDialog();
-                dialog.setCampaign(sampleCampaign());
+                dialog.setCampaign(campaignWithEmptyType());
                 return dialog;
               });
       SwingUtilities.invokeAndWait(createDialog);
       var dialog = createDialog.get();
       var window = (JDialog) SwingUtilities.getWindowAncestor(dialog);
       try {
-        assertDiagnosticLayout(window, dialog, atLowerStop);
+        check.run(window, dialog);
       } finally {
         SwingUtilities.invokeAndWait(window::dispose);
       }
@@ -553,6 +756,12 @@ public class CampaignPropertiesDialogTest {
             new ArrayList<>(List.of(new TokenProperty("Morale"), new TokenProperty("Corruption"))));
     campaign.getTokenTypeMap().put("Other", new ArrayList<>(List.of(new TokenProperty("Luck"))));
     campaign.setDefaultTokenPropertyType("Basic");
+    return campaign;
+  }
+
+  private static Campaign campaignWithEmptyType() {
+    var campaign = sampleCampaign();
+    campaign.getTokenTypeMap().put("Empty", new ArrayList<>());
     return campaign;
   }
 

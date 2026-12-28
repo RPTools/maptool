@@ -147,8 +147,24 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
   private void configurePropertyViews() {
     var cards = (JPanel) getComponent("propertyViews");
     var layout = new CardLayout();
-    var tableCard = new JPanel(new BorderLayout());
     var scrollPane = getTableScrollPane();
+    var tableCard =
+        new JPanel(new BorderLayout()) {
+          @Override
+          public Dimension getMinimumSize() {
+            var minimum = super.getMinimumSize();
+            // CardLayout measures hidden cards too.
+            if (isVisible() && getTokenPropertiesTable().getRowCount() > 0) {
+              int height =
+                  minimumTableScrollHeight(scrollPane, getWidth()) + verticalInsets(getInsets());
+              if (tableError.isVisible()) {
+                height += tableError.getPreferredSize().height;
+              }
+              minimum.height = Math.max(minimum.height, height);
+            }
+            return minimum;
+          }
+        };
     cards.remove(scrollPane);
     tableCard.add(scrollPane, BorderLayout.CENTER);
     // Keep feedback above the rows, even when the selected row is near the bottom.
@@ -258,6 +274,63 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     return insets.top + insets.bottom;
   }
 
+  private int minimumTableScrollHeight(JScrollPane scroll, int width) {
+    var table = getTokenPropertiesTable();
+    int rowHeight = table.getRowHeight(0);
+    int height = rowHeight;
+    var header = table.getTableHeader();
+    if (header != null && header.isVisible()) {
+      height += header.getPreferredSize().height;
+    }
+    var insets = scroll.getInsets();
+    height += verticalInsets(insets);
+    int viewportWidth = width - insets.left - insets.right;
+    var viewportBorder = scroll.getViewportBorder();
+    if (viewportBorder != null) {
+      var borderInsets = viewportBorder.getBorderInsets(scroll);
+      height += verticalInsets(borderInsets);
+      viewportWidth -= borderInsets.left + borderInsets.right;
+    }
+    // At the one-row floor, extra rows can require a vertical bar and reduce the available width.
+    int verticalPolicy = scroll.getVerticalScrollBarPolicy();
+    if (verticalPolicy == JScrollPane.VERTICAL_SCROLLBAR_ALWAYS
+        || (verticalPolicy == JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED
+            && table.getPreferredSize().height > rowHeight)) {
+      viewportWidth -= scroll.getVerticalScrollBar().getPreferredSize().width;
+    }
+    int horizontalPolicy = scroll.getHorizontalScrollBarPolicy();
+    if (horizontalPolicy == JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS
+        || (horizontalPolicy == JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED
+            && !table.getScrollableTracksViewportWidth()
+            && table.getPreferredSize().width > viewportWidth)) {
+      height += scroll.getHorizontalScrollBar().getPreferredSize().height;
+    }
+    return height;
+  }
+
+  private void applyPopulatedTableMinimum(boolean wasEmpty) {
+    var table = getTokenPropertiesTable();
+    if (!wasEmpty || textMode || table.getRowCount() == 0) {
+      return;
+    }
+    applyActiveCardMinimum(table);
+  }
+
+  private void applyActiveCardMinimum(JComponent activeCardContent) {
+    var splitPane =
+        (JSplitPane) SwingUtilities.getAncestorOfClass(JSplitPane.class, activeCardContent);
+    splitPane.revalidate();
+    EventQueue.invokeLater(
+        () -> {
+          if (activeCardContent.isShowing()) {
+            int maximum = splitPane.getMaximumDividerLocation();
+            if (splitPane.getUI().getDividerLocation(splitPane) > maximum) {
+              splitPane.setDividerLocation(maximum);
+            }
+          }
+        });
+  }
+
   private void switchMode(boolean showText, JPanel cards, CardLayout layout) {
     if (showText == textMode) {
       return;
@@ -276,6 +349,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     } else {
       getTokenPropertiesTable().requestFocusInWindow();
     }
+    applyActiveCardMinimum(textMode ? propertyText : getTokenPropertiesTable());
   }
 
   private void loadTextDraft() {
@@ -578,7 +652,9 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
                   // selected row is -1 for no selection causing property to be appended to list
                   // instead of inserted
                   int selectedRow = propertiesTable.getSelectedRow();
+                  boolean wasEmpty = model.getRowCount() == 0;
                   model.addProperty(selectedRow);
+                  applyPopulatedTableMinimum(wasEmpty);
                   int count = model.getRowCount();
                   propertiesTable.scrollRectToVisible(
                       propertiesTable.getCellRect(
@@ -858,7 +934,10 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     boolean nonDefaultType = hasType && !type.equals(defaultPropertyType);
     getTokenTypeName().setText(hasType ? type : "");
     getTokenTypeName().setEditable(hasType);
-    getTokenPropertiesTableModel().setPropertyType(type);
+    var model = getTokenPropertiesTableModel();
+    boolean wasEmpty = model.getRowCount() == 0;
+    model.setPropertyType(type);
+    applyPopulatedTableMinimum(wasEmpty);
     getTypeDeleteButton().setEnabled(nonDefaultType);
     getTypeDuplicateButton().setEnabled(hasType);
     getTypeSetAsDefault().setEnabled(nonDefaultType);
