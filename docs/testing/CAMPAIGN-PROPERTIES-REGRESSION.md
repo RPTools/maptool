@@ -266,9 +266,15 @@ The audience column reflects the default RPG GateKeeper, which classifies the pl
 
 - **Given:** The dialog contains long definitions and several diagnostics.
 - **When:** Resize it, move the three-dot divider, and scroll both panes.
-- **Then:** Editor, mode controls, diagnostics, and Revert remain reachable and usable.
+- **Then:** Editor, mode controls, diagnostics, and Revert remain reachable and usable. At the lower divider stop, Text retains at least three usable editor rows. If validation adds a diagnostic that makes the current divider position invalid, the divider moves up enough to show it; a valid selected position remains unchanged.
 - **Verify:** Exercise the actual divider and scrollbars at owner display scaling.
-- **Coverage:** **Partially automated** — `CampaignPropertiesWorkflowTest.footerWrapsAtNarrowWidthsAndReturnsToOneRow` checks footer bounds/no overlap and row changes. It does not exercise divider drag, diagnostics scrolling, or Revert layout.
+- **Coverage:** **Partially automated** — `CampaignPropertiesDialogTest.textEditorAndDiagnosticFitAtDividerLimit` covers Text minimum height, diagnostic bounds, recovery, and Table divider limit. `CampaignPropertiesDialogTest.diagnosticAppearsAtCurrentDividerWithoutFurtherInteraction` uses the real dialog and FlatArcIJTheme, checks deferred diagnostic layout and the conditional divider limit, and verifies that a sufficient valid position stays unchanged. These tests position the divider programmatically; they do not automate mouse dragging. Owner-operated acceptance passed lower-stop diagnostic appearance, usable editor rows, preserved divider with sufficient space, recovery, and ordinary Table divider travel. Native scrolling and mouse interaction remain manual checks.
+
+#### S03 follow-up — Table minimum visible row
+
+- **Observation:** At the extreme divider position in Table mode, the owner saw column headers and a scrollbar but no usable property row.
+- **Proposed requirement:** Keep at least one complete property row visible at the Table divider limit.
+- **Status:** Follow-up only. This is not part of the accepted S03 Text-editor and diagnostic correction. The behavior's upstream origin and an appropriate implementation approach have not been verified.
 
 #### S26 — Footer wraps without overlap at narrow widths
 

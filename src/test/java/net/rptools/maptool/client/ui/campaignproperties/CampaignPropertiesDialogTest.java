@@ -18,8 +18,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
+import com.formdev.flatlaf.intellijthemes.FlatArcIJTheme;
+import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Container;
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
@@ -27,11 +33,16 @@ import java.util.List;
 import java.util.concurrent.FutureTask;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JDialog;
 import javax.swing.JEditorPane;
 import javax.swing.JRadioButton;
+import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import net.rptools.maptool.client.AppConstants;
 import net.rptools.maptool.client.swing.table.*;
 import net.rptools.maptool.language.I18N;
@@ -41,6 +52,8 @@ import net.rptools.maptool.model.permissions.Permissions;
 import org.fife.ui.rtextarea.RTextArea;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class CampaignPropertiesDialogTest {
   @BeforeAll
@@ -172,6 +185,182 @@ public class CampaignPropertiesDialogTest {
           assertEquals(2, panel.getTokenPropertiesTable().getRowCount());
           assertEquals(2, campaign.getTokenTypeMap().get("Basic").size());
         });
+  }
+
+  @Test
+  void textEditorAndDiagnosticFitAtDividerLimit() throws Exception {
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var panel = new TokenPropertiesManagementPanel();
+          panel.copyCampaignToUI(sampleCampaign().getCampaignProperties());
+          panel.getTokenTypeList().setSelectedValue("Basic", true);
+          var split = findComponent(panel, JSplitPane.class);
+          panel.setSize(900, 650);
+          layoutTree(panel);
+          int tableLimit = split.getMaximumDividerLocation();
+          modeButton(panel, "textModeButton").doClick(0);
+          var text = findComponent(panel, RTextArea.class);
+          var editor = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, text);
+          var card = editor.getParent();
+          var layout = (BorderLayout) card.getLayout();
+          var tools = layout.getLayoutComponent(BorderLayout.NORTH);
+          var diagnostic = (JScrollPane) layout.getLayoutComponent(BorderLayout.SOUTH);
+          var errors = (JTextArea) diagnostic.getViewport().getView();
+          split.setDividerLocation(split.getMaximumDividerLocation());
+          layoutTree(panel);
+          assertTextLayout(text, editor, tools, diagnostic);
+
+          String valid = text.getText();
+          text.append("Broken (Short:0\n");
+          modeButton(panel, "tableModeButton").doClick(0);
+          layoutTree(panel);
+          assertTrue(modeButton(panel, "textModeButton").isSelected());
+          assertTrue(diagnostic.isVisible());
+          assertFalse(errors.getText().isBlank());
+          assertTextLayout(text, editor, tools, diagnostic);
+
+          split.setDividerLocation(split.getMaximumDividerLocation());
+          layoutTree(panel);
+          assertTextLayout(text, editor, tools, diagnostic);
+
+          text.setText(valid);
+          layoutTree(panel);
+          assertFalse(diagnostic.isVisible());
+          assertTextLayout(text, editor, tools, diagnostic);
+          modeButton(panel, "tableModeButton").doClick(0);
+          layoutTree(panel);
+          assertTrue(modeButton(panel, "tableModeButton").isSelected());
+          assertEquals(tableLimit, split.getMaximumDividerLocation());
+        });
+  }
+
+  private static void assertTextLayout(
+      RTextArea text, JScrollPane editor, Component tools, JScrollPane diagnostic) {
+    var card = editor.getParent();
+    var insets = text.getInsets();
+    assertTrue(
+        editor.getViewport().getHeight() - insets.top - insets.bottom
+            >= 3 * text.getFontMetrics(text.getFont()).getHeight(),
+        "The divider must leave room for three editor rows");
+    assertTrue(tools.getY() >= 0);
+    assertEquals(tools.getPreferredSize().height, tools.getHeight());
+    assertTrue(tools.getY() + tools.getHeight() <= editor.getY());
+    assertTrue(editor.getY() + editor.getHeight() <= card.getHeight());
+    if (diagnostic.isVisible()) {
+      assertTrue(editor.getY() + editor.getHeight() <= diagnostic.getY());
+      assertEquals(diagnostic.getPreferredSize().height, diagnostic.getHeight());
+      assertTrue(diagnostic.getY() + diagnostic.getHeight() <= card.getHeight());
+    }
+  }
+
+  @ParameterizedTest(name = "at lower stop: {0}")
+  @ValueSource(booleans = {true, false})
+  void diagnosticAppearsAtCurrentDividerWithoutFurtherInteraction(boolean atLowerStop)
+      throws Exception {
+    assumeFalse(GraphicsEnvironment.isHeadless(), "Native Swing validation requires a display");
+    var getLookAndFeel = new FutureTask<>(UIManager::getLookAndFeel);
+    SwingUtilities.invokeAndWait(getLookAndFeel);
+    var previousLookAndFeel = getLookAndFeel.get();
+    try {
+      var createDialog =
+          new FutureTask<>(
+              () -> {
+                UIManager.setLookAndFeel(new FlatArcIJTheme());
+                var dialog = new CampaignPropertiesDialog();
+                dialog.setCampaign(sampleCampaign());
+                return dialog;
+              });
+      SwingUtilities.invokeAndWait(createDialog);
+      var dialog = createDialog.get();
+      var window = (JDialog) SwingUtilities.getWindowAncestor(dialog);
+      try {
+        assertDiagnosticLayout(window, dialog, atLowerStop);
+      } finally {
+        SwingUtilities.invokeAndWait(window::dispose);
+      }
+    } finally {
+      var restoreLookAndFeel =
+          new FutureTask<Void>(
+              () -> {
+                UIManager.setLookAndFeel(previousLookAndFeel);
+                return null;
+              });
+      SwingUtilities.invokeAndWait(restoreLookAndFeel);
+      restoreLookAndFeel.get();
+    }
+  }
+
+  private static void assertDiagnosticLayout(
+      JDialog window, CampaignPropertiesDialog dialog, boolean atLowerStop) throws Exception {
+    var panel = findComponent(dialog, TokenPropertiesManagementPanel.class);
+    var split = findComponent(panel, JSplitPane.class);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          panel.getTokenTypeList().setSelectedValue("Basic", true);
+          modeButton(panel, "textModeButton").doClick(0);
+          window.setModal(false);
+          window.setSize(900, 780);
+          window.setVisible(true);
+          // Recreate the split-pane dimensions from the owner-operated failure.
+          window.setSize(
+              window.getWidth() + 720 - split.getWidth(),
+              window.getHeight() + 610 - split.getHeight());
+        });
+    SwingUtilities.invokeAndWait(
+        () -> {
+          int maximum = split.getMaximumDividerLocation();
+          split.setDividerLocation(
+              atLowerStop ? maximum : (split.getMinimumDividerLocation() + maximum) / 2);
+        });
+    var text = findComponent(panel, RTextArea.class);
+    var editor = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, text);
+    var layout = (BorderLayout) editor.getParent().getLayout();
+    var tools = layout.getLayoutComponent(BorderLayout.NORTH);
+    var diagnostic = (JScrollPane) layout.getLayoutComponent(BorderLayout.SOUTH);
+
+    var triggerValidation =
+        new FutureTask<>(
+            () -> {
+              int location = split.getUI().getDividerLocation(split);
+              if (atLowerStop) {
+                assertEquals(split.getMaximumDividerLocation(), location);
+              }
+              assertTextLayout(text, editor, tools, diagnostic);
+              text.append("Broken (Short:0\n");
+              modeButton(panel, "tableModeButton").doClick(0);
+              return location;
+            });
+    SwingUtilities.invokeAndWait(triggerValidation);
+    int initialLocation = triggerValidation.get();
+    // Let the validation event and its queued UI update schedule normal Swing layout.
+    SwingUtilities.invokeAndWait(() -> {});
+    SwingUtilities.invokeAndWait(
+        () -> {
+          assertTrue(modeButton(panel, "textModeButton").isSelected());
+          assertTrue(diagnostic.isShowing());
+          int actual = split.getUI().getDividerLocation(split);
+          int maximum = split.getMaximumDividerLocation();
+          assertTrue(actual <= maximum, "Actual divider " + actual + " exceeds " + maximum);
+          assertTextLayout(text, editor, tools, diagnostic);
+          var lower = (Container) split.getBottomComponent();
+          var bounds =
+              SwingUtilities.convertRectangle(
+                  diagnostic.getParent(), diagnostic.getBounds(), lower);
+          assertTrue(new Rectangle(lower.getSize()).contains(bounds));
+          if (!atLowerStop) {
+            assertEquals(initialLocation, actual);
+            assertEquals(initialLocation, split.getDividerLocation());
+          }
+        });
+  }
+
+  private static void layoutTree(Container container) {
+    container.doLayout();
+    for (var child : container.getComponents()) {
+      if (child instanceof Container nested && child.isVisible()) {
+        layoutTree(nested);
+      }
+    }
   }
 
   @Test

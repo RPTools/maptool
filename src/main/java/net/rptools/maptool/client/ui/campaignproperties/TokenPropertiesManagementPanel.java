@@ -49,6 +49,7 @@ import org.fife.ui.rtextarea.RTextArea;
 
 public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignProperties> {
   private static final Logger log = LogManager.getLogger(TokenPropertiesManagementPanel.class);
+  private static final int MINIMUM_EDITOR_ROWS = 3;
   private final Map<String, List<TokenProperty>> tokenTypeMap = new HashMap<>();
   private final Map<String, StatSheetProperties> tokenTypeStatSheetMap = new HashMap<>();
   private String editingType;
@@ -156,8 +157,36 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     cards.setLayout(layout);
     cards.add(tableCard, "table");
 
-    var textCard = new JPanel(new BorderLayout(0, 4));
+    var editorScroll = new JScrollPane(propertyText);
     var textTools = new JPanel(new BorderLayout(4, 0));
+    var textLayout = new BorderLayout(0, 4);
+    var textCard =
+        new JPanel(textLayout) {
+          @Override
+          public Dimension getMinimumSize() {
+            var minimum = super.getMinimumSize();
+            // CardLayout also measures hidden cards. Keep the Text floor out of Table mode.
+            if (isVisible()) {
+              int rowHeight = propertyText.getFontMetrics(propertyText.getFont()).getHeight();
+              int height =
+                  MINIMUM_EDITOR_ROWS * rowHeight
+                      + verticalInsets(propertyText.getInsets())
+                      + verticalInsets(editorScroll.getInsets())
+                      + verticalInsets(getInsets())
+                      + textTools.getPreferredSize().height
+                      + textLayout.getVgap();
+              var viewportBorder = editorScroll.getViewportBorder();
+              if (viewportBorder != null) {
+                height += verticalInsets(viewportBorder.getBorderInsets(editorScroll));
+              }
+              if (textErrorScroll.isVisible()) {
+                height += textErrorScroll.getPreferredSize().height + textLayout.getVgap();
+              }
+              minimum.height = Math.max(minimum.height, height);
+            }
+            return minimum;
+          }
+        };
     var help = new JLabel(I18N.getText("campaignPropertiesText.help"));
     help.setLabelFor(propertyText);
     help.setToolTipText(I18N.getText("campaignPropertiesText.syntax"));
@@ -174,7 +203,7 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     propertyText.setFocusTraversalKeys(
         KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS,
         focusManager.getDefaultFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS));
-    textCard.add(new JScrollPane(propertyText), BorderLayout.CENTER);
+    textCard.add(editorScroll, BorderLayout.CENTER);
     textErrors.setEditable(false);
     textErrors.setLineWrap(true);
     textErrors.setWrapStyleWord(true);
@@ -223,6 +252,10 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     textButton.setEnabled(false);
     tableButton.addActionListener(e -> switchMode(false, cards, layout));
     textButton.addActionListener(e -> switchMode(true, cards, layout));
+  }
+
+  private static int verticalInsets(Insets insets) {
+    return insets.top + insets.bottom;
   }
 
   private void switchMode(boolean showText, JPanel cards, CardLayout layout) {
@@ -294,6 +327,10 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
                 .toList()));
     textErrors.setCaretPosition(0);
     textErrorScroll.setVisible(true);
+    var splitPane =
+        (JSplitPane) SwingUtilities.getAncestorOfClass(JSplitPane.class, textErrorScroll);
+    splitPane.revalidate();
+    splitPane.repaint();
     int line = errors.getFirst().line() - 1;
     try {
       int end = propertyText.getLineEndOffset(line);
@@ -304,7 +341,17 @@ public class TokenPropertiesManagementPanel extends AbeillePanel<CampaignPropert
     } catch (BadLocationException e) {
       log.debug("Cannot select property text line {}", line + 1, e);
     }
-    EventQueue.invokeLater(propertyText::requestFocusInWindow);
+    EventQueue.invokeLater(
+        () -> {
+          // Allow validation to propagate the diagnostic's minimum before checking the divider.
+          if (textErrorScroll.isVisible()) {
+            int maximum = splitPane.getMaximumDividerLocation();
+            if (splitPane.getUI().getDividerLocation(splitPane) > maximum) {
+              splitPane.setDividerLocation(maximum);
+            }
+          }
+          propertyText.requestFocusInWindow();
+        });
   }
 
   public JList getTokenTypeList() {
