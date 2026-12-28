@@ -31,7 +31,6 @@ import net.rptools.lib.MD5Key;
 import net.rptools.lib.StringUtil;
 import net.rptools.maptool.client.AppConstants;
 import net.rptools.maptool.client.AppPreferences;
-import net.rptools.maptool.client.MapToolUtil;
 import net.rptools.maptool.client.swing.AbeillePanel;
 import net.rptools.maptool.client.swing.ColorWell;
 import net.rptools.maptool.client.ui.PreviewPanelFileChooser;
@@ -687,11 +686,9 @@ public class TokenStatesController
     ListModel<Object> model = formPanel.getList(STATES).getModel();
     Map<String, BooleanTokenOverlay> states = new LinkedHashMap<String, BooleanTokenOverlay>();
     for (int i = 0; i < model.getSize(); i++) {
-      BooleanTokenOverlay overlay = (BooleanTokenOverlay) model.getElementAt(i);
+      BooleanTokenOverlay overlay = ((BooleanTokenOverlay) model.getElementAt(i)).clone();
       overlay.setOrder(i);
       states.put(overlay.getName(), overlay);
-
-      MapToolUtil.uploadAssetIds(overlay.getAssetIds());
     }
     campaign.getTokenStatesMap().clear();
     campaign.getTokenStatesMap().putAll(states);

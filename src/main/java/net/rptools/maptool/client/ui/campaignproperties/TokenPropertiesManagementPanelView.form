@@ -11,7 +11,7 @@
     </properties>
     <border type="none"/>
     <children>
-      <grid id="faebc" layout-manager="GridLayoutManager" row-count="1" column-count="2" same-size-horizontally="true" same-size-vertically="false" hgap="-1" vgap="-1">
+      <grid id="faebc" layout-manager="GridLayoutManager" row-count="2" column-count="2" same-size-horizontally="true" same-size-vertically="false" hgap="-1" vgap="-1">
         <margin top="0" left="0" bottom="0" right="0"/>
         <constraints>
           <grid row="1" column="1" row-span="1" col-span="1" vsize-policy="3" hsize-policy="3" anchor="0" fill="3" indent="0" use-parent-layout="false"/>
@@ -380,6 +380,16 @@
               </component>
             </children>
           </grid>
+          <scrollpane id="9ac12">
+            <constraints>
+              <grid row="1" column="0" row-span="1" col-span="2" vsize-policy="3" hsize-policy="3" anchor="0" fill="3" indent="0" use-parent-layout="false"/>
+            </constraints>
+            <properties>
+              <name value="textFormatHelpScrollPane"/>
+            </properties>
+            <border type="none"/>
+            <children/>
+          </scrollpane>
         </children>
       </grid>
       <splitpane id="9cead">
@@ -564,7 +574,7 @@
               </hspacer>
             </children>
           </grid>
-          <grid id="93489" layout-manager="GridLayoutManager" row-count="2" column-count="3" same-size-horizontally="false" same-size-vertically="false" hgap="-1" vgap="-1">
+          <grid id="93489" binding="propertyEditorPane" custom-create="true" layout-manager="GridLayoutManager" row-count="2" column-count="3" same-size-horizontally="false" same-size-vertically="false" hgap="-1" vgap="-1">
             <margin top="0" left="0" bottom="0" right="0"/>
             <constraints>
               <splitpane position="right"/>
@@ -572,7 +582,7 @@
             <properties/>
             <border type="none"/>
             <children>
-              <grid id="8e1f5" layout-manager="GridLayoutManager" row-count="1" column-count="6" same-size-horizontally="false" same-size-vertically="false" hgap="-1" vgap="-1">
+              <grid id="8e1f5" layout-manager="GridLayoutManager" row-count="1" column-count="8" same-size-horizontally="false" same-size-vertically="false" hgap="-1" vgap="-1">
                 <margin top="0" left="0" bottom="0" right="0"/>
                 <constraints>
                   <grid row="0" column="1" row-span="1" col-span="2" vsize-policy="3" hsize-policy="3" anchor="0" fill="3" indent="0" use-parent-layout="false"/>
@@ -622,9 +632,27 @@
                       <text resource-bundle="net/rptools/maptool/language/i18n" key="Button.add"/>
                     </properties>
                   </component>
-                  <component id="33c3c" class="javax.swing.JButton" default-binding="true">
+                  <component id="75a1e" class="javax.swing.JRadioButton">
+                    <constraints>
+                      <grid row="0" column="4" row-span="1" col-span="1" vsize-policy="0" hsize-policy="3" anchor="0" fill="1" indent="0" use-parent-layout="false"/>
+                    </constraints>
+                    <properties>
+                      <name value="tableModeButton"/>
+                      <text resource-bundle="net/rptools/maptool/language/i18n" key="campaignPropertiesText.mode.table"/>
+                    </properties>
+                  </component>
+                  <component id="75a2e" class="javax.swing.JRadioButton">
                     <constraints>
                       <grid row="0" column="5" row-span="1" col-span="1" vsize-policy="0" hsize-policy="3" anchor="0" fill="1" indent="0" use-parent-layout="false"/>
+                    </constraints>
+                    <properties>
+                      <name value="textModeButton"/>
+                      <text resource-bundle="net/rptools/maptool/language/i18n" key="campaignPropertiesText.mode.text"/>
+                    </properties>
+                  </component>
+                  <component id="33c3c" class="javax.swing.JButton" default-binding="true">
+                    <constraints>
+                      <grid row="0" column="7" row-span="1" col-span="1" vsize-policy="0" hsize-policy="3" anchor="0" fill="1" indent="0" use-parent-layout="false"/>
                     </constraints>
                     <properties>
                       <name value="helpButton"/>
@@ -633,33 +661,42 @@
                   </component>
                   <hspacer id="26cb2">
                     <constraints>
-                      <grid row="0" column="4" row-span="1" col-span="1" vsize-policy="1" hsize-policy="6" anchor="0" fill="1" indent="0" use-parent-layout="false"/>
+                      <grid row="0" column="6" row-span="1" col-span="1" vsize-policy="1" hsize-policy="6" anchor="0" fill="1" indent="0" use-parent-layout="false"/>
                     </constraints>
                   </hspacer>
                 </children>
               </grid>
-              <scrollpane id="814eb">
+              <grid id="75a3e" layout-manager="BorderLayout" hgap="0" vgap="0">
                 <constraints>
                   <grid row="1" column="1" row-span="1" col-span="2" vsize-policy="7" hsize-policy="7" anchor="0" fill="3" indent="0" use-parent-layout="false"/>
                 </constraints>
                 <properties>
-                  <horizontalScrollBarPolicy value="30"/>
-                  <name value="tokenPropertiesTableScrollPane"/>
-                  <verticalScrollBarPolicy value="20"/>
+                  <name value="propertyViews"/>
                 </properties>
                 <border type="none"/>
                 <children>
-                  <component id="25e4a" class="javax.swing.JTable">
-                    <constraints/>
+                  <scrollpane id="814eb">
+                    <constraints border-constraint="Center"/>
                     <properties>
-                      <fillsViewportHeight value="true"/>
-                      <name value="propertiesTable"/>
-                      <showHorizontalLines value="true"/>
-                      <showVerticalLines value="true"/>
+                      <horizontalScrollBarPolicy value="30"/>
+                      <name value="tokenPropertiesTableScrollPane"/>
+                      <verticalScrollBarPolicy value="20"/>
                     </properties>
-                  </component>
+                    <border type="none"/>
+                    <children>
+                      <component id="25e4a" class="javax.swing.JTable">
+                        <constraints/>
+                        <properties>
+                          <fillsViewportHeight value="true"/>
+                          <name value="propertiesTable"/>
+                          <showHorizontalLines value="true"/>
+                          <showVerticalLines value="true"/>
+                        </properties>
+                      </component>
+                    </children>
+                  </scrollpane>
                 </children>
-              </scrollpane>
+              </grid>
               <vspacer id="72771">
                 <constraints>
                   <grid row="1" column="0" row-span="1" col-span="1" vsize-policy="6" hsize-policy="1" anchor="0" fill="2" indent="0" use-parent-layout="false"/>

@@ -22,6 +22,7 @@ import java.util.Map;
 import javax.swing.table.AbstractTableModel;
 import net.rptools.maptool.language.I18N;
 import net.rptools.maptool.model.TokenProperty;
+import net.rptools.maptool.model.TokenPropertyDefinitions;
 import net.rptools.maptool.model.permissions.Permissions;
 
 /** Table model for the token properties type table. */
@@ -34,6 +35,7 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
   public record LargeEditableText(String text) {}
 
   @Serial private static final long serialVersionUID = 3256444702936019250L;
+  static final int STAT_SHEET = 6;
 
   /**
    * Copy of the token type map from the campaign properties. This is used to populate the table. We
@@ -77,7 +79,7 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
       case 3 -> property.getDefaultValue();
       case 4 -> property.getEditorViewPermission().equals(Permissions.OWNER);
       case 5 -> property.getEditorEditPermission().equals(Permissions.OWNER);
-      case 6 -> property.getStatSheetViewPermission();
+      case STAT_SHEET -> property.getStatSheetViewPermission();
       default -> null;
     };
   }
@@ -90,7 +92,7 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
       case 3 -> I18N.getText("campaignPropertiesTable.column.default.description");
       case 4 -> I18N.getText("campaignPropertiesTable.column.playerViewable.description");
       case 5 -> I18N.getText("campaignPropertiesTable.column.playerEditable.description");
-      case 6 -> I18N.getText("campaignPropertiesTable.column.statSheet.description");
+      case STAT_SHEET -> I18N.getText("campaignPropertiesTable.column.statSheet.description");
       default -> "";
     };
   }
@@ -104,7 +106,7 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
       case 3 -> I18N.getText("campaignPropertiesTable.column.defaultValue");
       case 4 -> I18N.getText("campaignPropertiesTable.column.playerViewable");
       case 5 -> I18N.getText("campaignPropertiesTable.column.playerEditable");
-      case 6 -> I18N.getText("campaignPropertiesTable.column.statSheetVisibility");
+      case STAT_SHEET -> I18N.getText("campaignPropertiesTable.column.statSheetVisibility");
       default -> "";
     };
   }
@@ -115,7 +117,7 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
       case 0, 1, 2 -> String.class;
       case 3 -> LargeEditableText.class;
       case 4, 5 -> Boolean.class;
-      case 6 -> Permissions.class;
+      case STAT_SHEET -> Permissions.class;
       default -> null;
     };
   }
@@ -134,47 +136,51 @@ public class TokenPropertiesTableModel extends AbstractTableModel {
     TokenProperty tokenProperty = properties.get(rowIndex);
 
     switch (columnIndex) {
-      case 0 -> tokenProperty.setName((String) aValue);
+      case 0 -> {
+        String name = (String) aValue;
+        if (getNameError(name, rowIndex) == null) {
+          tokenProperty.setName(name);
+        }
+      }
       case 1 -> tokenProperty.setShortName((String) aValue);
       case 2 -> tokenProperty.setDisplayName((String) aValue);
       case 3 -> tokenProperty.setDefaultValue((String) aValue);
-      case 4 -> tokenProperty.setEditorViewPermission((boolean) aValue);
+      case 4 -> {
+        tokenProperty.setEditorViewPermission((boolean) aValue);
+        fireTableCellUpdated(rowIndex, 5);
+      }
       case 5 -> tokenProperty.setEditorEditPermission((boolean) aValue);
-      case 6 -> tokenProperty.setStatSheetViewPermission((Permissions) aValue);
+      case STAT_SHEET -> tokenProperty.setStatSheetViewPermission((Permissions) aValue);
     }
+  }
+
+  String getNameError(String name, int row) {
+    var properties = tokenTypeMap.get(tokenType);
+    if (java.util.Objects.equals(name, properties.get(row).getName())) {
+      return null;
+    }
+    if (TokenPropertyDefinitions.isMissingName(name)) {
+      return I18N.getText("campaignPropertiesText.error.name");
+    }
+    if (TokenPropertyDefinitions.findName(properties, name, row) >= 0) {
+      return I18N.getText("campaignPropertiesTable.error.duplicateName", name);
+    }
+    return null;
   }
 
   /** Adds a new token property, with a generated name. */
   public void addProperty(int selectedRow) {
     List<TokenProperty> properties = tokenTypeMap.get(tokenType);
 
-    // First find a unique name, there are so few entries we don't have to worry
-    // about being fancy
+    String newName;
     int seq = 1;
-    while (true) {
-      boolean free = true;
-      String newName = I18N.getText("campaignPropertiesDialog.newTokenPropertyDefaultName", seq);
-      for (var p : properties) {
-        if (newName.equals(p.getName())) {
-          free = false;
-          break;
-        }
-      }
+    do {
+      newName = I18N.getText("campaignPropertiesDialog.newTokenPropertyDefaultName", seq++);
+    } while (TokenPropertyDefinitions.findName(properties, newName, -1) >= 0);
 
-      if (free) {
-        var prop = new TokenProperty(newName);
-        // append if there is no selection, otherwise insert at selectedRow
-        if (selectedRow == -1) {
-          properties.add(prop);
-        } else {
-          properties.add(selectedRow, prop);
-        }
-        break;
-      }
-      seq++;
-    }
-
-    fireTableRowsInserted(properties.size() - 1, properties.size() - 1);
+    int row = selectedRow == -1 ? properties.size() : selectedRow;
+    properties.add(row, new TokenProperty(newName));
+    fireTableRowsInserted(row, row);
   }
 
   /**
