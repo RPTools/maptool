@@ -28,6 +28,7 @@ import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
+import javax.annotation.Nullable;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -643,8 +644,8 @@ public class PackedFile implements AutoCloseable {
         }
 
         if (embeddedImage == null) {
-          byte[] image = getFileAsInputStream(path + "." + extension).readAllBytes();
-          return Asset.createImageAsset(name, image);
+          byte[] data = getFileAsInputStream(path + "." + extension).readAllBytes();
+          return createAsset(name, type, data);
         } else {
           var asset = Asset.createImageAsset(name, embeddedImage);
           AssetManager.putAsset(asset);
@@ -658,6 +659,34 @@ public class PackedFile implements AutoCloseable {
     } else {
       log.error("Error reading asset unknown format.");
       return null;
+    }
+  }
+
+  /**
+   * Creates an asset of the type its descriptor names. A descriptor with no type, or one this
+   * version doesn't know, is read as an image, as all descriptors were before.
+   *
+   * @param name the asset's name.
+   * @param type the type named in the descriptor, or {@code null} if it has none.
+   * @param data the asset's data.
+   * @return the asset.
+   */
+  private static Asset createAsset(String name, @Nullable String type, byte[] data) {
+    if (type == null || type.isBlank()) {
+      return Asset.createImageAsset(name, data);
+    }
+    Asset.Type assetType;
+    try {
+      assetType = Asset.Type.valueOf(type.trim());
+    } catch (IllegalArgumentException e) {
+      log.warn("Unknown asset type {} for asset {}; reading it as an image", type, name);
+      return Asset.createImageAsset(name, data);
+    }
+    try {
+      return assetType.getFactory().apply(name, data);
+    } catch (RuntimeException e) {
+      log.warn("Asset {} isn't valid as {}; reading it as an image", name, assetType, e);
+      return Asset.createImageAsset(name, data);
     }
   }
 
