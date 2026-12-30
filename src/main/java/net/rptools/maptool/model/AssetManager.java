@@ -769,7 +769,10 @@ public class AssetManager {
    */
   public static void rememberLocalImageReference(File image) throws IOException {
 
-    MD5Key id = new MD5Key(new BufferedInputStream(new FileInputStream(image)));
+    MD5Key id;
+    try (InputStream is = new BufferedInputStream(new FileInputStream(image))) {
+      id = new MD5Key(is);
+    }
     File lnkFile = getAssetLinkFile(id);
 
     // See if we know about this one already

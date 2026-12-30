@@ -402,6 +402,9 @@ public class AppActions {
             LookupTable lookupTable = properties.getLookupTableMap().values().iterator().next();
             if (!AssetManager.hasAsset(lookupTable.getTableImage())) {
               AppSetup.installDefaultTokens();
+              // Installing indexes the images in the background, but they are needed right away
+              AssetManager.searchForImageReferences(
+                  new File(AppConstants.UNZIP_DIR, "Default"), AppConstants.IMAGE_FILE_FILTER);
             }
 
             MapTool.getCampaign().mergeCampaignProperties(properties);
