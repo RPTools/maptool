@@ -788,9 +788,12 @@ public class PersistenceUtil {
           log.error("Referenced asset '" + pathname + "' not found while loading?!");
           continue;
         }
-        // If the asset was marked as "broken" then ignore it completely. The end
-        // result is that MT will attempt to load it from a repository again, as normal.
-        if ("broken".equals(asset.getName())) {
+        // A broken-image placeholder (Asset.createBrokenImageAsset) that was saved in the file
+        // has that name and no data. Ignore it completely, so that MT will attempt to load the
+        // asset from a repository again, as normal. An image that is simply named "broken"
+        // has data, and is restored like any other.
+        if (Asset.BROKEN_IMAGE_NAME.equals(asset.getName())
+            && (asset.getData() == null || asset.getData().length == 0)) {
           log.warn("Reference to 'broken' asset '" + pathname + "' not restored.");
           ImageManager.flushImage(asset);
           continue;
